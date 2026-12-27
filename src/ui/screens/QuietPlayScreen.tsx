@@ -4,6 +4,7 @@ import { QUIET_GAME } from '../../data/positions';
 import { Avatar } from '../components/Avatar';
 import { SmallButton } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
+import { MovesTable } from '../components/MovesTable';
 import { RecentMoves } from '../components/RecentMoves';
 import { CloseButton, TopBar } from '../components/TopBar';
 import { navigate } from '../router';
@@ -31,6 +32,7 @@ export function QuietPlayScreen({ mode }: { mode: 'free' | 'rated' }) {
         <GameBoard fen={QUIET_GAME.fen} last={QUIET_GAME.last} />
         <PlayerRow note="دورك" />
         <RecentMoves moves={QUIET_GAME.moves} />
+        <MovesTable moves={QUIET_GAME.moves} />
         <p className="page-end quiet-note">{note}</p>
       </div>
     </main>

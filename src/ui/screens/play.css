@@ -179,3 +179,101 @@
   line-height: 1.6;
   color: var(--text-muted);
 }
+
+/* في «وش أسوي؟» على الجوال الخطوات مكان سطر «أنت» */
+@media (max-width: 999.98px) {
+  .play--think .player-row {
+    display: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .play {
+    grid-template:
+      'top top' auto
+      'coach board' auto
+      'actions board' auto
+      'middle board' 1fr
+      'you board' auto / minmax(0, 1fr) var(--desktop-board);
+  }
+
+  .coach-talk {
+    grid-area: coach;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    row-gap: 20px;
+    padding: 0 0 20px;
+  }
+
+  .coach-talk .avatar {
+    grid-row: auto;
+  }
+
+  .play .avatar {
+    --avatar: 60px;
+    font-size: 26px;
+  }
+
+  .coach-talk .play-name,
+  .opponent .play-name {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .play .play-name-text {
+    font-size: 18px;
+  }
+
+  .play .play-name-points {
+    font-size: 15px;
+  }
+
+  .speech {
+    grid-column: 1 / -1;
+    padding: 18px 20px;
+    border-radius: 4px 18px 18px 18px;
+    font-size: 20px;
+    line-height: 1.55;
+  }
+
+  .speech-more {
+    margin-top: 8px;
+    font-size: 16px;
+  }
+
+  .play-actions .button {
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .steps {
+    grid-area: middle;
+    align-self: start;
+    margin: 20px 0 0;
+  }
+
+  .play .moves-table {
+    grid-area: middle;
+    align-self: end;
+    margin-top: 20px;
+  }
+
+  .play .player-row {
+    grid-area: you;
+    padding: 20px 0 0;
+  }
+
+  .player-row .play-name,
+  .play--quiet .player-row .play-name {
+    gap: 8px;
+  }
+
+  .opponent {
+    grid-area: coach;
+    padding: 0 0 20px;
+  }
+
+  .quiet-note {
+    margin-bottom: 0;
+  }
+}

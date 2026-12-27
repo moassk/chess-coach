@@ -7,25 +7,21 @@ interface IconButtonProps {
   label: string;
   onClick: () => void;
   children: ReactNode;
-  className?: string;
 }
 
-export function IconButton({ label, onClick, children, className = '' }: IconButtonProps) {
+/** أيقونة في الجوال، ونص في شاشات اللعب على الكمبيوتر (topbar.css). */
+function IconButton({ label, onClick, children }: IconButtonProps) {
   return (
-    <button
-      type="button"
-      className={`icon-button ${className}`}
-      aria-label={label}
-      onClick={onClick}
-    >
+    <button type="button" className="icon-button" aria-label={label} onClick={onClick}>
       {children}
+      <span className="icon-button-text">{label}</span>
     </button>
   );
 }
 
 export function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <IconButton label={label} onClick={onClick} className="icon-button--close">
+    <IconButton label={label} onClick={onClick}>
       <CloseIcon />
     </IconButton>
   );

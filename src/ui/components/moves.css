@@ -7,3 +7,61 @@
   background: var(--surface);
   font-size: 15px;
 }
+
+.moves-table,
+.review-table {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .recent-moves {
+    display: none;
+  }
+
+  .moves-table {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+    text-align: left;
+  }
+
+  .moves-table td {
+    padding: 7px 0;
+  }
+
+  .moves-table-number {
+    width: 36px;
+    color: var(--text-muted);
+  }
+
+  .review-table {
+    display: table;
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 2px;
+    font-size: 15px;
+    text-align: left;
+  }
+
+  .review-table-number {
+    width: 34px;
+    padding: 1px;
+    color: var(--text-muted);
+  }
+
+  .review-table-move {
+    padding: 5px 8px;
+    border-radius: 8px;
+  }
+
+  .review-table-move[aria-current] {
+    background: var(--surface-2);
+  }
+
+  .review-table-move > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+}

@@ -140,3 +140,69 @@
   grid-template-columns: 1.7fr 1fr;
   gap: 10px;
 }
+
+/* الرقعة وزر النسخ الثاني للكمبيوتر فقط */
+.result-board,
+.result-copy-desktop {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .result {
+    --page-top: 32px;
+    --result-row: 39px;
+    display: grid;
+    grid-template:
+      'header board' auto
+      'table board' auto
+      'table lesson' auto
+      'table actions' 1fr / minmax(0, 7fr) minmax(0, 6fr);
+    gap: 18px 40px;
+    align-self: start;
+    max-width: 1128px;
+    min-height: 0;
+    padding-inline: 24px;
+  }
+
+  .result-header {
+    grid-area: header;
+  }
+
+  .result-header h1 {
+    font-size: 34px;
+  }
+
+  .result-header p {
+    margin-top: 2px;
+    font-size: 16px;
+  }
+
+  .result-copy {
+    display: none;
+  }
+
+  .result-table {
+    grid-area: table;
+  }
+
+  .result-board {
+    display: block;
+    grid-area: board;
+  }
+
+  .result-lesson {
+    grid-area: lesson;
+    font-size: 18px;
+    line-height: 1.55;
+  }
+
+  .result-actions {
+    grid-area: actions;
+    align-self: end;
+    grid-template-columns: 1.7fr 1fr 1fr;
+  }
+
+  .result-copy-desktop {
+    display: block;
+  }
+}

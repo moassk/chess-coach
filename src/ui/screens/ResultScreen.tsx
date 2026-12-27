@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { COACHES } from '../../coach/coaches';
+import { uciSquares, type AnalyzedMove } from '../../coach/moves';
 import { MODES } from '../../data/modes';
 import { sampleGame } from '../../data/sampleGame';
 import { toPgn } from '../../engine/pgn';
 import { Button, SmallButton } from '../components/Button';
+import { GameBoard } from '../components/GameBoard';
 import { copyText } from '../copyText';
 import { navigate } from '../router';
 import { ResultTable } from './ResultTable';
 import './result.css';
 
 const OPPONENT = COACHES[sampleGame.opponent];
-const LAST_MOVE = sampleGame.moves[sampleGame.moves.length - 1];
+const LAST_MOVE = sampleGame.moves[sampleGame.moves.length - 1] as AnalyzedMove;
 
 const PGN = toPgn({
   white: 'أنت',
@@ -38,7 +40,7 @@ export function ResultScreen() {
         <div>
           <h1>{sampleGame.headline}</h1>
           <p>
-            {LAST_MOVE?.n} نقلة، {MODES[sampleGame.mode].name}
+            {LAST_MOVE.n} نقلة، {MODES[sampleGame.mode].name}
           </p>
         </div>
         <SmallButton className="result-copy" onClick={copy} aria-live="polite">
@@ -46,6 +48,9 @@ export function ResultScreen() {
         </SmallButton>
       </header>
       <ResultTable moves={sampleGame.moves} opponent={OPPONENT} />
+      <div className="result-board">
+        <GameBoard fen={LAST_MOVE.fenAfter} last={uciSquares(LAST_MOVE.uci)} />
+      </div>
       <p className="result-lesson">
         <strong>درسك:</strong> {sampleGame.lesson}
       </p>
@@ -54,6 +59,9 @@ export function ResultScreen() {
           حلّل المباراة
         </Button>
         <Button onClick={() => navigate(MODES[sampleGame.mode].path)}>لعبة جديدة</Button>
+        <Button className="result-copy-desktop" onClick={copy} aria-live="polite">
+          {text}
+        </Button>
       </div>
     </main>
   );

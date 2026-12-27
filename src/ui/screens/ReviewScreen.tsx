@@ -1,5 +1,6 @@
 import { describeMove, MOVE_LABELS } from '../../coach/moves';
 import type { ReviewView } from '../../coach/review';
+import { sampleGame } from '../../data/sampleGame';
 import { Button } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { MoveBadge } from '../components/MoveBadge';
@@ -7,6 +8,7 @@ import { CloseButton } from '../components/TopBar';
 import { counter } from '../format';
 import { navigate } from '../router';
 import { MomentStrip } from './MomentStrip';
+import { ReviewTable } from './ReviewTable';
 import { useReview } from './useReview';
 import './review.css';
 
@@ -32,7 +34,7 @@ export function ReviewScreen() {
     <main className="fit">
       <div className="fit-body review">
         <header className="review-header">
-          <h1 className="sr-only">تحليل المباراة</h1>
+          <h1 className="review-title">تحليل المباراة</h1>
           <CloseButton label="خروج" onClick={() => navigate('/')} />
           <div className="segments" role="group" aria-label="أي نقلات تشوف">
             {views.map(([view, text]) => (
@@ -64,6 +66,7 @@ export function ReviewScreen() {
           <MoveCard title="الأفضل" san={move.bestSan} kind="best" />
         </div>
         <MomentStrip moves={moves} current={move} onSelect={review.select} />
+        <ReviewTable game={sampleGame.moves} current={move} />
         <div className="page-end review-actions">
           <Button
             className="review-previous"

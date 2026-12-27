@@ -3,6 +3,7 @@ import { TRAINING, TRAINING_COACH, type TrainingState } from '../../data/positio
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
+import { MovesTable } from '../components/MovesTable';
 import { RecentMoves } from '../components/RecentMoves';
 import { CloseButton, SettingsButton, TopBar } from '../components/TopBar';
 import { navigate, setQuery, useQuery } from '../router';
@@ -21,7 +22,7 @@ export function TrainingScreen() {
 
   return (
     <main className="fit">
-      <div className="fit-body play play--training">
+      <div className={`fit-body play play--training play--${state}`}>
         <TopBar
           title={position.title}
           start={<CloseButton label="خروج" onClick={() => navigate('/')} />}
@@ -36,12 +37,16 @@ export function TrainingScreen() {
           </div>
         </section>
         <GameBoard fen={position.fen} last={position.last} focus={position.focus ?? []} />
-        {position.steps ? (
+        {position.steps && (
           <ThinkingSteps steps={position.steps} current={position.currentStep ?? 1} />
-        ) : (
-          <PlayerRow note={position.hint} />
         )}
-        {position.moves && <RecentMoves moves={position.moves} />}
+        <PlayerRow note={position.hint} />
+        {position.moves && (
+          <>
+            <RecentMoves moves={position.moves} />
+            <MovesTable moves={position.moves} />
+          </>
+        )}
         <div className="page-end play-actions">
           <Button
             look={primary === 'why' ? 'primary' : 'surface'}

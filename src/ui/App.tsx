@@ -10,7 +10,7 @@ import { SettingsScreen } from './screens/SettingsScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { AppStateProvider } from './state';
-import './styles/page.css';
+// بعد الشاشات، لأنها تعدّل فراغاتها
 import './styles/stages.css';
 
 const SCREENS: Record<string, ReactNode> = {
