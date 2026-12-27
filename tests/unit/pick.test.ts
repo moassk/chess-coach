@@ -37,6 +37,58 @@ describe('اختيار نقلة الخصم', () => {
     expect(() => pickMove([], () => 0)).toThrow();
   });
 
+  it('النقلة النادرة جدًا (0.12%) لا تُختار أبدًا', () => {
+    // احتمال 1...h6 في البلاغ، ومعه أسوأ الأرقام العشوائية: أول المجال وآخره
+    const moves = [
+      { uci: 'h7h6', probability: 0.0012 },
+      { uci: 'e7e5', probability: 0.9976 },
+      { uci: 'a7a6', probability: 0.0012 },
+    ];
+    expect(pickMove(moves, () => 0)).toBe('e7e5');
+    expect(pickMove(moves, () => 0.999999)).toBe('e7e5');
+    const random = seededRandom(2);
+    const picked = new Set(Array.from({ length: 20_000 }, () => pickMove(moves, random)));
+    expect([...picked]).toEqual(['e7e5']);
+  });
+
+  it('نقلة 3% تُختار بنسبتها بعد استبعاد النادر', () => {
+    const rare = Array.from({ length: 10 }, (_, i) => ({ uci: `rare${i}`, probability: 0.01 }));
+    const moves = [
+      { uci: 'e7e5', probability: 0.87 },
+      { uci: 'b8c6', probability: 0.03 },
+      ...rare,
+    ];
+    const random = seededRandom(3);
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < 100_000; i += 1) {
+      const uci = pickMove(moves, random);
+      counts[uci] = (counts[uci] ?? 0) + 1;
+    }
+    expect(Object.keys(counts).sort()).toEqual(['b8c6', 'e7e5']);
+    // 3 من 90 = 3.33%. الخطأ العشوائي المعتاد هنا 0.06%
+    expect(Math.abs((counts.b8c6 ?? 0) / 100_000 - 0.03 / 0.9)).toBeLessThan(0.003);
+  });
+
+  it('الحد نفسه (2%) يبقى، وأقل منه بقليل يُستبعد', () => {
+    const at = (probability: number) => [
+      { uci: 'e7e5', probability: 1 - probability },
+      { uci: 'b8c6', probability },
+    ];
+    expect(pickMove(at(0.02), () => 0.999999)).toBe('b8c6');
+    expect(pickMove(at(0.0199), () => 0.999999)).toBe('e7e5');
+  });
+
+  it('إذا كانت كل النقلات تحت الحد تُلعب الأعلى دائمًا', () => {
+    // الأعلى ليست الأولى ولا الأخيرة
+    const moves = Array.from({ length: 100 }, (_, i) => ({
+      uci: `move${i}`,
+      probability: i === 41 ? 0.0199 : 0.0099,
+    }));
+    for (const random of [() => 0, () => 0.5, () => 0.999999]) {
+      expect(pickMove(moves, random)).toBe('move41');
+    }
+  });
+
   it('الخصم بقوته، واللاعب بنقاطه وأقلها 600', () => {
     expect(opponentElos(900, 700)).toEqual({ eloSelf: 900, eloOppo: 700 });
     expect(opponentElos(700, 400)).toEqual({ eloSelf: 700, eloOppo: 600 });

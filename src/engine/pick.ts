@@ -15,18 +15,33 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-/** يختار نقلة عشوائيًا حسب احتمالها، لا الأعلى دائمًا. هكذا يلعب Maia مثل البشر. */
+/**
+ * نقلة احتمالها أقل من هذا لا يلعبها الخصم. بدونه تخرج أحيانًا نقلات شبه مستحيلة، مثل 1...h6 باحتمال 0.12%.
+ * يؤثر على القوة الفعلية، ويُضبط في الخطوة 3.
+ */
+export const MIN_PROBABILITY = 0.02;
+
+/**
+ * يختار نقلة عشوائيًا حسب احتمالها، لا الأعلى دائمًا. هكذا يلعب Maia مثل البشر.
+ * النقلات النادرة تُستبعد، والباقي يحتفظ بنسبه بينها. إذا كانت كلها نادرة تُلعب الأعلى.
+ */
 export function pickMove(moves: readonly Weighted[], random: () => number): string {
-  const total = moves.reduce((sum, move) => sum + move.probability, 0);
+  const common = moves.filter((move) => move.probability >= MIN_PROBABILITY);
+  if (common.length === 0) return likeliest(moves);
+  const total = common.reduce((sum, move) => sum + move.probability, 0);
   let left = random() * total;
-  for (const { uci, probability } of moves) {
+  for (const { uci, probability } of common) {
     left -= probability;
     if (left < 0) return uci;
   }
   // تقريب الكسور قد يبقي جزءًا صغيرًا جدًا
-  const last = moves[moves.length - 1];
-  if (!last) throw new Error('لا توجد نقلات للاختيار');
-  return last.uci;
+  return likeliest(common);
+}
+
+function likeliest(moves: readonly Weighted[]): string {
+  const [first, ...rest] = moves;
+  if (!first) throw new Error('لا توجد نقلات للاختيار');
+  return rest.reduce((best, move) => (move.probability > best.probability ? move : best), first).uci;
 }
 
 /** أقل تقييم يفهمه Maia-3. */
