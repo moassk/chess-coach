@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CloseIcon, SettingsIcon } from './icons';
+import { SURE_TEXT } from '../play/useTwoStep';
 import { navigate } from '../router';
 import './topbar.css';
 
@@ -7,21 +8,35 @@ interface IconButtonProps {
   label: string;
   onClick: () => void;
   children: ReactNode;
+  /** نص بدل الأيقونة في كل المقاسات، مثل «متأكد؟» */
+  asText?: boolean;
 }
 
 /** أيقونة في الجوال، ونص في شاشات اللعب على الكمبيوتر (topbar.css). */
-function IconButton({ label, onClick, children }: IconButtonProps) {
+function IconButton({ label, onClick, children, asText = false }: IconButtonProps) {
   return (
-    <button type="button" className="icon-button" aria-label={label} onClick={onClick}>
+    <button
+      type="button"
+      className={`icon-button ${asText ? 'icon-button--sure' : ''}`}
+      aria-label={label}
+      onClick={onClick}
+    >
       {children}
       <span className="icon-button-text">{label}</span>
     </button>
   );
 }
 
-export function CloseButton({ label, onClick }: { label: string; onClick: () => void }) {
+interface CloseButtonProps {
+  label: string;
+  onClick: () => void;
+  /** ينتظر الضغطة الثانية */
+  armed?: boolean;
+}
+
+export function CloseButton({ label, onClick, armed = false }: CloseButtonProps) {
   return (
-    <IconButton label={label} onClick={onClick}>
+    <IconButton label={armed ? SURE_TEXT : label} onClick={onClick} asText={armed}>
       <CloseIcon />
     </IconButton>
   );

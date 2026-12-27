@@ -29,6 +29,25 @@
   display: none;
 }
 
+/* «متأكد؟» بشكل زر المسح في الإعدادات */
+.icon-button--sure {
+  width: auto;
+  padding: 0 14px;
+  border: 1px solid var(--danger);
+  background: transparent;
+  color: var(--danger-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.icon-button--sure svg {
+  display: none;
+}
+
+.icon-button--sure .icon-button-text {
+  display: inline;
+}
+
 /* شاشات اللعب على الكمبيوتر: العنوان يمين، والأزرار نص على اليسار */
 @media (min-width: 1000px) {
   .play .topbar {

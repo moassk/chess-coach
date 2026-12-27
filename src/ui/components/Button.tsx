@@ -11,7 +11,7 @@ export function Button({ look = 'surface', className = '', ...rest }: ButtonProp
 }
 
 interface SmallButtonProps extends ComponentProps<'button'> {
-  look?: 'surface' | 'primary' | 'outline';
+  look?: 'surface' | 'primary' | 'outline' | 'danger';
 }
 
 /** زر صغير بارتفاع 44 داخل الصفوف والأعلى. */

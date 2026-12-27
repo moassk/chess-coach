@@ -62,7 +62,7 @@ export function MaiaLabScreen() {
       <div className="lab">
         <p role="status">{statusText(state)}</p>
         {state.step === 'loading' && state.ratio !== null && (
-          <progress className="lab-progress" max={1} value={state.ratio} aria-label="تقدم التحميل" />
+          <progress max={1} value={state.ratio} aria-label="تقدم التحميل" />
         )}
         {rows.length > 0 && (
           <dl className="lab-rows">

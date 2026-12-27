@@ -1,6 +1,9 @@
-import { FILES, parseFen, type BoardSquare } from '../../engine/fen';
+import { FILES, parseFen, squarePosition, type BoardSquare } from '../../engine/fen';
+import type { Step } from '../../engine/game';
 import { arrowPoints } from './arrow';
-import { PIECES } from './pieces';
+import { Piece } from './Piece';
+import { PIECE_NAMES } from './pieceNames';
+import { useDrag, type BoardInput } from './useDrag';
 import './board.css';
 
 export interface BoardArrow {
@@ -9,49 +12,112 @@ export interface BoardArrow {
   kind: 'played' | 'best';
 }
 
-interface BoardProps {
+export interface BoardTarget {
+  square: string;
+  capture: boolean;
+}
+
+export interface BoardProps {
   fen: string;
   /** مربعا آخر نقلة */
-  last?: readonly [from: string, to: string];
+  last?: readonly [from: string, to: string] | undefined;
   /** المربعات المهددة، حولها إطار أحمر */
   focus?: readonly string[];
   arrows?: readonly BoardArrow[];
   /** الأرقام والحروف حول الرقعة */
   coordinates?: boolean;
+  /** اللاعب بالأسود: h8 أسفل اليسار */
+  flipped?: boolean;
+  /** مربع الملك إذا كان في كش */
+  check?: string | null;
+  selected?: string | null;
+  /** المربعات القانونية للقطعة المختارة */
+  targets?: readonly BoardTarget[];
+  /** قطع تنزلق إلى مكانها. key جديد يعني حركة جديدة */
+  slide?: { key: string; steps: readonly Step[] } | null;
+  /** إذا موجود تصير الرقعة تفاعلية */
+  input?: BoardInput | undefined;
 }
 
-function Piece({ piece }: { piece: NonNullable<BoardSquare['piece']> }) {
-  const { body, detail } = PIECES[piece.kind];
-  return (
-    <svg className={`piece piece--${piece.white ? 'white' : 'black'}`} viewBox="0 0 45 45">
-      <path className="piece-body" d={body} />
-      <path className="piece-detail" d={detail} />
-    </svg>
-  );
+function squareLabel({ name, piece }: BoardSquare): string {
+  if (!piece) return name;
+  return `${name}، ${PIECE_NAMES[piece.kind]} ${piece.white ? 'أبيض' : 'أسود'}`;
 }
 
-/** الرقعة الوحيدة في التطبيق. اتجاهها LTR دائمًا، وa1 أسفل اليسار. */
-export function Board({ fen, last, focus = [], arrows = [], coordinates = true }: BoardProps) {
+/** من أين تنزلق القطعة، بعدد المربعات كما تظهر على الشاشة. */
+function slideOffset({ from, to }: Step, flipped: boolean) {
+  const start = squarePosition(from);
+  const end = squarePosition(to);
+  const side = flipped ? -1 : 1;
+  return { columns: (start.file - end.file) * side, rows: (start.row - end.row) * side };
+}
+
+/** الرقعة الوحيدة في التطبيق. اتجاهها LTR دائمًا، وللأبيض a1 أسفل اليسار. */
+export function Board({
+  fen,
+  last,
+  focus = [],
+  arrows = [],
+  coordinates = true,
+  flipped = false,
+  check = null,
+  selected = null,
+  targets = [],
+  slide = null,
+  input,
+}: BoardProps) {
+  const drag = useDrag(input);
+  const squares = parseFen(fen);
+  if (flipped) squares.reverse();
+
+  const renderSquare = (square: BoardSquare, index: number) => {
+    const { name, piece } = square;
+    const target = targets.find((candidate) => candidate.square === name);
+    const step = slide?.steps.find((candidate) => candidate.to === name);
+    const classes = [
+      'square',
+      square.dark ? 'square--dark' : 'square--light',
+      last?.includes(name) && 'square--last',
+      name === selected && 'square--selected',
+      name === check && 'square--check',
+      focus.includes(name) && 'square--focus',
+      target && (target.capture ? 'square--capture' : 'square--target'),
+      step && 'square--sliding',
+    ];
+    const Tag = input ? 'button' : 'div';
+    const props = input && {
+      type: 'button' as const,
+      'aria-label': squareLabel(square),
+      'aria-pressed': name === selected,
+      onClick: () => input.onTap(name),
+    };
+    return (
+      <Tag key={name} className={classes.filter(Boolean).join(' ')} data-square={name} {...props}>
+        {coordinates && index % 8 === 0 && <span className="square-rank">{name.charAt(1)}</span>}
+        {piece && (
+          <Piece
+            key={step ? slide?.key : 'still'}
+            {...piece}
+            slideFrom={step && slideOffset(step, flipped)}
+          />
+        )}
+        {coordinates && index >= 56 && <span className="square-file">{FILES[square.file]}</span>}
+      </Tag>
+    );
+  };
+
   return (
-    <div className="board" dir="ltr" role="img" aria-label="رقعة الشطرنج" data-fen={fen}>
-      {parseFen(fen).map((square) => {
-        const classes = ['square', square.dark ? 'square--dark' : 'square--light'];
-        if (last?.includes(square.name)) classes.push('square--last');
-        if (focus.includes(square.name)) classes.push('square--focus');
-        return (
-          <div key={square.name} className={classes.join(' ')} data-square={square.name}>
-            {coordinates && square.file === 0 && (
-              <span className="square-rank">{square.name.charAt(1)}</span>
-            )}
-            {square.piece && <Piece piece={square.piece} />}
-            {coordinates && square.row === 7 && (
-              <span className="square-file">{FILES[square.file]}</span>
-            )}
-          </div>
-        );
-      })}
+    <div
+      className={`board ${input ? 'board--live' : ''}`}
+      dir="ltr"
+      role={input ? 'group' : 'img'}
+      aria-label="رقعة الشطرنج"
+      data-fen={fen}
+      {...drag}
+    >
+      {squares.map(renderSquare)}
       {arrows.length > 0 && (
-        <svg className="board-arrows" viewBox="0 0 8 8">
+        <svg className={`board-arrows ${flipped ? 'is-flipped' : ''}`} viewBox="0 0 8 8">
           {arrows.map(({ from, to, kind }) => (
             <polygon
               key={`${from}${to}${kind}`}

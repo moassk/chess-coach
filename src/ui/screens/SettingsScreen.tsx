@@ -3,7 +3,9 @@ import { REPOSITORY_URL } from '../../data/project';
 import { Button, SmallButton } from '../components/Button';
 import { ChevronDownIcon } from '../components/icons';
 import { CloseButton, TopBar } from '../components/TopBar';
-import { goBack } from '../router';
+import { useMatchStore } from '../play/MatchProvider';
+import { SURE_TEXT, useTwoStep } from '../play/useTwoStep';
+import { goBack, navigate } from '../router';
 import { useAppState } from '../state';
 import './settings.css';
 
@@ -53,7 +55,13 @@ function SwitchRow({ title, note, on, onChange }: SwitchRowProps) {
 }
 
 export function SettingsScreen() {
-  const { settings, changeSettings } = useAppState();
+  const { settings, changeSettings, resetChoices } = useAppState();
+  const { store } = useMatchStore();
+  const erase = useTwoStep(() => {
+    store.reset();
+    resetChoices();
+    navigate('/welcome');
+  });
   return (
     <main className="page">
       <TopBar title="الإعدادات" start={<CloseButton label="رجوع" onClick={goBack} />} />
@@ -101,8 +109,8 @@ export function SettingsScreen() {
         <a className="source-link" href={REPOSITORY_URL} target="_blank" rel="noreferrer">
           الكود والرخص
         </a>
-        <Button look="danger" disabled>
-          امسح التقدم وابدأ من جديد
+        <Button look="danger" onClick={erase.press}>
+          {erase.armed ? SURE_TEXT : 'امسح التقدم وابدأ من جديد'}
         </Button>
       </div>
     </main>

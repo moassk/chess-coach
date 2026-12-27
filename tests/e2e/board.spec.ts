@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { openScreen } from './inspect';
 
 const WITH_BOARD = ['/play/training', '/play/free', '/review', '/test', '/welcome'];

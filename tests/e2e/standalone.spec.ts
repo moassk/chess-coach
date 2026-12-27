@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
 import { SCREENS } from './screens';
 

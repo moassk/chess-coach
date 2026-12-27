@@ -16,19 +16,20 @@ interface AppState {
   setStrength: (id: CoachId, value: number) => void;
   settings: Settings;
   changeSettings: (change: Partial<Settings>) => void;
+  /** كل الاختيارات ترجع لبدايتها */
+  resetChoices: () => void;
 }
 
 const AppStateContext = createContext<AppState | null>(null);
 
+const DEFAULT_COACH: CoachId = 'abu-saleh';
+const DEFAULT_SETTINGS: Settings = { coachStops: 4, confirmMove: true, coordinates: true };
+
 /** اختيارات اللاعب في الذاكرة فقط. الحفظ على الجهاز في الخطوة 2. */
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [coachId, chooseCoach] = useState<CoachId>('abu-saleh');
+  const [coachId, chooseCoach] = useState(DEFAULT_COACH);
   const [manual, setManual] = useState<Partial<Record<CoachId, number>>>({});
-  const [settings, setSettings] = useState<Settings>({
-    coachStops: 4,
-    confirmMove: true,
-    coordinates: true,
-  });
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const auto = autoStrength(player.points);
 
   const state: AppState = {
@@ -40,6 +41,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setManual((old) => ({ ...old, [id]: value === auto ? undefined : value })),
     settings,
     changeSettings: (change) => setSettings((old) => ({ ...old, ...change })),
+    resetChoices: () => {
+      chooseCoach(DEFAULT_COACH);
+      setManual({});
+      setSettings(DEFAULT_SETTINGS);
+    },
   };
   return <AppStateContext value={state}>{children}</AppStateContext>;
 }

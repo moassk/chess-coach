@@ -11,7 +11,7 @@ export interface ScreenCase {
 export const SCREENS: ScreenCase[] = [
   { name: '01-training', path: '/play/training', disabled: ['تراجع'], fits: true },
   { name: '02-what-to-do', path: '/play/training?state=think', disabled: ['تراجع'], fits: true },
-  { name: '03-free-play', path: '/play/free', disabled: ['استسلام'], fits: true },
+  { name: '03-free-play', path: '/play/free', disabled: [], fits: true },
   { name: '03-rated', path: '/play/rated', disabled: ['استسلام'], fits: true },
   { name: '04-result', path: '/result', disabled: [] },
   { name: '05-review', path: '/review', disabled: ['جرّبها بنفسك'], fits: true },
@@ -29,7 +29,7 @@ export const SCREENS: ScreenCase[] = [
   {
     name: '10-settings',
     path: '/settings',
-    disabled: ['تنزيل', 'اختيار', 'امسح التقدم وابدأ من جديد'],
+    disabled: ['تنزيل', 'اختيار'],
   },
   { name: '12-maia-lab', path: '/maia', disabled: [] },
   { name: '11-training-why', path: '/play/training?state=why', disabled: ['تراجع'], fits: true },

@@ -1,0 +1,56 @@
+/* مكان واحد تحت الرقعة. الأزرار هي أزرار التصميم نفسها */
+.play-slot--notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.play-slot--notice .button {
+  flex: none;
+  padding-inline: 20px;
+}
+
+.play-slot-title {
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.play-slot-note {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.play-slot--confirm {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: 10px;
+}
+
+.play-slot--promotion {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 8px;
+}
+
+.play-slot--promotion .button {
+  position: relative;
+  padding-inline: 14px;
+}
+
+.play-slot--promotion .piece {
+  position: absolute;
+  inset: 0;
+  width: 44px;
+  height: 44px;
+  margin: auto;
+}
+
+.play-slot--download {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 8px;
+}

@@ -7,29 +7,6 @@
   line-height: 1.6;
 }
 
-.lab-progress {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 100%;
-  height: 10px;
-  border: 0;
-  border-radius: 5px;
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.lab-progress::-webkit-progress-bar {
-  background: var(--surface-2);
-}
-
-.lab-progress::-webkit-progress-value {
-  background: var(--accent);
-}
-
-.lab-progress::-moz-progress-bar {
-  background: var(--accent);
-}
-
 .lab-rows {
   margin: 0;
   padding: 4px 16px;

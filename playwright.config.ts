@@ -18,6 +18,7 @@ const EVERYWHERE = [
   'board.spec.ts',
   'navigation.spec.ts',
   'direct-links.spec.ts',
+  'play.spec.ts',
 ];
 
 export default defineConfig({

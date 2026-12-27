@@ -24,6 +24,9 @@
   --board-ink-on-dark: #ffffff;
   --board-last-move: #e3b04b;
   --board-threat: #c8421f;
+  --board-selected: #8fc7b8;
+  /* نقطة المربع القانوني وحلقة الأكل. تظهر على الفاتح والداكن */
+  --board-hint: rgb(18 32 30 / 0.45);
   --piece-white: #ffffff;
   --piece-white-line: #1b2423;
   --piece-black: #1b2423;

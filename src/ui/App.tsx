@@ -1,10 +1,12 @@
 import { lazy, Suspense, type ReactNode } from 'react';
+import { MatchProvider } from './play/MatchProvider';
 import { usePath } from './router';
 import type { Route } from './routes';
 import { CoachesScreen } from './screens/CoachesScreen';
+import { FreePlayScreen } from './screens/FreePlayScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { PlacementScreen } from './screens/PlacementScreen';
-import { QuietPlayScreen } from './screens/QuietPlayScreen';
+import { RatedScreen } from './screens/RatedScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -24,8 +26,8 @@ const SCREENS: Record<Route, ReactNode> = {
   '/welcome': <WelcomeScreen />,
   '/test': <PlacementScreen />,
   '/play/training': <TrainingScreen />,
-  '/play/free': <QuietPlayScreen mode="free" />,
-  '/play/rated': <QuietPlayScreen mode="rated" />,
+  '/play/free': <FreePlayScreen />,
+  '/play/rated': <RatedScreen />,
   '/result': <ResultScreen />,
   '/review': <ReviewScreen />,
   '/coaches': <CoachesScreen />,
@@ -56,5 +58,9 @@ function screenFor(path: string): ReactNode {
 }
 
 export function App() {
-  return <AppStateProvider>{screenFor(usePath())}</AppStateProvider>;
+  return (
+    <AppStateProvider>
+      <MatchProvider>{screenFor(usePath())}</MatchProvider>
+    </AppStateProvider>
+  );
 }
