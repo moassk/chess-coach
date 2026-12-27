@@ -22,6 +22,10 @@
   color: var(--text-muted);
 }
 
+.setting-note--failed {
+  color: var(--danger-text);
+}
+
 .setting-button {
   padding: 0 18px;
 }

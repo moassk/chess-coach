@@ -1,13 +1,17 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { ROUTES } from '../../src/ui/routes';
+import { WON } from '../games';
+import { savedState } from './fixtures';
 import { watchErrors } from './inspect';
-import { screenPath, SITE } from './urls';
+import { DEV_SITE, screenPath, SITE } from './urls';
 
 const fontsLoaded = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
 
 /** الخادم هنا يقلّد GitHub Pages: ما عنده تحويل تلقائي للمسارات. */
-test('كل شاشة تنفتح برابطها المباشر، وبعد التحديث', async ({ page }) => {
+test.use({ storageState: savedState({ welcomed: true }, [WON]) });
+
+test('كل شاشة منشورة تنفتح برابطها المباشر، وبعد التحديث', async ({ page }) => {
   const errors = watchErrors(page);
   const titles = new Set<string>();
   // أول دخول له اختباره، لأنه يظهر مرة وحدة
@@ -31,8 +35,20 @@ test('كل شاشة تنفتح برابطها المباشر، وبعد التح
   expect(errors).toEqual([]);
 });
 
+test('الشاشات التجريبية غير منشورة: روابطها ترجع للرئيسية', async ({ page }) => {
+  const hidden = ['/review', '/play/training', '/play/rated', '/test', '/dev', '/dev/result', '/maia'];
+  for (const path of hidden) {
+    const response = await page.goto(`${SITE}${path}`);
+    expect(response?.status(), path).toBe(404);
+    await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
+    // الرابط نفسه يتصحح، فالتحديث بعدها سليم
+    await expect.poll(() => screenPath(page.url())).toBe('/');
+    await fontsLoaded(page);
+  }
+});
+
 test('الحالة في الرابط تبقى بعد التحديث', async ({ page }) => {
-  await page.goto(`${SITE}/review?view=all&move=22`);
+  await page.goto(`${DEV_SITE}/review?view=all&move=22`);
   await page.reload();
   await expect(page.getByText('الحصان إلى f5')).toBeVisible();
   await expect(page.getByRole('button', { name: 'كل النقلات 39' })).toHaveAttribute(

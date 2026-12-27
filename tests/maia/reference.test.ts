@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { compareWithReference, REFERENCE } from '../../src/engine/maia/compare';
+import { compareWithReference, REFERENCE } from './compare';
 import type { MaiaSession } from '../../src/engine/maia/session';
 import { loadMaia } from './node';
 

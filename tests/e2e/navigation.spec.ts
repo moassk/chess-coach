@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { openScreen } from './inspect';
-import { screenPath } from './urls';
+import { DEV_SITE, screenPath, SITE } from './urls';
 
 const press = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).click();
@@ -10,13 +10,13 @@ const expectPath = (page: Page, path: string) =>
   expect.poll(() => screenPath(page.url())).toBe(path);
 
 test('كل شاشة لعب لها عنوانها، و«خروج» يرجع للرئيسية', async ({ page }) => {
-  for (const [path, title] of [
-    ['/play/training', 'تدريب: حماية القطع'],
-    ['/play/free', 'لعب حر'],
-    ['/play/rated', 'مصنفة'],
-    ['/test', 'اختبار المستوى'],
+  for (const [path, title, site] of [
+    ['/play/free', 'لعب حر', SITE],
+    ['/play/training', 'تدريب: حماية القطع', DEV_SITE],
+    ['/play/rated', 'مصنفة', DEV_SITE],
+    ['/test', 'اختبار المستوى', DEV_SITE],
   ] as const) {
-    await openScreen(page, path);
+    await openScreen(page, path, site);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await press(page, 'خروج');
     await expectPath(page, '/');
@@ -47,7 +47,7 @@ test('الرئيسية: الحر هو الأساسي والتدريب والمص
 });
 
 test('التدريب: «ليش؟» و«وش أسوي؟»، والإعدادات ترجع لنفس الحالة', async ({ page }) => {
-  await openScreen(page, '/play/training');
+  await openScreen(page, '/play/training', DEV_SITE);
   await expect(page.getByText('لعبت البيدق لسبب. وش أهدد الحين؟')).toBeVisible();
   await expect(page.locator('.square--focus')).toHaveCount(0);
 
@@ -63,14 +63,14 @@ test('التدريب: «ليش؟» و«وش أسوي؟»، والإعدادات 
 });
 
 test('المصنفة لها جملتها الخاصة', async ({ page }) => {
-  await openScreen(page, '/play/rated');
+  await openScreen(page, '/play/rated', DEV_SITE);
   await expect(
     page.getByText('المدرب ساكت، والنتيجة تغيّر نقاطك.'),
   ).toBeVisible();
 });
 
-test('نهاية المباراة تفتح التحليل ولعبة جديدة', async ({ page }) => {
-  await openScreen(page, '/result');
+test('نهاية مباراة المثال تفتح التحليل ولعبة جديدة', async ({ page }) => {
+  await openScreen(page, '/dev/result', DEV_SITE);
   await press(page, 'لعبة جديدة');
   await expectPath(page, '/play/free');
   await page.goBack();
@@ -87,7 +87,7 @@ test('نسخ المباراة يشتغل حتى بدون Clipboard API، مثل 
       document.title = (document.activeElement as HTMLTextAreaElement).value;
     });
   });
-  await openScreen(page, '/result');
+  await openScreen(page, '/dev/result', DEV_SITE);
   await press(page, 'نسخ المباراة');
   await expect(page.getByRole('button', { name: 'تم النسخ' })).toBeVisible();
   expect(await page.title()).toContain('39. Re8# 1-0');
@@ -141,7 +141,7 @@ test('الإعدادات: المفاتيح وعدد التوقفات، والأ�
 });
 
 test('التحليل: التبديل بين «أهم 5 لحظات» و«كل النقلات» يحفظ مكانك', async ({ page }) => {
-  await openScreen(page, '/review');
+  await openScreen(page, '/review', DEV_SITE);
   await expect(page.getByRole('heading', { name: 'فرصة ضائعة' })).toBeVisible();
   await expect(page.locator('.arrow')).toHaveCount(2);
 
@@ -159,10 +159,10 @@ test('التحليل: التبديل بين «أهم 5 لحظات» و«كل ا�
 });
 
 test('أول نقلة وآخر نقلة: السابق والتالي يتوقفون', async ({ page }) => {
-  await openScreen(page, '/review?view=all&move=1');
+  await openScreen(page, '/review?view=all&move=1', DEV_SITE);
   await expect(page.getByRole('button', { name: 'السابق' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'التالي' })).toBeEnabled();
-  await openScreen(page, '/review?view=all&move=39');
+  await openScreen(page, '/review?view=all&move=39', DEV_SITE);
   await expect(page.getByRole('button', { name: 'التالي' })).toBeDisabled();
   await expect(page.getByRole('heading', { name: 'أفضل نقلة' })).toBeVisible();
   // النقلة الملعوبة هي الأفضل، فالسهم واحد

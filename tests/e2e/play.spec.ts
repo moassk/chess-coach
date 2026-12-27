@@ -136,7 +136,7 @@ test('السحب: يلعب النقلة، وخارج الرقعة أو على م
   expect(await fenOf(page)).toBe('rnbqkbnr/pppp1ppp/8/4p3/8/5N2/PPPPPPPP/RNBQKB1R');
 });
 
-test('المات: مربع الملك بلون التهديد، والنتيجة ولعبة جديدة تحت الرقعة', async ({ page }, info) => {
+test('المات: مربع الملك بلون التهديد، والنتيجة تحت الرقعة، ثم شاشتها', async ({ page }, info) => {
   await openGame(page, { replies: ['e7e5', 'd8h4', 'e2e4'] }, false);
   await playAll(page, ['f2f3', 'g2g4']);
   await expect(page.getByText('خسرت بكش مات')).toBeVisible();
@@ -145,8 +145,13 @@ test('المات: مربع الملك بلون التهديد، والنتيجة
   await expect(button(page, 'استسلام')).toHaveCount(0);
   await expect(page.getByText('دورك')).toHaveCount(0);
   await capture(page, info.project.name, 'over');
-  // ما فتحت مباراة المثال
   await expect(page).toHaveURL(/\/play\/free$/);
+
+  // ما انتقلت لوحدها، والموقف الأخير باقٍ
+  await page.waitForTimeout(1000);
+  await expect(square(page, 'e1')).toHaveClass(/square--check/);
+  await button(page, 'شوف النتيجة').click();
+  await expect(page.getByRole('heading', { name: 'خسرت بكش مات' })).toBeVisible();
 
   // المباراة الثانية بالأسود، والرقعة مقلوبة
   await button(page, 'لعبة جديدة').click();

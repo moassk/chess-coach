@@ -17,7 +17,7 @@ interface PlaySlotProps {
   move: PlayerMove;
   playerColor: Color;
   onRetry: () => void;
-  onNewGame: () => void;
+  onSeeResult: () => void;
 }
 
 /** سطران من النص وزر بجانبهما. */
@@ -37,7 +37,7 @@ function Notice({ title, note, children }: { title: string; note: string; childr
  * المكان الواحد تحت الرقعة: النتيجة، أو الترقية، أو التأكيد، أو فشل الخصم، أو التحميل،
  * أو تنبيه الحفظ، أو الجملة العادية. لا يظهر شيء منها فوق الرقعة، والرقعة لا تتحرك بينها.
  */
-export function PlaySlot({ view, move, playerColor, onRetry, onNewGame }: PlaySlotProps) {
+export function PlaySlot({ view, move, playerColor, onRetry, onSeeResult }: PlaySlotProps) {
   const { saveFailed } = useSavedData();
   if (view.outcome) {
     return (
@@ -45,8 +45,8 @@ export function PlaySlot({ view, move, playerColor, onRetry, onNewGame }: PlaySl
         title={outcomeText(view.outcome, playerColor)}
         note={`${moveCountText(view.position.sans.length)}، ${MODES.free.name}`}
       >
-        <Button look="primary" onClick={onNewGame}>
-          لعبة جديدة
+        <Button look="primary" onClick={onSeeResult}>
+          شوف النتيجة
         </Button>
       </Notice>
     );

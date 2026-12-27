@@ -76,5 +76,3 @@ export const PLACEMENT_QUESTION = {
   fen: 'r2qkbnr/ppp2ppp/2n1p3/3p4/3P2b1/4PN1P/PPP2PP1/RNBQKB1R',
   last: ['e7', 'e6'] as LastMove,
 };
-
-export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR';

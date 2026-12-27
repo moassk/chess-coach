@@ -8,13 +8,18 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
     items: [
       ['أول دخول', '/welcome'],
       ['الرئيسية', '/'],
-      ['اختبار المستوى', '/test'],
       ['لعب حر', '/play/free'],
-      ['مصنفة', '/play/rated'],
-      ['نهاية المباراة', '/result'],
+      ['نهاية آخر مباراة', '/result'],
       ['المدربين', '/coaches'],
       ['الإعدادات', '/settings'],
-      ['قياس Maia', '/maia'],
+    ],
+  },
+  {
+    title: 'شاشات ببيانات تجريبية',
+    items: [
+      ['نهاية مباراة المثال', '/dev/result'],
+      ['اختبار المستوى', '/test'],
+      ['مصنفة', '/play/rated'],
     ],
   },
   {

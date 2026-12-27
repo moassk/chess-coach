@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { GameRecord } from '../../src/data/records';
+import { readDatabase } from './database';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
 
@@ -14,23 +15,6 @@ async function tapMove(page: Page, uci: string) {
   await square(page, uci.slice(0, 2)).click();
   await square(page, uci.slice(2, 4)).click();
 }
-
-/** ما هو مكتوب فعلًا في القاعدة، بدون المرور على التطبيق. */
-const readDatabase = (page: Page) =>
-  page.evaluate(async () => {
-    const connection = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('chess-coach');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const games = await new Promise<unknown[]>((resolve, reject) => {
-      const request = connection.transaction('games').objectStore('games').getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    connection.close();
-    return games as GameRecord[];
-  });
 
 const QUICK = {
   settings: { coachStops: 4, confirmMove: false, coordinates: true },
@@ -65,6 +49,26 @@ test.describe('أول تشغيل', () => {
     for (const path of ['/', '/welcome']) {
       await openScreen(page, path);
       await expect(home(page)).toBeVisible();
+    }
+  });
+});
+
+test.describe('أول مرة من رابط مباشر', () => {
+  test.use({ storageState: savedState(null) });
+
+  test('بعد أول نقلة ما تظهر أول دخول، وقبلها تظهر', async ({ page }) => {
+    await openScreen(page, '/play/free');
+    await button(page, 'خروج').click();
+    await expect(page.getByRole('heading', { name: /العب شطرنج/ })).toBeVisible();
+
+    await openScreen(page, '/play/free');
+    await tapMove(page, 'e2e4');
+    await button(page, 'العبها').click();
+    await expect.poll(async () => (await readDatabase(page)).length).toBe(1);
+    for (const path of ['/', '/welcome']) {
+      await openScreen(page, path);
+      await expect(home(page)).toBeVisible();
+      await expect(page.getByRole('button', { name: /^كمّل مباراتك/ })).toBeVisible();
     }
   });
 });
@@ -113,6 +117,21 @@ test.describe('المباراة', () => {
     await page.screenshot({ path: `screenshots/${info.project.name}/save-resume.png` });
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
     expect(errors).toEqual([]);
+  });
+
+  test('إغلاق في نفس لحظة النقلة: ما تضيع', async ({ page }) => {
+    await openScreen(page, '/play/free');
+    await square(page, 'e2').click();
+    // النقلة والتحديث في أمر واحد داخل الصفحة، بدون أي انتظار بينهما
+    await Promise.all([
+      page.waitForEvent('load'),
+      square(page, 'e4').evaluate((element) => {
+        (element as HTMLElement).click();
+        window.location.reload();
+      }),
+    ]);
+    await expect(board(page)).toBeVisible();
+    expect(await fenOf(page)).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR');
   });
 
   test('النهاية تنحفظ بسببها، والجديدة بالأسود حتى بعد التحديث', async ({ page }) => {

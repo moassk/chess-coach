@@ -1,65 +1,88 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { COACHES } from '../../coach/coaches';
-import { uciSquares, type AnalyzedMove } from '../../coach/moves';
-import { moveCountText } from '../../coach/outcome';
+import { moveCountText, outcomeText } from '../../coach/outcome';
 import { MODES } from '../../data/modes';
-import { sampleGame } from '../../data/sampleGame';
+import type { GameRecord } from '../../data/records';
+import { Game } from '../../engine/game';
 import { toPgn } from '../../engine/pgn';
+import { Avatar } from '../components/Avatar';
 import { Button, SmallButton } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
-import { copyText } from '../copyText';
+import { SaveWarning } from '../components/SaveWarning';
+import { useSavedData } from '../data';
+import { useMatchStore } from '../play/MatchProvider';
 import { navigate } from '../router';
-import { ResultTable } from './ResultTable';
+import { useAppState } from '../state';
+import { CoachName } from './PlayParts';
+import { useCopyGame } from './useCopyGame';
 import './result.css';
 
-const OPPONENT = COACHES[sampleGame.opponent];
-const LAST_MOVE = sampleGame.moves[sampleGame.moves.length - 1] as AnalyzedMove;
-
-const PGN = toPgn({
-  white: 'أنت',
-  black: OPPONENT.name,
-  result: sampleGame.result,
-  moves: sampleGame.moves.map((move) => move.san),
-});
-
-/** نص الزر يتغيّر لحظة بعد النسخ، عشان تعرف إنه نجح. */
-function useCopyGame() {
-  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const copy = async () => {
-    setStatus((await copyText(PGN)) ? 'copied' : 'failed');
-    window.setTimeout(() => setStatus('idle'), 2000);
-  };
-  const text = { idle: 'نسخ المباراة', copied: 'تم النسخ', failed: 'ما انتسخت' }[status];
-  return { copy, text };
+/** نهاية آخر مباراة مكتملة. بدونها يرجع App للرئيسية. */
+export function ResultScreen() {
+  const { lastFinished } = useSavedData();
+  return lastFinished && <FinishedGame key={lastFinished.id} game={lastFinished} />;
 }
 
-export function ResultScreen() {
-  const { copy, text } = useCopyGame();
+/** إلى الخطوة 4: النتيجة والموقف الأخير فقط، بدون دقة ولا تصنيفات ولا درس. */
+function FinishedGame({ game }: { game: GameRecord }) {
+  const { store } = useMatchStore();
+  const { coachId, strengthOf } = useAppState();
+  const { moves, playerColor, strength, outcome } = game;
+  const coach = COACHES[game.coachId];
+  const position = useMemo(() => new Game(moves).position, [moves]);
+  const title = outcome ? outcomeText(outcome, playerColor) : '';
+  const mode = MODES[game.mode].name;
+  const names = playerColor === 'w' ? ['أنت', coach.name] : [coach.name, 'أنت'];
+  const { copy, text } = useCopyGame(
+    toPgn({
+      event: mode,
+      date: new Date(game.startedAt),
+      white: names[0] ?? '',
+      black: names[1] ?? '',
+      outcome: outcome ?? { winner: null, reason: 'resignation' },
+      ending: title,
+      sans: position.sans,
+    }),
+  );
+  const [lastStep] = position.lastSteps;
+
   return (
-    <main className="page result">
+    <main className="page result result--plain">
       <header className="result-header">
         <div>
-          <h1>{sampleGame.headline}</h1>
+          <h1>{title}</h1>
           <p>
-            {moveCountText(sampleGame.moves.length)}، {MODES[sampleGame.mode].name}
+            {moveCountText(moves.length)}، {mode}
           </p>
         </div>
         <SmallButton className="result-copy" onClick={copy} aria-live="polite">
           {text}
         </SmallButton>
       </header>
-      <ResultTable moves={sampleGame.moves} opponent={OPPONENT} />
+      <section className="result-coach">
+        <Avatar coach={coach} size="medium" />
+        <CoachName coach={coach} strength={strength} />
+      </section>
       <div className="result-board">
-        <GameBoard fen={LAST_MOVE.fenAfter} last={uciSquares(LAST_MOVE.uci)} />
+        <GameBoard
+          fen={position.fen}
+          last={lastStep && [lastStep.from, lastStep.to]}
+          check={position.checkedKing}
+          flipped={playerColor === 'b'}
+        />
       </div>
-      <p className="result-lesson">
-        <strong>درسك:</strong> {sampleGame.lesson}
-      </p>
+      <SaveWarning />
       <div className="page-end result-actions">
-        <Button look="primary" onClick={() => navigate('/review')}>
-          حلّل المباراة
+        <Button disabled>حلّل المباراة</Button>
+        <Button
+          look="primary"
+          onClick={() => {
+            store.startNew({ coachId, strength: strengthOf(coachId).value });
+            navigate('/play/free');
+          }}
+        >
+          لعبة جديدة
         </Button>
-        <Button onClick={() => navigate(MODES[sampleGame.mode].path)}>لعبة جديدة</Button>
         <Button className="result-copy-desktop" onClick={copy} aria-live="polite">
           {text}
         </Button>

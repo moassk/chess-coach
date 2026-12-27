@@ -32,6 +32,12 @@ export function navigate(path: string): void {
   window.scrollTo(0, 0);
 }
 
+/** يصحح الرابط بدون خطوة رجوع: شاشة غير متاحة رجعت للرئيسية. */
+export function replacePath(path: string): void {
+  window.history.replaceState(window.history.state, '', hrefOf(path));
+  notify();
+}
+
 /** يغيّر حالة الشاشة الحالية في الرابط بدون خطوة رجوع جديدة. */
 export function setQuery(query: Record<string, string>): void {
   const url = `${window.location.pathname}?${new URLSearchParams(query)}`;

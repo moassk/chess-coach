@@ -1,6 +1,5 @@
-import type { ReactNode } from 'react';
 import { REPOSITORY_URL } from '../../data/project';
-import { Button, SmallButton } from '../components/Button';
+import { Button } from '../components/Button';
 import { ChevronDownIcon } from '../components/icons';
 import { CloseButton, TopBar } from '../components/TopBar';
 import { useLocalData, useSavedData } from '../data';
@@ -8,6 +7,8 @@ import { useMatchStore } from '../play/MatchProvider';
 import { SURE_TEXT, useTwoStep } from '../play/useTwoStep';
 import { goBack, navigate } from '../router';
 import { useAppState } from '../state';
+import { BackupRows } from './BackupRows';
+import { Row } from './SettingRow';
 import './settings.css';
 
 const COACH_STOPS = [
@@ -16,18 +17,6 @@ const COACH_STOPS = [
   { value: 2, text: 'مرتين' },
   { value: 1, text: 'مرة' },
 ];
-
-function Row({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
-  return (
-    <div className="setting">
-      <div>
-        <div className="setting-title">{title}</div>
-        <div className="setting-note">{note}</div>
-      </div>
-      {children}
-    </div>
-  );
-}
 
 interface SwitchRowProps {
   title: string;
@@ -71,6 +60,7 @@ export function SettingsScreen() {
       <div className="settings">
         <Row
           title="الحفظ"
+          failed={saveFailed}
           note={saveFailed ? 'ما يعمل الآن. لا تغلق التطبيق أثناء المباراة.' : 'على هذا الجهاز فقط'}
         />
         <Row title="توقفات المدرب" note="أكثر عدد في مباراة التدريب">
@@ -101,16 +91,7 @@ export function SettingsScreen() {
           on={settings.coordinates}
           onChange={(coordinates) => changeSettings({ coordinates })}
         />
-        <Row title="نسخة من تقدمك" note="ملف تحفظه عندك وترجّعه متى تبي">
-          <SmallButton className="setting-button" disabled>
-            تنزيل
-          </SmallButton>
-        </Row>
-        <Row title="ارجع لنسخة" note="اختر ملف محفوظ">
-          <SmallButton className="setting-button" disabled>
-            اختيار
-          </SmallButton>
-        </Row>
+        <BackupRows />
       </div>
       <div className="page-end settings-end">
         <a className="source-link" href={REPOSITORY_URL} target="_blank" rel="noreferrer">

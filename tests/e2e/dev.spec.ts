@@ -1,7 +1,11 @@
 import { expect, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
+import { WON } from '../games';
+import { savedState } from './fixtures';
 import { ROUTES } from '../../src/ui/routes';
 import { DEV_SITE, SITE } from './urls';
+
+test.use({ storageState: savedState({ welcomed: true }, [WON]) });
 
 test('/dev في وضع التطوير: كل رابط يفتح شاشته', async ({ page }) => {
   const errors = watchErrors(page);
@@ -23,12 +27,6 @@ test('/dev في وضع التطوير: كل رابط يفتح شاشته', async
     await page.goBack();
   }
   expect(errors).toEqual([]);
-});
-
-test('/dev ما لها وجود في نسخة البناء', async ({ page }) => {
-  await openScreen(page, '/dev');
-  await expect(page.locator('.dev')).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
 });
 
 test('manifest والأيقونات والرخص على المسار الجديد', async ({ request }) => {

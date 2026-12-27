@@ -126,6 +126,17 @@
   color: var(--accent);
 }
 
+.result-coach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* على الجوال الرقعة بعرض الشاشة مثل شاشات اللعب */
+.result--plain .result-board {
+  margin-inline: calc(var(--page-x) * -1);
+}
+
 .result-lesson {
   font-size: 16px;
   line-height: 1.5;
@@ -141,8 +152,8 @@
   gap: 10px;
 }
 
-/* الرقعة وزر النسخ الثاني للكمبيوتر فقط */
-.result-board,
+/* في شاشة المثال الرقعة للكمبيوتر فقط، وزر النسخ الثاني للكمبيوتر دائمًا */
+.result--full .result-board,
 .result-copy-desktop {
   display: none;
 }
@@ -185,9 +196,28 @@
     grid-area: table;
   }
 
-  .result-board {
+  .result .result-board {
     display: block;
     grid-area: board;
+    margin-inline: 0;
+  }
+
+  /* بدون جدول: المدرب مكانه، والأزرار تحت الرقعة */
+  .result--plain {
+    grid-template:
+      'header board' auto
+      'coach board' 1fr
+      '. warning' auto
+      '. actions' auto / minmax(0, 7fr) minmax(0, 6fr);
+  }
+
+  .result-coach {
+    grid-area: coach;
+    align-self: start;
+  }
+
+  .result .save-warning {
+    grid-area: warning;
   }
 
   .result-lesson {

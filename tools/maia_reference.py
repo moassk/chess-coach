@@ -1,9 +1,9 @@
-"""يولّد src/engine/maia/reference.json من كود Maia-3 الأصلي وأوزانه الأصلية (PyTorch).
+"""يولّد tests/maia/reference.json من كود Maia-3 الأصلي وأوزانه الأصلية (PyTorch).
 
 للمقارنة فقط، ولا يدخل في الموقع ولا في مكتبات المشروع. التشغيل:
   git clone https://github.com/CSSLab/maia3
   python -m venv pt && pt/bin/pip install torch numpy chess
-  PYTHONPATH=maia3 pt/bin/python tools/maia_reference.py maia3-5m.pt > src/engine/maia/reference.json
+  PYTHONPATH=maia3 pt/bin/python tools/maia_reference.py maia3-5m.pt > tests/maia/reference.json
 حيث maia3-5m.pt من https://huggingface.co/UofTCSSLab/Maia3-5M
 """
 

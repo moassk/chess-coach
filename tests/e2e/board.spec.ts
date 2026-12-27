@@ -1,11 +1,17 @@
 import { expect, test } from './fixtures';
 import { openScreen } from './inspect';
+import { DEV_SITE, SITE } from './urls';
 
-const WITH_BOARD = ['/play/training', '/play/free', '/review', '/test'];
+const WITH_BOARD = [
+  ['/play/free', SITE],
+  ['/play/training', DEV_SITE],
+  ['/review', DEV_SITE],
+  ['/test', DEV_SITE],
+] as const;
 
-for (const path of WITH_BOARD) {
+for (const [path, site] of WITH_BOARD) {
   test(`الرقعة في ${path}: ltr، وa1 أسفل اليسار وداكن`, async ({ page }) => {
-    await openScreen(page, path);
+    await openScreen(page, path, site);
     const board = page.locator('.board');
     await expect(board).toHaveCSS('direction', 'ltr');
 
@@ -43,6 +49,6 @@ for (const path of WITH_BOARD) {
 }
 
 test('الضغط المزدوج على الرقعة ما يكبّر الصفحة', async ({ page }) => {
-  await openScreen(page, '/play/training');
+  await openScreen(page, '/play/training', DEV_SITE);
   await expect(page.locator('.board')).toHaveCSS('touch-action', 'manipulation');
 });

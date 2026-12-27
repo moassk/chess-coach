@@ -7,13 +7,19 @@ export interface SavedData {
   choices: Partial<Choices> | null;
 }
 
+export interface Changes {
+  /** يمسح كل شيء قبل الكتابة: «امسح التقدم» */
+  clear: boolean;
+  games: readonly GameRecord[];
+  /** null إذا ما تغيّرت */
+  choices: Choices | null;
+}
+
 /** التخزين الدائم. LocalData لا يعرف أنه IndexedDB. */
 export interface Database {
   readAll(): Promise<SavedData>;
-  saveGame(game: GameRecord): Promise<void>;
-  saveChoices(choices: Choices): Promise<void>;
-  /** يمسح المباريات والاختيارات */
-  clear(): Promise<void>;
+  /** تنكتب كلها أو ولا شيء منها. والكتابات المتتالية تصل بترتيب استدعائها. */
+  write(changes: Changes): Promise<void>;
 }
 
 const NAME = 'chess-coach';
@@ -52,46 +58,41 @@ export class BrowserDatabase implements Database {
     });
   }
 
-  async saveGame(game: GameRecord): Promise<void> {
+  async write({ clear, games, choices }: Changes): Promise<void> {
     await this.#run('readwrite', (transaction) => {
-      transaction.objectStore(GAMES).put(game);
-    });
-  }
-
-  async saveChoices(choices: Choices): Promise<void> {
-    await this.#run('readwrite', (transaction) => {
-      transaction.objectStore(CHOICES).put(choices, CHOICES_KEY);
-    });
-  }
-
-  async clear(): Promise<void> {
-    await this.#run('readwrite', (transaction) => {
-      transaction.objectStore(GAMES).clear();
-      transaction.objectStore(CHOICES).clear();
+      const gameStore = transaction.objectStore(GAMES);
+      const choiceStore = transaction.objectStore(CHOICES);
+      if (clear) {
+        gameStore.clear();
+        choiceStore.clear();
+      }
+      for (const game of games) gameStore.put(game);
+      if (choices) choiceStore.put(choices, CHOICES_KEY);
+      // يثبّتها الآن بدون انتظار الصفحة، فإغلاقها بعد لحظة لا يلغيها
+      transaction.commit?.();
     });
   }
 
   /**
    * ينفّذ عملية وينتظر اكتمالها على القرص.
-   * iOS يقطع الاتصال أحيانًا بعد الرجوع من الخلفية، فتُعاد مرة واحدة باتصال جديد.
+   * iOS يقطع الاتصال أحيانًا بعد الرجوع من الخلفية، فبعد أي فشل نفتح اتصالًا جديدًا.
    */
   async #run<T>(
     mode: IDBTransactionMode,
     work: (transaction: IDBTransaction) => T | Promise<T>,
   ): Promise<T> {
-    const once = async () => {
+    const attempt = async () => {
       const connection = await this.#open();
       const transaction = connection.transaction([GAMES, CHOICES], mode);
       const done = finished(transaction);
       const [result] = await Promise.all([work(transaction), done]);
       return result;
     };
-    const attempt = () => withActiveLimit(once(), REPLY_LIMIT_MS, 'قاعدة البيانات لم ترد');
     try {
-      return await attempt();
-    } catch {
+      return await withActiveLimit(attempt(), REPLY_LIMIT_MS, 'قاعدة البيانات لم ترد');
+    } catch (error) {
       this.#forget();
-      return attempt();
+      throw error;
     }
   }
 

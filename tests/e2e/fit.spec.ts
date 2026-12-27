@@ -1,12 +1,14 @@
 import { expect, test } from './fixtures';
 import { openScreen } from './inspect';
-import { SCREENS } from './screens';
+import { SCREENS, siteOf } from './screens';
+import { DEV_SITE } from './urls';
 
 /** على الجوال: الرقعة كاملة وأزرار الأسفل معًا بدون تمرير. */
-for (const { name, path } of SCREENS.filter((screen) => screen.fits)) {
+for (const screen of SCREENS.filter(({ fits }) => fits)) {
+  const { name, path } = screen;
   test(`${name} بدون تمرير، والرقعة بعرض الشاشة`, async ({ page, viewport }) => {
     if (!viewport) throw new Error('بدون مقاس');
-    await openScreen(page, path);
+    await openScreen(page, path, siteOf(screen));
     const overflow = await page.locator('.fit').evaluate((fit) => ({
       fit: fit.scrollHeight - fit.clientHeight,
       page: document.documentElement.scrollHeight - innerHeight,
@@ -24,21 +26,21 @@ test('المقاس القصير يخفي الثانوي ويعرض العدّا�
 }) => {
   const short = viewport?.height === 664;
 
-  await openScreen(page, '/play/training');
+  await openScreen(page, '/play/training', DEV_SITE);
   await expect(page.locator('.recent-moves')).toBeVisible({ visible: !short });
 
-  await openScreen(page, '/play/training?state=think');
+  await openScreen(page, '/play/training?state=think', DEV_SITE);
   await expect(page.locator('.step:visible')).toHaveCount(short ? 1 : 4);
   await expect(page.getByText('3 من 4')).toBeVisible({ visible: short });
 
-  await openScreen(page, '/review');
+  await openScreen(page, '/review', DEV_SITE);
   await expect(page.locator('.moments')).toBeVisible({ visible: !short });
   await expect(page.getByText('3 من 5')).toBeVisible({ visible: short });
 });
 
 test('«السابق» و«التالي» يمشون بين اللحظات في كل مقاس', async ({ page, viewport }) => {
   const short = viewport?.height === 664;
-  await openScreen(page, '/review');
+  await openScreen(page, '/review', DEV_SITE);
   const board = page.locator('.board');
   const before = await board.boundingBox();
 

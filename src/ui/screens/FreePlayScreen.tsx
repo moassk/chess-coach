@@ -13,7 +13,10 @@ import { SURE_TEXT, useTwoStep } from '../play/useTwoStep';
 import { navigate } from '../router';
 import { useAppState } from '../state';
 
-/** مباراة كاملة ضد Maia. المدرب ساكت، ولا يظهر أي أثر للتحليل. */
+/**
+ * مباراة كاملة ضد Maia. المدرب ساكت، ولا يظهر أي أثر للتحليل.
+ * بعد النهاية تبقى الرقعة على الموقف الأخير، واللاعب يفتح النتيجة بنفسه.
+ */
 export function FreePlayScreen() {
   const { session, store } = useMatchStore();
   const { coachId, strengthOf } = useAppState();
@@ -29,7 +32,6 @@ export function FreePlayScreen() {
     <LiveMatch
       key={session.id}
       session={session}
-      onNewGame={() => store.startNew(options)}
       onExit={() => {
         navigate('/');
         store.leave();
@@ -40,11 +42,10 @@ export function FreePlayScreen() {
 
 interface LiveMatchProps {
   session: MatchSession;
-  onNewGame: () => void;
   onExit: () => void;
 }
 
-function LiveMatch({ session: { match, coachId }, onNewGame, onExit }: LiveMatchProps) {
+function LiveMatch({ session: { match, coachId }, onExit }: LiveMatchProps) {
   const view = useSyncExternalStore(match.subscribe, () => match.view);
   const { settings } = useAppState();
   const move = usePlayerMove(match, view, settings.confirmMove);
@@ -83,7 +84,7 @@ function LiveMatch({ session: { match, coachId }, onNewGame, onExit }: LiveMatch
           move={move}
           playerColor={match.playerColor}
           onRetry={() => match.retry()}
-          onNewGame={onNewGame}
+          onSeeResult={() => navigate('/result')}
         />
       }
     />

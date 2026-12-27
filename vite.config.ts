@@ -9,5 +9,7 @@ export default defineConfig({
   build: { license: { fileName: 'legal/LIBRARIES.md' } },
   // خادم الاختبارات له كاش مستقل، عشان يشتغل و«npm run dev» مفتوح
   cacheDir: process.env.VITE_CACHE_DIR ?? 'node_modules/.vite',
+  // تُستخدم داخل الـ Worker، فيكتشفها Vite متأخرًا ويعيد تحميل الصفحة في أول تشغيل للتطوير
+  optimizeDeps: { include: ['chess.js', 'onnxruntime-web/wasm'] },
   test: { include: ['tests/unit/**/*.test.ts'] },
 });

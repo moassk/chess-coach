@@ -20,6 +20,8 @@ const EVERYWHERE = [
   'direct-links.spec.ts',
   'play.spec.ts',
   'saving.spec.ts',
+  'result.spec.ts',
+  'backup.spec.ts',
 ];
 
 export default defineConfig({

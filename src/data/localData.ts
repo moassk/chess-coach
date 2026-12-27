@@ -1,4 +1,5 @@
 import { Game, otherColor, type Color } from '../engine/game';
+import { continues, type Backup } from './backup';
 import type { Database, SavedData } from './database';
 import { DEFAULT_CHOICES, type Choices, type GameRecord } from './records';
 
@@ -8,6 +9,8 @@ export interface DataSnapshot {
   games: readonly GameRecord[];
   /** المباراة اللي ما اكتملت، ويكملها زر «كمّل مباراتك» */
   unfinished: GameRecord | null;
+  /** آخر مباراة اكتملت، وتعرضها شاشة النهاية */
+  lastFinished: GameRecord | null;
   /** فيه شي ما انحفظ على الجهاز */
   saveFailed: boolean;
 }
@@ -48,8 +51,7 @@ export class LocalData {
   #unsavedGames = new Map<string, GameRecord>();
   #choicesUnsaved = false;
   #clearUnsaved = false;
-  #saving: Promise<void> | null = null;
-  #saveAgain = false;
+  readonly #writing = new Set<Promise<void>>();
   #retry: ReturnType<typeof setTimeout> | undefined;
   #persistenceAsked = false;
 
@@ -90,18 +92,36 @@ export class LocalData {
     this.#choices = { ...this.#choices, ...change };
     this.#choicesUnsaved = true;
     this.#publish();
-    void this.#save();
+    this.#save();
   }
 
   saveGame(game: GameRecord): void {
     this.#games.set(game.id, game);
     this.#unsavedGames.set(game.id, game);
     this.#publish();
-    void this.#save();
+    this.#save();
     if (!this.#persistenceAsked) {
       this.#persistenceAsked = true;
       this.#requestPersistence();
     }
+  }
+
+  /**
+   * يضيف المباريات الناقصة من ملف مفحوص، ولا يحذف الموجود. الاختيارات تؤخذ من الملف.
+   * added: الجديدة، والموجودة التي أكملها الملف. kept: الموجودة كما هي.
+   */
+  restore({ games, choices }: Backup): { added: number; kept: number } {
+    const incoming = games.filter((game) => {
+      const existing = this.#games.get(game.id);
+      return !existing || continues(game, existing);
+    });
+    for (const game of incoming) {
+      this.#games.set(game.id, game);
+      this.#unsavedGames.set(game.id, game);
+    }
+    // من فتح الإعدادات تجاوز أول دخول، حتى لو الملف أقدم منها
+    this.changeChoices({ ...choices, welcomed: choices.welcomed || this.#choices.welcomed });
+    return { added: incoming.length, kept: games.length - incoming.length };
   }
 
   /** «امسح التقدم»: كل المباريات والاختيارات. */
@@ -115,7 +135,7 @@ export class LocalData {
     // لا نقرأ القديم بعد المسح
     this.#loaded = true;
     this.#publish();
-    void this.#save();
+    this.#save();
   }
 
   /** أول مباراة بالأبيض، ثم عكس لون آخر مباراة. */
@@ -126,11 +146,12 @@ export class LocalData {
 
   /** ينتظر كل حفظ جارٍ. للاختبارات. */
   async settled(): Promise<void> {
-    while (this.#saving) await this.#saving;
+    while (this.#writing.size > 0) await Promise.all(this.#writing);
   }
 
   async #readSaved(): Promise<void> {
-    const saved = await this.#database.readAll();
+    // محاولة ثانية باتصال جديد
+    const saved = await this.#database.readAll().catch(() => this.#database.readAll());
     if (this.#loaded) return;
     this.#loaded = true;
     this.#merge(saved);
@@ -149,48 +170,41 @@ export class LocalData {
     this.#publish();
   }
 
-  /** عملية حفظ واحدة في كل وقت، وأي تغيير أثناءها يُحفظ بعدها. */
-  #save(): Promise<void> {
-    if (this.#saving) {
-      this.#saveAgain = true;
-      return this.#saving;
-    }
+  /**
+   * يكتب فورًا بدون انتظار الكتابة التي قبلها، فالإغلاق بعد النقلة مباشرة لا يضيّعها.
+   * إذا فشلت تُعاد مرة بأحدث نسخة، لا بالنسخة التي فشلت، حتى لا يكتب القديم فوق الجديد.
+   */
+  #save(): void {
     clearTimeout(this.#retry);
-    this.#saving = this.#writeAll().finally(() => {
-      this.#saving = null;
-      if (this.#saveFailed) this.#retry = setTimeout(() => void this.#save(), RETRY_MS);
-    });
-    return this.#saving;
+    const writing = this.#writeUnsaved()
+      .catch(() => this.#writeUnsaved())
+      .then(
+        () => this.#setFailed(false),
+        () => {
+          this.#setFailed(true);
+          clearTimeout(this.#retry);
+          this.#retry = setTimeout(() => this.#save(), RETRY_MS);
+        },
+      )
+      .finally(() => this.#writing.delete(writing));
+    this.#writing.add(writing);
   }
 
-  async #writeAll(): Promise<void> {
-    do {
-      this.#saveAgain = false;
-      try {
-        await this.#writeOnce();
-        this.#setFailed(false);
-      } catch {
-        this.#setFailed(true);
-      }
-    } while (this.#saveAgain);
-  }
-
-  async #writeOnce(): Promise<void> {
+  async #writeUnsaved(): Promise<void> {
     // بدون قراءة المحفوظ أولًا نكتب فوق اختيارات قديمة ما شفناها
     if (!this.#loaded) await this.#readSaved();
-    if (this.#clearUnsaved) {
-      await this.#database.clear();
-      this.#clearUnsaved = false;
+    const clear = this.#clearUnsaved;
+    const games = [...this.#unsavedGames.values()];
+    const choices = this.#choicesUnsaved ? this.#choices : null;
+    if (!clear && games.length === 0 && !choices) return;
+
+    await this.#database.write({ clear, games, choices });
+    if (clear) this.#clearUnsaved = false;
+    // ما تغيّر أثناء الكتابة يبقى معلّمًا، وله كتابته
+    for (const game of games) {
+      if (this.#unsavedGames.get(game.id) === game) this.#unsavedGames.delete(game.id);
     }
-    for (const [id, game] of [...this.#unsavedGames]) {
-      await this.#database.saveGame(game);
-      if (this.#unsavedGames.get(id) === game) this.#unsavedGames.delete(id);
-    }
-    if (this.#choicesUnsaved) {
-      const choices = this.#choices;
-      await this.#database.saveChoices(choices);
-      if (choices === this.#choices) this.#choicesUnsaved = false;
-    }
+    if (choices && choices === this.#choices) this.#choicesUnsaved = false;
   }
 
   #setFailed(failed: boolean): void {
@@ -210,6 +224,7 @@ export class LocalData {
       choices: this.#choices,
       games,
       unfinished: games.findLast(({ id, outcome }) => !outcome && !this.#broken.has(id)) ?? null,
+      lastFinished: games.findLast(({ outcome }) => outcome !== null) ?? null,
       saveFailed: this.#saveFailed,
     };
   }

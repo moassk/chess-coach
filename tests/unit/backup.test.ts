@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import { gameCountText } from '../../src/coach/countText';
+import { BackupError, backupName, readBackup, writeBackup } from '../../src/data/backup';
+import { LocalData } from '../../src/data/localData';
+import { DEFAULT_CHOICES, type GameRecord } from '../../src/data/records';
+import { DRAWN, LOST, manyGames, UNFINISHED, WON } from '../games';
+
+const NOW = new Date('2026-12-27T17:30:00Z');
+const choices = { ...DEFAULT_CHOICES, coachId: 'noura' as const, strengths: { noura: 1200 } };
+const fileOf = (games: GameRecord[]) => writeBackup({ games, choices }, NOW);
+
+/** يغيّر الملف بعد قراءته كـ JSON. */
+function tamper(change: (file: Record<string, any>) => void, games = [WON, UNFINISHED]): string {
+  const file = JSON.parse(fileOf(games));
+  change(file);
+  return JSON.stringify(file);
+}
+function problemOf(text: string): string {
+  try {
+    readBackup(text);
+  } catch (error) {
+    if (error instanceof BackupError) return error.problem;
+    throw error;
+  }
+  return 'accepted';
+}
+
+const emptyDatabase = {
+  readAll: async () => ({ games: [], choices: null }),
+  write: async () => undefined,
+};
+
+describe('ملف النسخة', () => {
+  it('50 مباراة وناقصة ذهابًا وإيابًا: نفسها بالضبط', () => {
+    const games = [...manyGames(50), UNFINISHED];
+    expect(readBackup(fileOf(games))).toEqual({ games, choices });
+    expect(backupName(NOW)).toBe('chess-coach-2026-12-27.json');
+  });
+
+  it('بدون مباريات: الاختيارات فقط', () => {
+    expect(readBackup(fileOf([]))).toEqual({ games: [], choices });
+  });
+
+  it.each([
+    ['فاضي', ''],
+    ['نص عادي', 'مرحبا'],
+    ['مقطوع من آخره', fileOf([WON]).slice(0, -40)],
+    ['JSON من تطبيق ثاني', '{"app":"other","version":1,"games":[],"choices":{}}'],
+    ['قائمة', '[]'],
+    ['بدون مباريات', tamper((file) => delete file.games)],
+    ['بدون اختيارات', tamper((file) => delete file.choices)],
+    ['نقلة غير قانونية', tamper((file) => (file.games[0].moves[3] = 'a1a8'))],
+    ['نقلة ناقصة من النص', tamper((file) => file.games[0].moves.splice(10, 1))],
+    ['نتيجة لا تطابق الموقف', tamper((file) => (file.games[0].outcome.winner = 'b'))],
+    ['منتهية مكتوبة كناقصة', tamper((file) => (file.games[0].outcome = null))],
+    [
+      'استسلام الخصم',
+      tamper((file) => (file.games[1].outcome = { winner: 'w', reason: 'resignation' })),
+    ],
+    ['مدرب غير معروف', tamper((file) => (file.games[0].coachId = 'toString'))],
+    ['قوة خارج المدى', tamper((file) => (file.games[0].strength = 9000))],
+    ['تاريخ غلط', tamper((file) => (file.games[0].startedAt = 'أمس'))],
+    ['معرّف مكرر', tamper((file) => (file.games[1].id = file.games[0].id))],
+    ['إعداد غلط', tamper((file) => (file.choices.settings.coachStops = 40))],
+  ])('يرفض: %s', (_, text) => {
+    expect(problemOf(text)).toBe('damaged');
+  });
+
+  it('ملف من نسخة أحدث له رسالته', () => {
+    expect(problemOf(tamper((file) => (file.version = 2)))).toBe('newer');
+  });
+});
+
+describe('الاسترجاع', () => {
+  async function deviceWith(games: GameRecord[]) {
+    const data = new LocalData(emptyDatabase);
+    await data.load();
+    for (const game of games) data.saveGame(game);
+    return data;
+  }
+  const ids = (data: LocalData) => data.snapshot.games.map((game) => game.id);
+
+  it('يضيف الناقص ولا يحذف الموجود', async () => {
+    const all = manyGames(6);
+    const data = await deviceWith(all.slice(3));
+    const result = data.restore({ games: all.slice(0, 5), choices });
+    expect(result).toEqual({ added: 3, kept: 2 });
+    expect(ids(data)).toEqual(all.map((game) => game.id));
+    expect(data.snapshot.choices).toMatchObject({ coachId: 'noura', strengths: { noura: 1200 } });
+  });
+
+  it('نفس الملف مرتين لا يكرر شيئًا', async () => {
+    const data = await deviceWith([]);
+    const backup = { games: manyGames(5), choices };
+    expect(data.restore(backup)).toEqual({ added: 5, kept: 0 });
+    expect(data.restore(backup)).toEqual({ added: 0, kept: 5 });
+    expect(ids(data)).toHaveLength(5);
+  });
+
+  it('نسخة أقدم من المباراة لا ترجّعها للخلف، ونسخة أكملتها تكملها', async () => {
+    const older = { ...UNFINISHED, moves: UNFINISHED.moves.slice(0, 8) };
+    const data = await deviceWith([UNFINISHED]);
+    expect(data.restore({ games: [older], choices })).toEqual({ added: 0, kept: 1 });
+    expect(data.snapshot.unfinished?.moves).toHaveLength(20);
+
+    const behind = await deviceWith([older]);
+    expect(behind.restore({ games: [UNFINISHED], choices })).toEqual({ added: 1, kept: 0 });
+    expect(behind.snapshot.unfinished?.moves).toHaveLength(20);
+    // نفس المعرّف بنقلات مختلفة: يبقى الموجود
+    const other = { ...UNFINISHED, moves: DRAWN.moves, outcome: DRAWN.outcome };
+    expect(behind.restore({ games: [other], choices })).toEqual({ added: 0, kept: 1 });
+  });
+
+  it('الملف لا يرجّع أول دخول لمن تجاوزها', async () => {
+    const data = await deviceWith([]);
+    data.changeChoices({ welcomed: true });
+    data.restore({ games: [], choices });
+    expect(data.snapshot.choices.welcomed).toBe(true);
+  });
+});
+
+it('آخر مباراة مكتملة هي اللي تعرضها شاشة النهاية', async () => {
+  const data = new LocalData(emptyDatabase);
+  data.saveGame(LOST);
+  data.saveGame(UNFINISHED);
+  expect(data.snapshot.lastFinished?.id).toBe(LOST.id);
+});
+
+it('عدد المباريات بالعربي', () => {
+  expect([0, 1, 2, 3, 10, 11, 50, 100, 103].map(gameCountText)).toEqual([
+    'ولا مباراة',
+    'مباراة وحدة',
+    'مباراتين',
+    '3 مباريات',
+    '10 مباريات',
+    '11 مباراة',
+    '50 مباراة',
+    '100 مباراة',
+    '103 مباريات',
+  ]);
+});

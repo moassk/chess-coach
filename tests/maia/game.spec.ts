@@ -9,7 +9,7 @@ test.use({ storageState: RETURNING_PLAYER });
 
 const board = (page: Page) => page.locator('.board');
 const fenOf = async (page: Page) => (await board(page).getAttribute('data-fen')) ?? '';
-const newGame = (page: Page) => page.getByRole('button', { name: 'لعبة جديدة' });
+const ended = (page: Page) => page.getByRole('button', { name: 'شوف النتيجة' });
 
 /** يفتح مباراة بدون تأكيد النقلات، ضد أقوى خصم عشان تنتهي أسرع. */
 async function openGame(page: Page) {
@@ -35,13 +35,13 @@ test('مباراة كاملة ضد Maia الحقيقي، من أولها إلى 
   let slowest = 0;
   let moves = 0;
   for (;;) {
-    await expect(page.getByText('دورك').or(newGame(page))).toBeVisible({ timeout: 20_000 });
-    if (await newGame(page).isVisible()) break;
+    await expect(page.getByText('دورك').or(ended(page))).toBeVisible({ timeout: 20_000 });
+    if (await ended(page).isVisible()) break;
     const options = legalMoves(await fenOf(page)).filter((uci) => !/[rbn]$/.test(uci.slice(4)));
     const uci = options[Math.floor(random() * options.length)] as string;
     await tapMove(page, uci);
     const asked = Date.now();
-    await expect(page.getByText('دورك').or(newGame(page))).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByText('دورك').or(ended(page))).toBeVisible({ timeout: 20_000 });
     moves += 1;
     // أول رد قد ينتظر تحميل المحرك
     if (moves > 1) slowest = Math.max(slowest, Date.now() - asked);
@@ -53,6 +53,8 @@ test('مباراة كاملة ضد Maia الحقيقي، من أولها إلى 
   expect(slowest).toBeGreaterThanOrEqual(450);
   expect(slowest).toBeLessThan(3000);
   expect(errors).toEqual([]);
+  await ended(page).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(result ?? '');
   await page.screenshot({ path: `screenshots/maia-game-${info.project.name}.png` });
   console.log(info.project.name, result, `بعد ${moves} نقلة، وأبطأ رد ${slowest} مللي ثانية`);
 });

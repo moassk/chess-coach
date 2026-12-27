@@ -1,4 +1,4 @@
-import { START_FEN } from '../../data/positions';
+import { START_FEN } from '../../engine/fen';
 import { ChoiceButton } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { useLocalData } from '../data';

@@ -1,21 +1,45 @@
+import type { Outcome } from './game';
 import { pairMoves } from './moveList';
 
 export interface PgnGame {
+  event: string;
+  /** بتوقيت اللاعب */
+  date: Date | null;
   white: string;
   black: string;
-  result: string;
-  moves: readonly string[];
+  outcome: Outcome;
+  /** سبب النهاية مكتوب */
+  ending: string;
+  /** «Nf3» */
+  sans: readonly string[];
 }
 
-/** نص المباراة بصيغة PGN، والسطر لا يتجاوز 80 حرفًا. */
-export function toPgn({ white, black, result, moves }: PgnGame): string {
+const RESULTS = { w: '1-0', b: '0-1' } as const;
+
+const pgnDate = (date: Date | null) => {
+  if (!date) return '????.??.??';
+  const parts = [date.getFullYear(), date.getMonth() + 1, date.getDate()];
+  return parts.map((part) => String(part).padStart(2, '0')).join('.');
+};
+
+/** بعض قارئات PGN لا تفهم علامة التنصيص المهرّبة، فنستبدلها. */
+const tagText = (value: string) => value.replace(/["\\]/g, "'");
+
+/** نص المباراة بصيغة PGN، بالترويسة القياسية، والسطر لا يتجاوز 80 حرفًا. */
+export function toPgn({ event, date, white, black, outcome, ending, sans }: PgnGame): string {
+  const result = outcome.winner ? RESULTS[outcome.winner] : '1/2-1/2';
   const tags = [
+    ['Event', event],
+    ['Site', '?'],
+    ['Date', pgnDate(date)],
+    ['Round', '-'],
     ['White', white],
     ['Black', black],
     ['Result', result],
-  ].map(([name, value]) => `[${name} "${value}"]`);
+    ['Termination', ending],
+  ].map(([name, value]) => `[${name} "${tagText(value ?? '')}"]`);
 
-  const tokens = pairMoves(moves).flatMap((pair) =>
+  const tokens = pairMoves(sans).flatMap((pair) =>
     pair.black === null ? [`${pair.n}.`, pair.white] : [`${pair.n}.`, pair.white, pair.black],
   );
   const lines = [''];

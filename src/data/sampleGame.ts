@@ -1,6 +1,6 @@
 import type { CoachId } from '../coach/coaches';
 import type { AnalyzedMove } from '../coach/moves';
-import source from '../../design/sample-game.json';
+import source from '../../design/sample-game.json' with { type: 'json' };
 
 export interface KeyMoment {
   move: number;

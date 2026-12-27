@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Database, SavedData } from '../../src/data/database';
+import type { Changes, Database, SavedData } from '../../src/data/database';
 import { LocalData } from '../../src/data/localData';
 import { DEFAULT_CHOICES, type Choices, type GameRecord } from '../../src/data/records';
 
@@ -22,19 +22,15 @@ class FakeDatabase implements Database {
   }
   readAll = (): Promise<SavedData> =>
     this.#work(() => ({ games: [...this.games.values()], choices: this.choices }));
-  saveGame = (game: GameRecord) =>
+  write = ({ clear, games, choices }: Changes) =>
     this.#work(() => {
       this.writes += 1;
-      this.games.set(game.id, game);
-    });
-  saveChoices = (choices: Choices) =>
-    this.#work(() => {
-      this.choices = choices;
-    });
-  clear = () =>
-    this.#work(() => {
-      this.games.clear();
-      this.choices = null;
+      if (clear) {
+        this.games.clear();
+        this.choices = null;
+      }
+      for (const game of games) this.games.set(game.id, game);
+      if (choices) this.choices = choices;
     });
 }
 
@@ -65,6 +61,7 @@ describe('أول تشغيل والقراءة', () => {
       choices: DEFAULT_CHOICES,
       games: [],
       unfinished: null,
+      lastFinished: null,
       saveFailed: false,
     });
     expect(data.nextColor()).toBe('w');
@@ -110,8 +107,41 @@ describe('الحفظ', () => {
     await data.settled();
     expect(database.games.get('1')?.moves).toHaveLength(3);
     expect(data.snapshot.saveFailed).toBe(false);
-    // المتراكم أثناء الكتابة ينكتب مرة وحدة
-    expect(database.writes).toBeLessThanOrEqual(3);
+  });
+
+  it('كل تغيير يبدأ كتابته فورًا، بدون انتظار اللي قبله', async () => {
+    const { data, database } = await open();
+    const started: number[] = [];
+    const write = database.write;
+    database.write = (changes) => {
+      started.push(changes.games[0]?.moves.length ?? 0);
+      return write(changes);
+    };
+    data.saveGame(game('1'));
+    data.saveGame(game('1', { moves: ['e2e4', 'e7e5'] }));
+    // قبل أي انتظار: الكتابتان بدأتا
+    expect(started).toEqual([1, 2]);
+    await data.settled();
+  });
+
+  it('كتابة قديمة فشلت لا ترجع فوق الجديدة', async () => {
+    const { data, database } = await open();
+    const write = database.write;
+    let calls = 0;
+    database.write = async (changes) => {
+      calls += 1;
+      if (calls === 1) {
+        // الأولى تفشل متأخرة، بعد ما نجحت الثانية
+        await vi.advanceTimersByTimeAsync(10);
+        throw new Error('انقطع الاتصال');
+      }
+      return write(changes);
+    };
+    data.saveGame(game('1'));
+    data.saveGame(game('1', { moves: ['e2e4', 'e7e5'] }));
+    await data.settled();
+    expect(database.games.get('1')?.moves).toHaveLength(2);
+    expect(data.snapshot.saveFailed).toBe(false);
   });
 
   it('الفشل يظهر، وما يضيع شي، وينحفظ لوحده لما يرجع القرص', async () => {

@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { pointsText, ratedGamesLeft } from '../../src/coach/rating';
 import { closestMove, tableWindow } from '../../src/coach/review';
@@ -38,17 +39,43 @@ describe('قائمة النقلات وPGN', () => {
     ]);
   });
 
-  it('PGN للمباراة التجريبية كاملة', () => {
+  it('PGN للمباراة التجريبية كاملة، بالترويسة القياسية', () => {
     const pgn = toPgn({
+      event: 'لعب حر',
+      date: new Date(2026, 11, 7),
       white: 'أنت',
-      black: 'أبو صالح',
-      result: sampleGame.result,
-      moves: sampleGame.moves.map((move) => move.san),
+      black: 'أبو "صالح"',
+      outcome: { winner: 'w', reason: 'checkmate' },
+      ending: 'فزت بكش مات',
+      sans: sampleGame.moves.map((move) => move.san),
     });
-    expect(pgn).toContain('[Result "1-0"]');
+    expect(pgn.split('\n').slice(0, 9)).toEqual([
+      '[Event "لعب حر"]',
+      '[Site "?"]',
+      '[Date "2026.12.07"]',
+      '[Round "-"]',
+      '[White "أنت"]',
+      `[Black "أبو 'صالح'"]`,
+      '[Result "1-0"]',
+      '[Termination "فزت بكش مات"]',
+      '',
+    ]);
     expect(pgn).toContain('1. e4 e5 2. Nf3 Nc6');
     expect(pgn.trimEnd().endsWith('39. Re8# 1-0')).toBe(true);
     expect(Math.max(...pgn.split('\n').map((line) => line.length))).toBeLessThanOrEqual(80);
+    // chess.js يقرأه ويوصل للمات نفسه
+    const chess = new Chess();
+    chess.loadPgn(pgn);
+    expect(chess.isCheckmate()).toBe(true);
+  });
+
+  it('PGN للخسارة والتعادل', () => {
+    const base = { event: 'لعب حر', date: null, white: 'أ', black: 'ب', ending: '', sans: ['e4'] };
+    const lost = toPgn({ ...base, outcome: { winner: 'b', reason: 'resignation' } });
+    expect(lost).toContain('[Result "0-1"]');
+    const draw = toPgn({ ...base, outcome: { winner: null, reason: 'stalemate' } });
+    expect(draw).toContain('1. e4 1/2-1/2');
+    expect(draw).toContain('[Date "????.??.??"]');
   });
 });
 

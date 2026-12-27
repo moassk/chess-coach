@@ -1,5 +1,5 @@
-import type { MaiaInput, MaiaResult } from './session';
-import reference from './reference.json';
+import type { MaiaInput, MaiaResult } from '../../src/engine/maia/session';
+import reference from './reference.json' with { type: 'json' };
 
 /** موقف مع نتيجة كود Maia-3 الأصلي (PyTorch) له. يولّده tools/maia_reference.py. */
 export interface ReferencePosition extends MaiaInput {

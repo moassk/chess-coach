@@ -11,6 +11,7 @@ import { MomentStrip } from './MomentStrip';
 import { ReviewTable } from './ReviewTable';
 import { useReview } from './useReview';
 import './review.css';
+import './review-stages.css';
 
 function MoveCard({ title, san, kind }: { title: string; san: string; kind: 'played' | 'best' }) {
   return (

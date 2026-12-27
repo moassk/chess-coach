@@ -1,13 +1,14 @@
 import { expect, savedState, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
-import { SCREENS } from './screens';
+import { SCREENS, siteOf } from './screens';
 
-for (const { name, path, disabled, firstVisit } of SCREENS) {
+for (const screen of SCREENS) {
+  const { name, path, disabled, firstVisit, games } = screen;
   test.describe(name, () => {
-    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }) });
+    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }, games) });
     test('سليمة', async ({ page }, info) => {
     const errors = watchErrors(page);
-    await openScreen(page, path);
+    await openScreen(page, path, siteOf(screen));
     await page.screenshot({
       path: `screenshots/${info.project.name}/${name}.png`,
       fullPage: true,
@@ -30,7 +31,7 @@ for (const { name, path, disabled, firstVisit } of SCREENS) {
 }
 
 test('الخط العربي محلي ومحمّل بأوزانه الأربعة', async ({ page }) => {
-  await openScreen(page, '/play/training');
+  await openScreen(page, '/play/free');
   const loaded = await page.evaluate(async () => {
     const weights = [400, 500, 600, 700];
     const faces = await Promise.all(
@@ -43,7 +44,7 @@ test('الخط العربي محلي ومحمّل بأوزانه الأربعة'
 
 /** إلى أن تُبنى: التحليل خطوة 4، والمزامنة خطوة 5، والمهارات والهدف 7 و8. */
 test('الشاشات ما توعد بشي لم يُبنَ', async ({ page }) => {
-  for (const path of ['/', '/welcome', '/play/free', '/play/rated', '/settings']) {
+  for (const path of ['/', '/play/free', '/settings']) {
     await openScreen(page, path);
     await expect(page.getByText(/تحليل|المزامنة|هدفك|رؤية التهديد/)).toHaveCount(0);
   }

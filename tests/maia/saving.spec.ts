@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import type { GameRecord } from '../../src/data/records';
+import { readDatabase } from '../e2e/database';
 import { setOpponent } from '../e2e/fixtures';
 import { openScreen } from '../e2e/inspect';
 import { killBrowser } from './freeze';
@@ -14,22 +14,6 @@ async function tapMove(page: Page, uci: string) {
   await square(page, uci.slice(0, 2)).click();
   await square(page, uci.slice(2, 4)).click();
 }
-
-const readGames = (page: Page) =>
-  page.evaluate(async () => {
-    const connection = await new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open('chess-coach');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const games = await new Promise<unknown[]>((resolve, reject) => {
-      const request = connection.transaction('games').objectStore('games').getAll();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    connection.close();
-    return games as GameRecord[];
-  });
 
 /** أول تشغيل: يتجاوز أول دخول، ويلغي التأكيد. */
 async function firstRun(page: Page) {
@@ -55,17 +39,18 @@ test('50 مباراة ومباراة ناقصة، ثم إغلاق المتصفح
     await button(page, 'استسلام').click();
     await page.waitForTimeout(410);
     await button(page, 'متأكد؟').click();
+    await button(page, 'شوف النتيجة').click();
     await button(page, 'لعبة جديدة').click();
   }
   await tapMove(page, 'g1f3');
-  await expect.poll(async () => (await readGames(page)).length).toBe(GAMES + 1);
-  const before = await readGames(page);
+  await expect.poll(async () => (await readDatabase(page)).length).toBe(GAMES + 1);
+  const before = await readDatabase(page);
   const fen = await fenOf(page);
 
   const reopened = await openBrowser();
   await setOpponent(reopened, {});
   await openScreen(reopened, '/');
-  expect(await readGames(reopened)).toEqual(before);
+  expect(await readDatabase(reopened)).toEqual(before);
   expect(new Set(before.map(({ id }) => id)).size).toBe(GAMES + 1);
   expect(before.filter(({ outcome }) => outcome?.reason === 'resignation')).toHaveLength(GAMES);
   // اللون يتبدل كل مباراة
