@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { opponentElos, pickMove, seededRandom } from '../../src/engine/pick';
+import { MIN_PROBABILITY, opponentElos, pickMove, seededRandom } from '../../src/engine/pick';
 
 const MOVES = [
   { uci: 'e2e4', probability: 0.6 },
@@ -87,6 +87,17 @@ describe('اختيار نقلة الخصم', () => {
     for (const random of [() => 0, () => 0.5, () => 0.999999]) {
       expect(pickMove(moves, random)).toBe('move41');
     }
+  });
+
+  it('الحد 0 للقياس فقط: كل النقلات ممكنة بنسبها، والافتراضي حد التطبيق', () => {
+    const moves = [
+      { uci: 'e7e5', probability: 0.99 },
+      { uci: 'h7h6', probability: 0.01 },
+    ];
+    expect(pickMove(moves, () => 0.995, 0)).toBe('h7h6');
+    expect(pickMove(moves, () => 0.985, 0)).toBe('e7e5');
+    expect(pickMove(moves, () => 0.995)).toBe('e7e5');
+    expect(pickMove(moves, () => 0.995, MIN_PROBABILITY)).toBe('e7e5');
   });
 
   it('الخصم بقوته، واللاعب بنقاطه وأقلها 600', () => {

@@ -24,9 +24,14 @@ export const MIN_PROBABILITY = 0.02;
 /**
  * يختار نقلة عشوائيًا حسب احتمالها، لا الأعلى دائمًا. هكذا يلعب Maia مثل البشر.
  * النقلات النادرة تُستبعد، والباقي يحتفظ بنسبه بينها. إذا كانت كلها نادرة تُلعب الأعلى.
+ * floor يغيّره القياس في tools/strength فقط، و0 يعني بلا حد.
  */
-export function pickMove(moves: readonly Weighted[], random: () => number): string {
-  const common = moves.filter((move) => move.probability >= MIN_PROBABILITY);
+export function pickMove(
+  moves: readonly Weighted[],
+  random: () => number,
+  floor = MIN_PROBABILITY,
+): string {
+  const common = moves.filter((move) => move.probability >= floor);
   if (common.length === 0) return likeliest(moves);
   const total = common.reduce((sum, move) => sum + move.probability, 0);
   let left = random() * total;
