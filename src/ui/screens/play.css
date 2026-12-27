@@ -258,12 +258,22 @@
     margin: 20px 0 0;
   }
 
+  /*
+   * القائمة لا تكبّر صفها ولا الصفحة مهما طالت: contain يفصل حجمها عن النقلات، وهي تتمرر داخل مكانها.
+   * والاتجاه المعكوس يثبّتها على آخر نقلة، حتى إذا قصر مكانها عند ظهور أزرار التأكيد.
+   */
   .play .moves-scroll {
     grid-area: middle;
-    align-self: end;
-    max-height: calc(100% - 20px);
+    align-self: stretch;
+    contain: size;
     margin-top: 20px;
+    display: flex;
+    flex-direction: column-reverse;
     overflow-y: auto;
+  }
+
+  .play .moves-scroll .moves-table {
+    flex: none;
   }
 
   .play .player-row {

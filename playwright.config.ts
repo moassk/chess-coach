@@ -53,5 +53,7 @@ export default defineConfig({
     { name: 'iphone-standalone', testMatch: ['standalone.spec.ts'], use: iphone(393, 852) },
     { name: 'desktop-1280', testMatch: [...EVERYWHERE, 'dev.spec.ts'], use: desktop(1280, 800) },
     { name: 'desktop-1920', testMatch: EVERYWHERE, use: desktop(1920, 1080) },
+    // المقاسات داخل الملف: نوافذ الكمبيوتر المعتادة، ومنها القصيرة
+    { name: 'desktop-windows', testMatch: ['long-game.spec.ts'], use: desktop(1366, 650) },
   ],
 });

@@ -222,10 +222,12 @@
     margin: 16px 0 0;
   }
 
-  .review-table {
+  /* مثل قائمة النقلات في play.css: لا يكبّر صفه ولا الصفحة، ويتمرر إذا قصرت النافذة */
+  .review-scroll {
     grid-area: table;
-    align-self: start;
+    contain: size;
     margin-top: 16px;
+    overflow-y: auto;
   }
 
   .review-actions {

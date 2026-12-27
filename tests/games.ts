@@ -7,6 +7,17 @@ const SAMPLE = sampleGame.moves.map((move) => move.uci);
 const STALEMATE =
   'e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6 c8e6';
 
+/** أول 66 نقلة من مباراة طويلة بين Maia وMaia، ولم تنتهِ. الأبيض يلعب بعد كل عدد زوجي. */
+export const LONG_GAME = (
+  'd2d4 g8f6 c1g5 e7e5 d4e5 f8b4 c2c3 b4c5 g5f6 g7f6 b2b4 c5b6 f2f4 f6e5 f4e5 d8h4 g2g3 h4e4 g1f3 ' +
+  'e8g8 b1d2 e4d5 d2b3 d5d1 e1d1 d7d6 e5d6 c7d6 e2e3 f8e8 f1c4 b8c6 h1e1 d6d5 c4d5 b6e3 e1e3 e8e3 ' +
+  'f3g5 c8g4 d1d2 e3e2 d2d3 a8e8 h2h3 e2e3 d3c4 g4e6 b3d4 e6d5 c4d5 e3c3 d4f5 e8d8 d5e4 d8e8 e4f4 ' +
+  'e8e5 f5d6 h7h6 g5f7 e5h5 a1e1 h5h3 e1e8 g8g7 d6b7 c3g3 f4f5 g3f3 f5e6 c6d4 e6e7 f3f7 e7d8 d4e6 ' +
+  'e8e6 h6h5 b7d6 f7f8 e6e8 f8f6 e8e7 g7g6 d6f7 f6f7 b4b5 f7e7 d8e7 h3e3 e7d6 h5h4 d6c6 h4h3 c6c5 ' +
+  'e3e5 c5c6 h3h2 c6d6 g6f6 b5b6 h2h1q b6a7 e5e6 d6c5 e6e5 c5b6 e5e8 b6a6 e8a8 a6b6 f6e7 a2a4 ' +
+  'h1b1 b6c5 a8a7 c5c6 a7a4 c6d5 b1d1 d5c5 d1d3 c5c6 a4a6 c6c5 d3d6 c5b5 d6d7 b5a6 d7d6 a6b5 e7d7'
+).split(' ');
+
 function record(number: number, change: Partial<GameRecord>): GameRecord {
   const startedAt = new Date(Date.UTC(2026, 11, 1, 9, number)).toISOString();
   return {
@@ -32,6 +43,10 @@ export const DRAWN = record(1, {
 });
 /** لم تنتهِ بعد، والدور للأبيض. */
 export const UNFINISHED = record(99, { moves: SAMPLE.slice(0, 20), outcome: null });
+
+/** مباراة ناقصة فيها هذا العدد من النقلات الكاملة، والدور للأبيض. */
+export const longGame = (count: number) =>
+  record(98, { strength: 1000, moves: LONG_GAME.slice(0, count * 2), outcome: null });
 
 /** مباريات مختلفة الطول واللون والمدرب والقوة والنهاية. كلها صحيحة. */
 export function manyGames(count: number): GameRecord[] {
