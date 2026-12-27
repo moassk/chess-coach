@@ -1,4 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
+import type { LocalData } from '../data/localData';
+import { DataProvider, useSavedData } from './data';
 import { MatchProvider } from './play/MatchProvider';
 import { usePath } from './router';
 import type { Route } from './routes';
@@ -12,7 +14,6 @@ import { ReviewScreen } from './screens/ReviewScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
 import { WelcomeScreen } from './screens/WelcomeScreen';
-import { AppStateProvider } from './state';
 // بعد الشاشات، لأنها تعدّل فراغاتها
 import './styles/stages.css';
 
@@ -46,7 +47,16 @@ const DevScreen = import.meta.env.DEV
     )
   : null;
 
-function screenFor(path: string): ReactNode {
+/** شاشة أول دخول مرة وحدة: بدل الرئيسية قبلها، والرئيسية بدلها بعدها. */
+function screenPath(path: string, welcomed: boolean): string {
+  if (path === '/' && !welcomed) return '/welcome';
+  if (path === '/welcome' && welcomed && !import.meta.env.DEV) return '/';
+  return path;
+}
+
+function CurrentScreen() {
+  const { choices } = useSavedData();
+  const path = screenPath(usePath(), choices.welcomed);
   if (DevScreen && path === '/dev') {
     return (
       <Suspense>
@@ -57,10 +67,12 @@ function screenFor(path: string): ReactNode {
   return SCREENS[path as Route] ?? SCREENS['/'];
 }
 
-export function App() {
+export function App({ data }: { data: LocalData }) {
   return (
-    <AppStateProvider>
-      <MatchProvider>{screenFor(usePath())}</MatchProvider>
-    </AppStateProvider>
+    <DataProvider data={data}>
+      <MatchProvider>
+        <CurrentScreen />
+      </MatchProvider>
+    </DataProvider>
   );
 }

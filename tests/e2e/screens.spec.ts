@@ -1,9 +1,11 @@
-import { expect, test } from './fixtures';
+import { expect, savedState, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
 import { SCREENS } from './screens';
 
-for (const { name, path, disabled } of SCREENS) {
-  test(`${name} سليمة`, async ({ page }, info) => {
+for (const { name, path, disabled, firstVisit } of SCREENS) {
+  test.describe(name, () => {
+    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }) });
+    test('سليمة', async ({ page }, info) => {
     const errors = watchErrors(page);
     await openScreen(page, path);
     await page.screenshot({
@@ -24,6 +26,7 @@ for (const { name, path, disabled } of SCREENS) {
     await expect(page.getByText('قريبًا')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+  });
 }
 
 test('الخط العربي محلي ومحمّل بأوزانه الأربعة', async ({ page }) => {
@@ -38,7 +41,7 @@ test('الخط العربي محلي ومحمّل بأوزانه الأربعة'
   expect(loaded).toEqual([true, true, true, true]);
 });
 
-/** إلى أن تُبنى: التحليل خطوة 4، والحفظ الجزء 5، والمزامنة خطوة 5، والمهارات والهدف 7 و8. */
+/** إلى أن تُبنى: التحليل خطوة 4، والمزامنة خطوة 5، والمهارات والهدف 7 و8. */
 test('الشاشات ما توعد بشي لم يُبنَ', async ({ page }) => {
   for (const path of ['/', '/welcome', '/play/free', '/play/rated', '/settings']) {
     await openScreen(page, path);

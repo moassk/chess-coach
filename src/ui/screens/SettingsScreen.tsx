@@ -3,6 +3,7 @@ import { REPOSITORY_URL } from '../../data/project';
 import { Button, SmallButton } from '../components/Button';
 import { ChevronDownIcon } from '../components/icons';
 import { CloseButton, TopBar } from '../components/TopBar';
+import { useLocalData, useSavedData } from '../data';
 import { useMatchStore } from '../play/MatchProvider';
 import { SURE_TEXT, useTwoStep } from '../play/useTwoStep';
 import { goBack, navigate } from '../router';
@@ -16,7 +17,7 @@ const COACH_STOPS = [
   { value: 1, text: 'مرة' },
 ];
 
-function Row({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+function Row({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
   return (
     <div className="setting">
       <div>
@@ -55,17 +56,23 @@ function SwitchRow({ title, note, on, onChange }: SwitchRowProps) {
 }
 
 export function SettingsScreen() {
-  const { settings, changeSettings, resetChoices } = useAppState();
+  const { settings, changeSettings } = useAppState();
+  const data = useLocalData();
+  const { saveFailed } = useSavedData();
   const { store } = useMatchStore();
   const erase = useTwoStep(() => {
-    store.reset();
-    resetChoices();
+    store.leave();
+    data.clear();
     navigate('/welcome');
   });
   return (
     <main className="page">
       <TopBar title="الإعدادات" start={<CloseButton label="رجوع" onClick={goBack} />} />
       <div className="settings">
+        <Row
+          title="الحفظ"
+          note={saveFailed ? 'ما يعمل الآن. لا تغلق التطبيق أثناء المباراة.' : 'على هذا الجهاز فقط'}
+        />
         <Row title="توقفات المدرب" note="أكثر عدد في مباراة التدريب">
           <span className="select">
             <select

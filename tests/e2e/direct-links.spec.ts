@@ -10,7 +10,9 @@ const fontsLoaded = (page: Page) => page.evaluate(() => document.fonts.ready.the
 test('كل شاشة تنفتح برابطها المباشر، وبعد التحديث', async ({ page }) => {
   const errors = watchErrors(page);
   const titles = new Set<string>();
-  for (const route of ROUTES) {
+  // أول دخول له اختباره، لأنه يظهر مرة وحدة
+  const routes = ROUTES.filter((route) => route !== '/welcome');
+  for (const route of routes) {
     const opened = await page.goto(`${SITE}${route}`);
     expect(opened?.status(), route).toBe(200);
     const title = await page.getByRole('heading', { level: 1 }).textContent();
@@ -25,7 +27,7 @@ test('كل شاشة تنفتح برابطها المباشر، وبعد التح
     await fontsLoaded(page);
   }
   // عنوان مختلف لكل شاشة، يعني ما رجعت كلها للرئيسية
-  expect(titles.size).toBe(ROUTES.length);
+  expect(titles.size).toBe(routes.length);
   expect(errors).toEqual([]);
 });
 

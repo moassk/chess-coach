@@ -6,6 +6,8 @@ import type { MatchView } from '../../engine/match';
 import { Piece } from '../board/Piece';
 import { PIECE_NAMES } from '../board/pieceNames';
 import { Button } from '../components/Button';
+import { SaveWarning } from '../components/SaveWarning';
+import { useSavedData } from '../data';
 import { percent } from '../format';
 import type { PlayerMove } from './usePlayerMove';
 import './play-slot.css';
@@ -33,9 +35,10 @@ function Notice({ title, note, children }: { title: string; note: string; childr
 
 /**
  * المكان الواحد تحت الرقعة: النتيجة، أو الترقية، أو التأكيد، أو فشل الخصم، أو التحميل،
- * أو الجملة العادية. لا يظهر شيء منها فوق الرقعة، والرقعة لا تتحرك بينها.
+ * أو تنبيه الحفظ، أو الجملة العادية. لا يظهر شيء منها فوق الرقعة، والرقعة لا تتحرك بينها.
  */
 export function PlaySlot({ view, move, playerColor, onRetry, onNewGame }: PlaySlotProps) {
+  const { saveFailed } = useSavedData();
   if (view.outcome) {
     return (
       <Notice
@@ -86,6 +89,13 @@ export function PlaySlot({ view, move, playerColor, onRetry, onNewGame }: PlaySl
           ينزل خصمك أول مرة: <span dir="ltr">{percent(Math.round(view.download * 100))}</span>
         </p>
         <progress max={1} value={view.download} aria-label="تحميل الخصم" />
+      </div>
+    );
+  }
+  if (saveFailed) {
+    return (
+      <div className="page-end play-slot">
+        <SaveWarning />
       </div>
     );
   }

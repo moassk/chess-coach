@@ -1,37 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from '../e2e/inspect';
+import { test } from './persistent';
 
 const CACHE = 'chess-coach-engines';
-
-/**
- * openBrowser يفتح متصفحًا بملف دائم على القرص، ويغلق اللي قبله بالكامل.
- * سياق الاختبارات العادي مؤقت مثل التصفح الخاص، وWebKit يرمي فيه الملفات المحفوظة.
- */
-const test = base.extend<{ openBrowser: () => Promise<Page> }>({
-  openBrowser: async (
-    { playwright, browserName, viewport, isMobile, hasTouch, deviceScaleFactor },
-    use,
-  ) => {
-    // خارج test-results: أسماء مجلداته عربية، وWebKit ما يقبلها
-    const profile = mkdtempSync(join(tmpdir(), 'chess-coach-'));
-    let context: BrowserContext | undefined;
-    await use(async () => {
-      await context?.close();
-      context = await playwright[browserName].launchPersistentContext(profile, {
-        viewport,
-        isMobile,
-        hasTouch,
-        ...(deviceScaleFactor ? { deviceScaleFactor } : {}),
-      });
-      return context.newPage();
-    });
-    await context?.close();
-    rmSync(profile, { recursive: true, force: true });
-  },
-});
 
 async function measure(page: Page, button: string): Promise<Record<string, string>> {
   await page.getByRole('button', { name: button }).click();

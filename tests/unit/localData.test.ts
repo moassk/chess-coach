@@ -1,0 +1,184 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Database, SavedData } from '../../src/data/database';
+import { LocalData } from '../../src/data/localData';
+import { DEFAULT_CHOICES, type Choices, type GameRecord } from '../../src/data/records';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+/** قاعدة في الذاكرة، تتعطل بأمر. */
+class FakeDatabase implements Database {
+  games = new Map<string, GameRecord>();
+  choices: Partial<Choices> | null = null;
+  broken = false;
+  hangs = false;
+  writes = 0;
+
+  async #work<T>(result: () => T): Promise<T> {
+    if (this.hangs) await new Promise(() => undefined);
+    await Promise.resolve();
+    if (this.broken) throw new Error('القرص ممتلئ');
+    return result();
+  }
+  readAll = (): Promise<SavedData> =>
+    this.#work(() => ({ games: [...this.games.values()], choices: this.choices }));
+  saveGame = (game: GameRecord) =>
+    this.#work(() => {
+      this.writes += 1;
+      this.games.set(game.id, game);
+    });
+  saveChoices = (choices: Choices) =>
+    this.#work(() => {
+      this.choices = choices;
+    });
+  clear = () =>
+    this.#work(() => {
+      this.games.clear();
+      this.choices = null;
+    });
+}
+
+const game = (id: string, change: Partial<GameRecord> = {}): GameRecord => ({
+  id,
+  startedAt: `2026-12-27T10:00:0${id}.000Z`,
+  savedAt: '',
+  mode: 'free',
+  coachId: 'abu-saleh',
+  strength: 700,
+  playerColor: 'w',
+  moves: ['e2e4'],
+  outcome: null,
+  ...change,
+});
+const lost = { winner: 'b', reason: 'resignation' } as const;
+
+async function open(database = new FakeDatabase(), askPersistence = () => undefined) {
+  const data = new LocalData(database, askPersistence);
+  await data.load();
+  return { data, database };
+}
+
+describe('أول تشغيل والقراءة', () => {
+  it('بدون بيانات: اختيارات البداية، وأول مباراة بالأبيض', async () => {
+    const { data } = await open();
+    expect(data.snapshot).toEqual({
+      choices: DEFAULT_CHOICES,
+      games: [],
+      unfinished: null,
+      saveFailed: false,
+    });
+    expect(data.nextColor()).toBe('w');
+  });
+
+  it('المباراة الناقصة ترجع، واللون عكس آخر مباراة', async () => {
+    const database = new FakeDatabase();
+    database.games.set('2', game('2', { playerColor: 'b' }));
+    database.games.set('1', game('1', { outcome: lost }));
+    const { data } = await open(database);
+    expect(data.snapshot.games.map(({ id }) => id)).toEqual(['1', '2']);
+    expect(data.snapshot.unfinished?.id).toBe('2');
+    expect(data.nextColor()).toBe('w');
+  });
+
+  it('سجل خربان لا يوقف التطبيق ولا يُحذف', async () => {
+    const database = new FakeDatabase();
+    database.games.set('1', game('1', { moves: ['e2e5'] }));
+    const { data } = await open(database);
+    expect(data.snapshot.unfinished).toBeNull();
+    expect(data.snapshot.games).toHaveLength(1);
+  });
+
+  it('إعداد جديد في تحديث للتطبيق يأخذ قيمته الأولى', async () => {
+    const database = new FakeDatabase();
+    database.choices = { coachId: 'noura', settings: { coachStops: 2 } as Choices['settings'] };
+    const { data } = await open(database);
+    expect(data.snapshot.choices).toMatchObject({ coachId: 'noura', welcomed: false, strengths: {} });
+    expect(data.snapshot.choices.settings).toEqual({
+      coachStops: 2,
+      confirmMove: true,
+      coordinates: true,
+    });
+  });
+});
+
+describe('الحفظ', () => {
+  it('كل نقلة تنكتب، وآخر نسخة هي اللي تبقى', async () => {
+    const { data, database } = await open();
+    data.saveGame(game('1'));
+    data.saveGame(game('1', { moves: ['e2e4', 'e7e5'] }));
+    data.saveGame(game('1', { moves: ['e2e4', 'e7e5', 'g1f3'] }));
+    await data.settled();
+    expect(database.games.get('1')?.moves).toHaveLength(3);
+    expect(data.snapshot.saveFailed).toBe(false);
+    // المتراكم أثناء الكتابة ينكتب مرة وحدة
+    expect(database.writes).toBeLessThanOrEqual(3);
+  });
+
+  it('الفشل يظهر، وما يضيع شي، وينحفظ لوحده لما يرجع القرص', async () => {
+    const { data, database } = await open();
+    database.broken = true;
+    data.saveGame(game('1'));
+    await data.settled();
+    expect(data.snapshot.saveFailed).toBe(true);
+    expect(data.snapshot.unfinished?.id).toBe('1');
+
+    // نجاح حفظ الاختيارات وحدها ما يخفي فشل المباراة: الاثنان ينكتبان معًا
+    database.broken = false;
+    await vi.advanceTimersByTimeAsync(5000);
+    await data.settled();
+    expect(data.snapshot.saveFailed).toBe(false);
+    expect(database.games.has('1')).toBe(true);
+  });
+
+  it('طلب التخزين الدائم مرة وحدة، مع أول مباراة', async () => {
+    const ask = vi.fn();
+    const { data } = await open(new FakeDatabase(), ask);
+    data.changeChoices({ welcomed: true });
+    expect(ask).not.toHaveBeenCalled();
+    data.saveGame(game('1'));
+    data.saveGame(game('1', { moves: ['e2e4', 'e7e5'] }));
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('امسح التقدم يمسح الجهاز والذاكرة، والحفظ بعده يعمل', async () => {
+    const database = new FakeDatabase();
+    database.games.set('1', game('1'));
+    database.choices = { ...DEFAULT_CHOICES, welcomed: true };
+    const { data } = await open(database);
+    data.clear();
+    data.saveGame(game('2'));
+    await data.settled();
+    expect([...database.games.keys()]).toEqual(['2']);
+    expect(data.snapshot.choices.welcomed).toBe(false);
+  });
+});
+
+describe('قاعدة معطّلة عند الفتح', () => {
+  it('التطبيق يفتح والرسالة تظهر، والاختيارات القديمة ما تنمسح', async () => {
+    const database = new FakeDatabase();
+    database.choices = { ...DEFAULT_CHOICES, coachId: 'noura', welcomed: true };
+    database.games.set('1', game('1'));
+    database.broken = true;
+    const { data } = await open(database);
+    expect(data.snapshot).toMatchObject({ saveFailed: true, games: [] });
+
+    // تغيير واحد بعد ما رجعت القاعدة: يُقرأ القديم أولًا ثم يُضاف التغيير
+    database.broken = false;
+    data.changeChoices({ strengths: { noura: 1200 } });
+    await data.settled();
+    expect(database.choices).toMatchObject({ coachId: 'noura', welcomed: true });
+    expect(database.choices).toMatchObject({ strengths: { noura: 1200 } });
+    expect(data.snapshot.unfinished?.id).toBe('1');
+    expect(data.snapshot.saveFailed).toBe(false);
+  });
+
+  it('قاعدة معلّقة بدون رد: ما توقف التطبيق أكثر من 3 ثوان', async () => {
+    const database = new FakeDatabase();
+    database.hangs = true;
+    const data = new LocalData(database);
+    const loading = data.load();
+    await vi.advanceTimersByTimeAsync(3000);
+    await loading;
+    expect(data.snapshot.saveFailed).toBe(true);
+  });
+});

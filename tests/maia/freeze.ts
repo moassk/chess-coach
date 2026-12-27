@@ -7,6 +7,17 @@ function descendants(pid: number): number[] {
   return children.flatMap((child) => [Number(child), ...descendants(Number(child))]);
 }
 
+/** يقتل المتصفح كله فجأة، مثل ما يفعل iOS إذا احتاج الذاكرة. لا وقت للحفظ الأخير. */
+export function killBrowser(): void {
+  for (const pid of descendants(process.pid)) {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // انتهت مع أمها
+    }
+  }
+}
+
 /** العملية التي تعمل فيها الصفحة والـ Worker: renderer في Chromium، وWebProcess في WebKit. */
 function isPageProcess(pid: number): boolean {
   try {

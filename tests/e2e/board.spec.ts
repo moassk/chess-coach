@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures';
 import { openScreen } from './inspect';
 
-const WITH_BOARD = ['/play/training', '/play/free', '/review', '/test', '/welcome'];
+const WITH_BOARD = ['/play/training', '/play/free', '/review', '/test'];
 
 for (const path of WITH_BOARD) {
   test(`الرقعة في ${path}: ltr، وa1 أسفل اليسار وداكن`, async ({ page }) => {

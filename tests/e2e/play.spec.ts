@@ -188,26 +188,6 @@ test('الاستسلام: ضغطتان، والمزدوجة بالغلط لا ت
   await expect(page.getByText('خسرت بالاستسلام')).toBeVisible();
 });
 
-test('الخروج في نص المباراة يسأل، وقبل أول نقلة أو بعد النهاية لا يسأل', async ({ page }, info) => {
-  await openGame(page, { replies: ['e7e5'] }, false);
-  await button(page, 'خروج').click();
-  await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
-
-  await page.getByRole('button', { name: /^لعب حر/ }).click();
-  await tapMove(page, 'e2e4');
-  await myTurn(page);
-  await button(page, 'خروج').click();
-  await expect(button(page, 'متأكد؟')).toBeVisible();
-  await capture(page, info.project.name, 'exit-sure');
-  await page.waitForTimeout(450);
-  await button(page, 'متأكد؟').click();
-  await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
-
-  // المتروكة انلعبت فيها نقلة، فالجديدة بالأسود
-  await page.getByRole('button', { name: /^لعب حر/ }).click();
-  await expect(page.locator('.square-file').first()).toHaveText('h');
-});
-
 test('الرجوع بالمتصفح في نص المباراة لا يضيّعها', async ({ page }) => {
   await openGame(page, { replies: ['e7e5'] }, false);
   await tapMove(page, 'e2e4');
@@ -215,7 +195,7 @@ test('الرجوع بالمتصفح في نص المباراة لا يضيّعه
   const fen = await fenOf(page);
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
-  await page.getByRole('button', { name: /^لعب حر/ }).click();
+  await page.getByRole('button', { name: /^كمّل مباراتك/ }).click();
   expect(await fenOf(page)).toBe(fen);
   await myTurn(page);
 });

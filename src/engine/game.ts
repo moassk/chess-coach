@@ -92,13 +92,30 @@ export class Game {
   /** يرمي خطأ إذا كانت النقلة غير قانونية أو المباراة منتهية. */
   play(uci: string): void {
     if (outcomeOf(this.#chess)) throw new Error(`المباراة منتهية، والنقلة ${uci} مرفوضة`);
-    const move = this.#chess
-      .moves({ verbose: true })
-      .find((candidate) => uciOf(candidate) === uci);
-    if (!move) throw new Error(`نقلة غير قانونية: ${uci} في ${this.#chess.fen()}`);
-    this.#chess.move(move.san);
-    this.#lastSteps = stepsOf(move);
+    this.#lastSteps = stepsOf(this.#move(uci));
     this.#position = null;
+  }
+
+  /** مباشرة بدون حساب كل النقلات، عشان المباراة الطويلة المحفوظة تنفتح بسرعة. */
+  #move(uci: string): Move {
+    const refuse = () => new Error(`نقلة غير قانونية: ${uci} في ${this.#chess.fen()}`);
+    let move: Move;
+    try {
+      const promotion = uci.slice(4);
+      move = this.#chess.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        ...(promotion ? { promotion } : {}),
+      });
+    } catch {
+      throw refuse();
+    }
+    // chess.js يتجاهل حرف ترقية زائدًا على نقلة عادية
+    if (uciOf(move) !== uci) {
+      this.#chess.undo();
+      throw refuse();
+    }
+    return move;
   }
 
   get position(): Position {

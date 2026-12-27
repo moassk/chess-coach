@@ -6,6 +6,8 @@ export interface ScreenCase {
   disabled: string[];
   /** شاشة رقعة: ممنوع تتمرر على الجوال */
   fits?: boolean;
+  /** تظهر في أول تشغيل فقط */
+  firstVisit?: boolean;
 }
 
 export const SCREENS: ScreenCase[] = [
@@ -22,7 +24,7 @@ export const SCREENS: ScreenCase[] = [
     fits: true,
   },
   { name: '05-review-all', path: '/review?view=all', disabled: ['جرّبها بنفسك'], fits: true },
-  { name: '06-welcome', path: '/welcome', disabled: ['اعرف مستواي'] },
+  { name: '06-welcome', path: '/', disabled: ['اعرف مستواي'], firstVisit: true },
   { name: '07-placement', path: '/test', disabled: ['ما أدري، التالي'] },
   { name: '08-home', path: '/', disabled: ['تدريب', 'مصنفة'] },
   { name: '09-coaches', path: '/coaches', disabled: [] },

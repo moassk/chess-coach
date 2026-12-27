@@ -9,14 +9,6 @@ const press = (page: Page, name: string | RegExp) =>
 const expectPath = (page: Page, path: string) =>
   expect.poll(() => screenPath(page.url())).toBe(path);
 
-test('أول دخول يفتح اللعب الحر، والاختبار ينتظر الخطوة 7', async ({ page }) => {
-  await openScreen(page, '/welcome');
-  await press(page, /العب حر الآن/);
-  await expectPath(page, '/play/free');
-  await page.goBack();
-  await expect(page.getByRole('button', { name: /اعرف مستواي/ })).toBeDisabled();
-});
-
 test('كل شاشة لعب لها عنوانها، و«خروج» يرجع للرئيسية', async ({ page }) => {
   for (const [path, title] of [
     ['/play/training', 'تدريب: حماية القطع'],

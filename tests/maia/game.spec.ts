@@ -1,8 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seededRandom } from '../../src/engine/pick';
 import { legalMoves } from '../../src/engine/rules';
+import { RETURNING_PLAYER } from '../e2e/fixtures';
 import { openScreen, watchErrors } from '../e2e/inspect';
 import { freezePage } from './freeze';
+
+test.use({ storageState: RETURNING_PLAYER });
 
 const board = (page: Page) => page.locator('.board');
 const fenOf = async (page: Page) => (await board(page).getAttribute('data-fen')) ?? '';

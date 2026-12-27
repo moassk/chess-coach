@@ -4,6 +4,7 @@ import { MODES } from '../../data/modes';
 import { SmallButton } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { CloseButton } from '../components/TopBar';
+import { useSavedData } from '../data';
 import { useMatchStore, type MatchSession } from '../play/MatchProvider';
 import { PlaySlot } from '../play/PlaySlot';
 import { QuietLayout } from '../play/QuietLayout';
@@ -49,8 +50,9 @@ function LiveMatch({ session: { match, coachId }, onNewGame, onExit }: LiveMatch
   const move = usePlayerMove(match, view, settings.confirmMove);
   const { position, outcome, thinking, failed } = view;
 
-  // المباراة لا تُحفظ إلى الجزء 5، فالخروج في نصها يحتاج تأكيدًا
-  const exit = useTwoStep(onExit, position.sans.length > 0 && !outcome);
+  // المباراة محفوظة ويكملها زر الرئيسية. نسأل فقط إذا الحفظ لا يعمل والخروج قد يضيّعها
+  const { saveFailed } = useSavedData();
+  const exit = useTwoStep(onExit, saveFailed && position.sans.length > 0 && !outcome);
   const resign = useTwoStep(() => match.resign());
   const myTurn = !outcome && !thinking && !failed;
 

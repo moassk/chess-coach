@@ -1,5 +1,7 @@
 import { test as base, type Page } from '@playwright/test';
+import { DEFAULT_CHOICES, type Choices, type GameRecord } from '../../src/data/records';
 import type { MaiaReply, MaiaRequest } from '../../src/engine/maia/protocol';
+import { DEV_SITE, SITE } from './urls';
 
 /** سلوك الخصم الوهمي. الخصم الحقيقي يُختبر في check:maia. */
 export interface FakeOpponent {
@@ -51,8 +53,38 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
   }, opponent);
 }
 
+/** ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB. */
+export function savedState(choices: Partial<Choices> | null, games: GameRecord[] = []) {
+  const stores = [
+    {
+      name: 'choices',
+      autoIncrement: false,
+      indexes: [],
+      records: choices ? [{ key: 'device', value: { ...DEFAULT_CHOICES, ...choices } }] : [],
+    },
+    {
+      name: 'games',
+      autoIncrement: false,
+      keyPath: 'id',
+      indexes: [],
+      records: games.map((value) => ({ value })),
+    },
+  ];
+  const indexedDB = [{ name: 'chess-coach', version: 1, stores }];
+  const origins = [SITE, DEV_SITE].map((site) => ({
+    origin: new URL(site).origin,
+    localStorage: [],
+    indexedDB,
+  }));
+  return { cookies: [], origins };
+}
+
+/** لاعب دخل من قبل. أول تشغيل: test.use({ storageState: savedState(null) }). */
+export const RETURNING_PLAYER = savedState({ welcomed: true });
+
 /** كل اختبارات check بخصم وهمي ساكت، فلا تنزّل أي صفحة المحرك الحقيقي. */
 export const test = base.extend({
+  storageState: RETURNING_PLAYER,
   page: async ({ page }, use) => {
     await setOpponent(page, {});
     await use(page);

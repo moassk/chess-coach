@@ -1,16 +1,25 @@
 import { COACHES } from '../../coach/coaches';
+import { moveCountText } from '../../coach/outcome';
 import { pointsText, ratedGamesLeft } from '../../coach/rating';
 import { MODES } from '../../data/modes';
 import { player } from '../../data/player';
+import type { GameRecord } from '../../data/records';
 import { Avatar } from '../components/Avatar';
 import { ChoiceButton, SmallButton } from '../components/Button';
 import { StrengthSlider } from '../components/StrengthSlider';
 import { SettingsButton } from '../components/TopBar';
+import { SaveWarning } from '../components/SaveWarning';
+import { useSavedData } from '../data';
 import { navigate } from '../router';
 import { useAppState } from '../state';
 import './home.css';
 
+/** «ضد أبو صالح، 12 نقلة». المدرب من المباراة نفسها، لا المدرب المختار الآن. */
+const unfinishedNote = ({ coachId, moves }: GameRecord) =>
+  `ضد ${COACHES[coachId].name}، ${moveCountText(moves.length)}`;
+
 export function HomeScreen() {
+  const { unfinished } = useSavedData();
   const { coachId } = useAppState();
   const coach = COACHES[coachId];
   const modes = Object.values(MODES);
@@ -42,14 +51,15 @@ export function HomeScreen() {
         </div>
         <StrengthSlider coachId={coachId} label={coach.strengthLabel} />
       </section>
+      <SaveWarning />
       <div className="page-end home-modes">
         {modes.map((mode) => (
           <ChoiceButton
             key={mode.path}
             primary={mode === main}
             disabled={!mode.ready}
-            title={mode.name}
-            note={mode.homeLine}
+            title={mode === MODES.free && unfinished ? 'كمّل مباراتك' : mode.name}
+            note={mode === MODES.free && unfinished ? unfinishedNote(unfinished) : mode.homeLine}
             onClick={() => navigate(mode.path)}
           />
         ))}

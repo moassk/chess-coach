@@ -1,12 +1,14 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { CoachId } from '../../coach/coaches';
+import type { LocalData } from '../../data/localData';
 import { player } from '../../data/player';
-import { otherColor, type Color } from '../../engine/game';
+import type { GameRecord } from '../../data/records';
 import { MaiaOpponent } from '../../engine/maia/opponent';
 import { Match } from '../../engine/match';
+import { useLocalData } from '../data';
 
 export interface MatchSession {
-  id: number;
+  id: string;
   match: Match;
   coachId: CoachId;
 }
@@ -16,52 +18,75 @@ interface NewMatch {
   strength: number;
 }
 
-/**
- * المباراة الحالية خارج الشاشة، فالرجوع بالغلط من المتصفح لا يضيّعها.
- * الحفظ على الجهاز في الجزء 5، فتحديث الصفحة يبدأ من جديد.
- */
+type GameStart = Omit<GameRecord, 'savedAt' | 'outcome'>;
+
+/** randomUUID تحتاج https. على http من الواي فاي (التطوير) نبنيه من أرقام عشوائية. */
+function newId(): string {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** المباراة المفتوحة. كل نقلة فيها تنحفظ، فإغلاق التطبيق لا يضيّعها. */
 class MatchStore {
   readonly #opponent = new MaiaOpponent();
-  #current: MatchSession | null = null;
-  #lastId = 0;
-  #nextColor: Color = 'w';
+  readonly #data: LocalData;
   readonly #onChange: (session: MatchSession | null) => void;
+  #current: MatchSession | null = null;
 
-  constructor(onChange: (session: MatchSession | null) => void) {
+  constructor(data: LocalData, onChange: (session: MatchSession | null) => void) {
+    this.#data = data;
     this.#onChange = onChange;
   }
 
-  /** يكمل المباراة الموجودة، أو يبدأ وحدة إذا ما فيه. */
+  /** يكمل المباراة المفتوحة، أو المحفوظة الناقصة، أو يبدأ وحدة. */
   open(options: NewMatch): void {
-    if (!this.#current) this.startNew(options);
+    if (this.#current) return;
+    const { unfinished } = this.#data.snapshot;
+    if (unfinished) this.#start(unfinished);
+    else this.startNew(options);
   }
 
   startNew({ coachId, strength }: NewMatch): void {
     this.leave();
-    this.#lastId += 1;
-    const match = new Match({
-      playerColor: this.#nextColor,
+    this.#start({
+      id: newId(),
+      startedAt: new Date().toISOString(),
+      mode: 'free',
+      coachId,
       strength,
-      playerPoints: player.points,
-      opponent: this.#opponent,
+      playerColor: this.#data.nextColor(),
+      moves: [],
     });
-    this.#set({ id: this.#lastId, match, coachId });
-    match.start();
   }
 
-  /** يترك المباراة. اللون يتبدل فقط إذا انلعبت فيها نقلة. */
+  /** يغلق المباراة المفتوحة، وتبقى محفوظة. */
   leave(): void {
-    const match = this.#current?.match;
-    if (!match) return;
-    match.abandon();
-    if (match.view.position.sans.length > 0) this.#nextColor = otherColor(match.playerColor);
+    if (!this.#current) return;
+    this.#current.match.abandon();
     this.#set(null);
   }
 
-  /** بعد «امسح التقدم»: أول مباراة بالأبيض من جديد. */
-  reset(): void {
-    this.leave();
-    this.#nextColor = 'w';
+  #start(game: GameStart): void {
+    const { id, startedAt, mode, coachId, strength, playerColor, moves } = game;
+    const match = new Match({
+      playerColor,
+      strength,
+      moves,
+      playerPoints: player.points,
+      opponent: this.#opponent,
+    });
+    let saved = { moves, outcome: match.view.outcome };
+    match.subscribe(() => {
+      const { moves: played, outcome } = match.view;
+      if (played === saved.moves && outcome === saved.outcome) return;
+      saved = { moves: played, outcome };
+      const savedAt = new Date().toISOString();
+      const base = { id, startedAt, savedAt, mode, coachId, strength, playerColor };
+      this.#data.saveGame({ ...base, ...saved });
+    });
+    this.#set({ id, match, coachId });
+    match.start();
   }
 
   #set(session: MatchSession | null): void {
@@ -75,8 +100,9 @@ const MatchContext = createContext<{ session: MatchSession | null; store: MatchS
 );
 
 export function MatchProvider({ children }: { children: ReactNode }) {
+  const data = useLocalData();
   const [session, setSession] = useState<MatchSession | null>(null);
-  const [store] = useState(() => new MatchStore(setSession));
+  const [store] = useState(() => new MatchStore(data, setSession));
   return <MatchContext value={{ session, store }}>{children}</MatchContext>;
 }
 

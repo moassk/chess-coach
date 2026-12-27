@@ -17,11 +17,15 @@ export interface MatchOptions {
   strength: number;
   playerPoints: number;
   opponent: Opponent;
+  /** مباراة محفوظة تكمل من موقفها */
+  moves?: readonly string[];
 }
 
 /** كل ما تعرضه الشاشة. كائن جديد مع كل تغيير. */
 export interface MatchView {
   position: Position;
+  /** النقلات من بداية المباراة: «e2e4» */
+  moves: readonly string[];
   outcome: Outcome | null;
   /** الخصم يحسب نقلته */
   thinking: boolean;
@@ -41,7 +45,7 @@ export class Match {
   readonly playerColor: Color;
   readonly strength: number;
   readonly #options: MatchOptions;
-  readonly #game = new Game();
+  readonly #game: Game;
   readonly #listeners = new Set<() => void>();
   #view: MatchView;
   /** يزيد مع كل طلب أو نهاية، فالرد المتأخر على طلب قديم يُهمل. */
@@ -51,9 +55,12 @@ export class Match {
     this.#options = options;
     this.playerColor = options.playerColor;
     this.strength = options.strength;
+    const moves = options.moves ?? [];
+    this.#game = new Game(moves);
     this.#view = {
       position: this.#game.position,
-      outcome: null,
+      moves,
+      outcome: this.#game.position.outcome,
       thinking: false,
       failed: false,
       download: null,
@@ -83,8 +90,7 @@ export class Match {
   play(uci: string): void {
     const { outcome, position } = this.#view;
     if (outcome || position.turn !== this.playerColor) throw new Error('ليس دور اللاعب');
-    this.#game.play(uci);
-    this.#continue();
+    this.#play(uci);
   }
 
   preview(from: string, to: string): { fen: string; steps: readonly Step[] } {
@@ -112,12 +118,17 @@ export class Match {
     this.#listeners.clear();
   }
 
+  #play(uci: string): void {
+    this.#game.play(uci);
+    this.#continue([...this.#view.moves, uci]);
+  }
+
   /** يعرض الموقف الحالي، وإذا كان دور الخصم يطلب نقلته. */
-  #continue(): void {
+  #continue(moves = this.#view.moves): void {
     const { position } = this.#game;
     const { outcome } = position;
     const thinking = !outcome && position.turn !== this.playerColor;
-    this.#update({ position, outcome, thinking, failed: false });
+    this.#update({ position, moves, outcome, thinking, failed: false });
     if (thinking) void this.#askOpponent(position.fen);
   }
 
@@ -131,8 +142,7 @@ export class Match {
         wait(MINIMUM_REPLY_MS),
       ]);
       if (turn !== this.#turn) return;
-      this.#game.play(uci);
-      this.#continue();
+      this.#play(uci);
     } catch {
       if (turn === this.#turn) this.#update({ thinking: false, failed: true, download: null });
     }

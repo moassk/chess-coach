@@ -1,12 +1,14 @@
-import { expect, test } from './fixtures';
+import { expect, savedState, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
 import { SCREENS } from './screens';
 
 const SAFE = { top: 59, bottom: 34 };
 
 /** كل شاشة كما تفتح من الشاشة الرئيسية للآيفون، بحواف 59 فوق و34 تحت. */
-for (const { name, path, fits } of SCREENS) {
-  test(`${name} داخل الحواف`, async ({ page, viewport }, info) => {
+for (const { name, path, fits, firstVisit } of SCREENS) {
+  test.describe(name, () => {
+    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }) });
+    test('داخل الحواف', async ({ page, viewport }, info) => {
     if (!viewport) throw new Error('بدون مقاس');
     await openScreen(page, path);
     await page.addStyleTag({
@@ -44,6 +46,7 @@ for (const { name, path, fits } of SCREENS) {
       const box = await buttons.boundingBox();
       expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(viewport.height - SAFE.bottom, 0);
     }
+  });
   });
 }
 
