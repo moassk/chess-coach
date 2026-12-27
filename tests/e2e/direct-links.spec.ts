@@ -1,7 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { ROUTES } from '../../src/ui/routes';
 import { watchErrors } from './inspect';
 import { screenPath, SITE } from './urls';
+
+const fontsLoaded = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
 
 /** الخادم هنا يقلّد GitHub Pages: ما عنده تحويل تلقائي للمسارات. */
 test('كل شاشة تنفتح برابطها المباشر، وبعد التحديث', async ({ page }) => {
@@ -12,11 +14,14 @@ test('كل شاشة تنفتح برابطها المباشر، وبعد التح
     expect(opened?.status(), route).toBe(200);
     const title = await page.getByRole('heading', { level: 1 }).textContent();
     titles.add(title ?? '');
+    // الانتقال قبل اكتمال الخط يلغي تحميله، ويُحسب طلبًا فاشلًا
+    await fontsLoaded(page);
 
     const reloaded = await page.reload();
     expect(reloaded?.status(), route).toBe(200);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title ?? '');
     expect(screenPath(page.url())).toBe(route);
+    await fontsLoaded(page);
   }
   // عنوان مختلف لكل شاشة، يعني ما رجعت كلها للرئيسية
   expect(titles.size).toBe(ROUTES.length);

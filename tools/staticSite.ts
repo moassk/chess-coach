@@ -45,10 +45,16 @@ function manifest(startUrl?: string): string {
   );
 }
 
-/** تنزل مع الموقع، لأن الرخص تطلب وجودها مع كل نسخة. رخص المكتبات والخط في LIBRARIES.md. */
+/**
+ * تنزل مع الموقع، لأن الرخص تطلب وجودها مع كل نسخة.
+ * LIBRARIES.md يولّده Vite للخط ومكتبات الواجهة، وما يشوف مكتبات الـ Worker، فنضيفها هنا.
+ */
 const LEGAL_FILES = {
   'legal/LICENSE.txt': 'LICENSE',
   'legal/NOTICE.md': 'NOTICE.md',
+  'legal/chess.js-LICENSE.txt': 'node_modules/chess.js/LICENSE',
+  'legal/onnxruntime-LICENSE.txt': 'licenses/onnxruntime-LICENSE.txt',
+  'legal/onnxruntime-ThirdPartyNotices.txt': 'licenses/onnxruntime-ThirdPartyNotices.txt',
 };
 
 /**

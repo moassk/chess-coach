@@ -52,6 +52,9 @@ test('manifest والأيقونات والرخص على المسار الجدي�
     ['LICENSE.txt', 'GNU AFFERO GENERAL PUBLIC LICENSE'],
     ['NOTICE.md', 'Maia-3'],
     ['LIBRARIES.md', 'SIL OPEN FONT LICENSE'],
+    ['chess.js-LICENSE.txt', 'Jeff Hlywa'],
+    ['onnxruntime-LICENSE.txt', 'Microsoft Corporation'],
+    ['onnxruntime-ThirdPartyNotices.txt', 'THIRD PARTY'],
   ]) {
     const response = await request.get(`${SITE}/legal/${file}`);
     expect(await response.text()).toContain(text);

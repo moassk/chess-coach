@@ -14,6 +14,7 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
       ['نهاية المباراة', '/result'],
       ['المدربين', '/coaches'],
       ['الإعدادات', '/settings'],
+      ['قياس Maia', '/maia'],
     ],
   },
   {

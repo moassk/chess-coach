@@ -109,7 +109,9 @@ export function watchErrors(page: Page): string[] {
     if (['error', 'warning'].includes(message.type())) errors.push(message.text());
   });
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('requestfailed', (request) => errors.push(`فشل الطلب: ${request.url()}`));
+  page.on('requestfailed', (request) =>
+    errors.push(`فشل الطلب: ${request.url()} (${request.failure()?.errorText})`),
+  );
   page.on('request', (request) => {
     const url = new URL(request.url());
     if (url.protocol.startsWith('http') && url.hostname !== 'localhost') {

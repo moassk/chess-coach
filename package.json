@@ -15,10 +15,13 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "icons": "node --experimental-strip-types tools/makeIcons.ts",
-    "check": "npm run typecheck && npm run build && npm run test && npm run e2e"
+    "check": "npm run typecheck && npm run build && npm run test && npm run e2e",
+    "check:maia": "vitest run -c vitest.maia.config.ts && playwright test -c playwright.maia.config.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans-arabic": "6.0.0",
+    "chess.js": "1.4.0",
+    "onnxruntime-web": "1.31.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

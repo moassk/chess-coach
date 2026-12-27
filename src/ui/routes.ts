@@ -13,6 +13,8 @@ export const ROUTES = [
   '/review',
   '/coaches',
   '/settings',
+  // مؤقت إلى نهاية الخطوة 2: قياس Maia على الجهاز
+  '/maia',
 ] as const;
 
 export type Route = (typeof ROUTES)[number];

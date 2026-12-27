@@ -31,5 +31,6 @@ export const SCREENS: ScreenCase[] = [
     path: '/settings',
     disabled: ['تنزيل', 'اختيار', 'امسح التقدم وابدأ من جديد'],
   },
+  { name: '12-maia-lab', path: '/maia', disabled: [] },
   { name: '11-training-why', path: '/play/training?state=why', disabled: ['تراجع'], fits: true },
 ];

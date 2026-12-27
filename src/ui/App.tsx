@@ -14,6 +14,11 @@ import { AppStateProvider } from './state';
 // بعد الشاشات، لأنها تعدّل فراغاتها
 import './styles/stages.css';
 
+/** لوحدها، عشان مواقف المقارنة ما تنزل مع كل الشاشات. */
+const MaiaLabScreen = lazy(() =>
+  import('./screens/MaiaLabScreen').then((module) => ({ default: module.MaiaLabScreen })),
+);
+
 const SCREENS: Record<Route, ReactNode> = {
   '/': <HomeScreen />,
   '/welcome': <WelcomeScreen />,
@@ -25,6 +30,11 @@ const SCREENS: Record<Route, ReactNode> = {
   '/review': <ReviewScreen />,
   '/coaches': <CoachesScreen />,
   '/settings': <SettingsScreen />,
+  '/maia': (
+    <Suspense>
+      <MaiaLabScreen />
+    </Suspense>
+  ),
 };
 
 /** /dev في وضع التطوير فقط، ولا تدخل ملفات البناء. */
