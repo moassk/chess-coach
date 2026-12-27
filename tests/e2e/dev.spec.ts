@@ -37,8 +37,8 @@ test('manifest والأيقونات والرخص على المسار الجدي�
   const published = await read(SITE);
   expect(published.display).toBe('standalone');
   expect(published.scope).toBe('/chess-coach/');
-  // مؤقت إلى ما قبل الجزء 5: بدون start_url تفتح الأيقونة الصفحة اللي انضافت منها
-  expect(published.start_url).toBeUndefined();
+  // الأيقونة تفتح الرئيسية من أي صفحة انضافت
+  expect(published.start_url).toBe('/chess-coach/');
   expect((await read(DEV_SITE)).start_url).toBe('/chess-coach/dev');
 
   const origin = new URL(SITE).origin;

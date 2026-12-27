@@ -15,11 +15,7 @@ export function tokenColor(name: string): string {
   return value[1];
 }
 
-/**
- * مؤقت إلى ما قبل الجزء 5: بدون start_url تفتح الأيقونة الصفحة اللي انضافت منها،
- * عشان تُجرَّب كل الشاشات بملء الشاشة. بعدها يرجع start_url للرئيسية (BASE_PATH).
- */
-function manifest(startUrl?: string): string {
+function manifest(startUrl: string): string {
   const background = tokenColor('bg');
   return JSON.stringify(
     {
@@ -27,7 +23,7 @@ function manifest(startUrl?: string): string {
       short_name: 'مدرب الشطرنج',
       lang: 'ar',
       dir: 'rtl',
-      ...(startUrl ? { start_url: startUrl } : {}),
+      start_url: startUrl,
       scope: BASE_PATH,
       display: 'standalone',
       orientation: 'portrait',
@@ -97,7 +93,7 @@ export function staticSite(): Plugin {
           if (route !== '/') emit(`${route.slice(1)}.html`, index.source);
         }
         emit('404.html', index.source);
-        emit('manifest.webmanifest', manifest());
+        emit('manifest.webmanifest', manifest(BASE_PATH));
         for (const [fileName, path] of Object.entries(LEGAL_FILES)) {
           emit(fileName, readFileSync(root(path)));
         }
