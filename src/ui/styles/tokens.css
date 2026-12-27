@@ -52,6 +52,14 @@
   --page-x: 16px;
   --column-max: 480px;
   --desktop-max: 1140px;
+  --disabled-opacity: 0.5;
+
+  /* حواف الآيفون. كل الملفات تقرأ منها، ولا تستدعي env() مباشرة */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* الحشوة السفلية: الأكبر من الاثنين، لا مجموعهما */
+  --page-bottom: max(20px, var(--safe-bottom));
 
   /* الحركة */
   --move-duration: 200ms;
