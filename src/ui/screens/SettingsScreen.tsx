@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { REPOSITORY_URL } from '../../data/project';
 import { Button, SmallButton } from '../components/Button';
 import { ChevronDownIcon } from '../components/icons';
 import { CloseButton, TopBar } from '../components/TopBar';
@@ -96,7 +97,10 @@ export function SettingsScreen() {
           </SmallButton>
         </Row>
       </div>
-      <div className="page-end settings-reset">
+      <div className="page-end settings-end">
+        <a className="source-link" href={REPOSITORY_URL} target="_blank" rel="noreferrer">
+          الكود والرخص
+        </a>
         <Button look="danger" disabled>
           امسح التقدم وابدأ من جديد
         </Button>

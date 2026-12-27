@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { tokenColor } from './appManifest.ts';
+import { tokenColor } from './staticSite.ts';
 
 const root = new URL('../', import.meta.url);
 const font = readFileSync(

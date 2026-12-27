@@ -1,9 +1,12 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
-import { appManifest } from './tools/appManifest.ts';
+import { BASE_PATH, staticSite } from './tools/staticSite.ts';
 
 export default defineConfig({
-  plugins: [react(), appManifest()],
+  base: BASE_PATH,
+  plugins: [react(), staticSite()],
+  // رخص المكتبات والخط الموجودة في الموقع
+  build: { license: { fileName: 'legal/LIBRARIES.md' } },
   // خادم الاختبارات له كاش مستقل، عشان يشتغل و«npm run dev» مفتوح
   cacheDir: process.env.VITE_CACHE_DIR ?? 'node_modules/.vite',
   test: { include: ['tests/unit/**/*.test.ts'] },

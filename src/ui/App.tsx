@@ -1,5 +1,6 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 import { usePath } from './router';
+import type { Route } from './routes';
 import { CoachesScreen } from './screens/CoachesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { PlacementScreen } from './screens/PlacementScreen';
@@ -13,7 +14,7 @@ import { AppStateProvider } from './state';
 // بعد الشاشات، لأنها تعدّل فراغاتها
 import './styles/stages.css';
 
-const SCREENS: Record<string, ReactNode> = {
+const SCREENS: Record<Route, ReactNode> = {
   '/': <HomeScreen />,
   '/welcome': <WelcomeScreen />,
   '/test': <PlacementScreen />,
@@ -26,18 +27,24 @@ const SCREENS: Record<string, ReactNode> = {
   '/settings': <SettingsScreen />,
 };
 
-if (import.meta.env.DEV) {
-  const DevScreen = lazy(() =>
-    import('./screens/DevScreen').then((module) => ({ default: module.DevScreen })),
-  );
-  SCREENS['/dev'] = (
-    <Suspense>
-      <DevScreen />
-    </Suspense>
-  );
+/** /dev في وضع التطوير فقط، ولا تدخل ملفات البناء. */
+const DevScreen = import.meta.env.DEV
+  ? lazy(() =>
+      import('./screens/DevScreen').then((module) => ({ default: module.DevScreen })),
+    )
+  : null;
+
+function screenFor(path: string): ReactNode {
+  if (DevScreen && path === '/dev') {
+    return (
+      <Suspense>
+        <DevScreen />
+      </Suspense>
+    );
+  }
+  return SCREENS[path as Route] ?? SCREENS['/'];
 }
 
 export function App() {
-  const path = usePath();
-  return <AppStateProvider>{SCREENS[path] ?? <HomeScreen />}</AppStateProvider>;
+  return <AppStateProvider>{screenFor(usePath())}</AppStateProvider>;
 }

@@ -1,4 +1,4 @@
-import { navigate } from '../router';
+import { hrefOf, navigate } from '../router';
 import './dev.css';
 
 /** صفحة التطوير فقط: روابط كل الشاشات والحالات. لا تدخل في نسخة البناء. */
@@ -48,7 +48,7 @@ export function DevScreen() {
             {items.map(([text, path]) => (
               <li key={path}>
                 <a
-                  href={path}
+                  href={hrefOf(path)}
                   onClick={(event) => {
                     event.preventDefault();
                     navigate(path);

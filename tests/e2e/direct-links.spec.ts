@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test';
+import { ROUTES } from '../../src/ui/routes';
+import { watchErrors } from './inspect';
+import { screenPath, SITE } from './urls';
+
+/** الخادم هنا يقلّد GitHub Pages: ما عنده تحويل تلقائي للمسارات. */
+test('كل شاشة تنفتح برابطها المباشر، وبعد التحديث', async ({ page }) => {
+  const errors = watchErrors(page);
+  const titles = new Set<string>();
+  for (const route of ROUTES) {
+    const opened = await page.goto(`${SITE}${route}`);
+    expect(opened?.status(), route).toBe(200);
+    const title = await page.getByRole('heading', { level: 1 }).textContent();
+    titles.add(title ?? '');
+
+    const reloaded = await page.reload();
+    expect(reloaded?.status(), route).toBe(200);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title ?? '');
+    expect(screenPath(page.url())).toBe(route);
+  }
+  // عنوان مختلف لكل شاشة، يعني ما رجعت كلها للرئيسية
+  expect(titles.size).toBe(ROUTES.length);
+  expect(errors).toEqual([]);
+});
+
+test('الحالة في الرابط تبقى بعد التحديث', async ({ page }) => {
+  await page.goto(`${SITE}/review?view=all&move=22`);
+  await page.reload();
+  await expect(page.getByText('الحصان إلى f5')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'كل النقلات 39' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('الرابط بدون شرطة، وبشرطة زايدة، والرابط الغلط', async ({ page }) => {
+  await page.goto(SITE);
+  await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
+  await page.goto(`${SITE}/result/`);
+  await expect(page.getByRole('heading', { name: 'فزت بكش مات' })).toBeVisible();
+  const missing = await page.goto(`${SITE}/ما-له-وجود`);
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
+});
+
+test('«الكود والرخص» يفتح المستودع في صفحة جديدة', async ({ page }) => {
+  await page.goto(`${SITE}/settings`);
+  const link = page.getByRole('link', { name: 'الكود والرخص' });
+  await expect(link).toHaveAttribute('href', 'https://github.com/moassk/chess-coach');
+  await expect(link).toHaveAttribute('target', '_blank');
+});

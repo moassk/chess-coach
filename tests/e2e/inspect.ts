@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { SITE } from './urls';
 
 /** نصوص أصغر من 14 مسموحة: أرقام الرقعة، ورموز التصنيف، وأرقام الخطوات كما في الصورة. */
 const SMALL_TEXT_ALLOWED = '.square-rank, .square-file, .badge, .step-number';
@@ -118,8 +119,9 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
-export async function openScreen(page: Page, path: string): Promise<void> {
-  await page.goto(path);
+/** يفتح شاشة بمسارها («/result») على نسخة البناء، أو على موقع ثاني. */
+export async function openScreen(page: Page, path: string, site = SITE): Promise<void> {
+  await page.goto(`${site}${path}`);
   await page.locator('main').waitFor();
   await page.evaluate(() => document.fonts.ready);
 }

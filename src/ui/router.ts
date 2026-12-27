@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
+/** المسار الأساسي بدون شرطة أخيرة: «/chess-coach». الشاشات تتعامل بمسارات تبدأ من بعده. */
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -12,8 +15,19 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-export function navigate(to: string): void {
-  window.history.pushState({ fromApp: true }, '', to);
+/** «/play/free» تصير «/chess-coach/play/free». */
+export function hrefOf(path: string): string {
+  return `${BASE}${path}`;
+}
+
+/** العكس، ويقبل الشرطة الأخيرة: «/chess-coach/result/» هي «/result». */
+function currentPath(): string {
+  const path = window.location.pathname.slice(BASE.length).replace(/\/+$/, '');
+  return path === '' ? '/' : path;
+}
+
+export function navigate(path: string): void {
+  window.history.pushState({ fromApp: true }, '', hrefOf(path));
   notify();
   window.scrollTo(0, 0);
 }
@@ -32,7 +46,7 @@ export function goBack(): void {
 }
 
 export function usePath(): string {
-  return useSyncExternalStore(subscribe, () => window.location.pathname);
+  return useSyncExternalStore(subscribe, currentPath);
 }
 
 export function useQuery(): URLSearchParams {

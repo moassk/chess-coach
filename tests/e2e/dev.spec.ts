@@ -1,19 +1,24 @@
 import { expect, test } from '@playwright/test';
-import { DEV_SERVER } from '../../playwright.config';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
+import { ROUTES } from '../../src/ui/routes';
+import { DEV_SITE, SITE } from './urls';
 
 test('/dev في وضع التطوير: كل رابط يفتح شاشته', async ({ page }) => {
   const errors = watchErrors(page);
-  await openScreen(page, `${DEV_SERVER}/dev`);
+  await openScreen(page, '/dev', DEV_SITE);
   expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
 
   const paths = await page
     .locator('.dev a')
     .evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''));
-  expect(paths).toEqual(expect.arrayContaining(['/result', '/welcome', '/review', '/test']));
+  // كل شاشة لها رابط
+  const origin = new URL(DEV_SITE).origin;
+  expect(paths.map((path) => `${origin}${path}`)).toEqual(
+    expect.arrayContaining(ROUTES.map((route) => `${DEV_SITE}${route}`)),
+  );
   for (const path of paths) {
     await page.locator(`.dev a[href="${path}"]`).click();
-    await expect(page).toHaveURL(`${DEV_SERVER}${path}`);
+    await expect(page).toHaveURL(`${origin}${path}`);
     await expect(page.locator('main:not(.dev)')).toBeVisible();
     await page.goBack();
   }
@@ -26,19 +31,45 @@ test('/dev ما لها وجود في نسخة البناء', async ({ page }) =>
   await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
 });
 
-test('الأيقونة وmanifest: المستقل يفتح الرئيسية، وفي التطوير يفتح /dev', async ({ request }) => {
-  for (const [server, start] of [
-    ['', '/'],
-    [DEV_SERVER, '/dev'],
-  ]) {
-    const response = await request.get(`${server}/manifest.webmanifest`);
-    const manifest = await response.json();
-    expect(manifest.display).toBe('standalone');
-    expect(manifest.start_url).toBe(start);
-    for (const { src } of manifest.icons) {
-      expect((await request.get(`${server}${src}`)).headers()['content-type']).toBe('image/png');
-    }
+test('manifest والأيقونات والرخص على المسار الجديد', async ({ request }) => {
+  const read = async (site: string) =>
+    (await request.get(`${site}/manifest.webmanifest`)).json();
+  const published = await read(SITE);
+  expect(published.display).toBe('standalone');
+  expect(published.scope).toBe('/chess-coach/');
+  // مؤقت إلى ما قبل الجزء 5: بدون start_url تفتح الأيقونة الصفحة اللي انضافت منها
+  expect(published.start_url).toBeUndefined();
+  expect((await read(DEV_SITE)).start_url).toBe('/chess-coach/dev');
+
+  const origin = new URL(SITE).origin;
+  const icons = published.icons.map(({ src }: { src: string }) => `${origin}${src}`);
+  for (const icon of [...icons, `${SITE}/icons/apple-touch-icon.png`]) {
+    const response = await request.get(icon);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['content-type']).toBe('image/png');
   }
-  const icon = await request.get('/icons/apple-touch-icon.png');
-  expect(icon.headers()['content-type']).toBe('image/png');
+  for (const [file, text] of [
+    ['LICENSE.txt', 'GNU AFFERO GENERAL PUBLIC LICENSE'],
+    ['NOTICE.md', 'Maia-3'],
+    ['LIBRARIES.md', 'SIL OPEN FONT LICENSE'],
+  ]) {
+    const response = await request.get(`${SITE}/legal/${file}`);
+    expect(await response.text()).toContain(text);
+  }
 });
+
+for (const [name, site] of [
+  ['المنشور', SITE],
+  ['التطوير', DEV_SITE],
+]) {
+  test(`روابط manifest والأيقونات في صفحة ${name} تفتح ملفاتها`, async ({ page, request }) => {
+    await openScreen(page, '/', site);
+    const links = await page
+      .locator('link[rel="manifest"], link[rel="icon"], link[rel="apple-touch-icon"]')
+      .evaluateAll((all) => all.map((link) => (link as HTMLLinkElement).href));
+    const types = await Promise.all(
+      links.map(async (link) => (await request.get(link)).headers()['content-type']),
+    );
+    expect(types.sort()).toEqual(['application/manifest+json', 'image/png', 'image/png']);
+  });
+}

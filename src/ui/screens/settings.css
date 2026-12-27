@@ -86,7 +86,19 @@
   background: var(--text-on-light);
 }
 
-.settings-reset {
+.settings-end {
   display: grid;
+  gap: 8px;
   padding-inline: var(--page-x);
+}
+
+/* سطر صغير، ومساحة لمسه 44 */
+.source-link {
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  min-height: var(--touch-min);
+  padding-inline: 12px;
+  font-size: 14px;
+  color: var(--text-muted);
 }

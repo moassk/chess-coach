@@ -1,14 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openScreen } from './inspect';
+import { screenPath } from './urls';
 
 const press = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).click();
-const pathOf = (page: Page) => new URL(page.url()).pathname;
+/** ينتظر الرابط، لأن الرجوع (history.back) في WebKit يصير بعد لحظة. */
+const expectPath = (page: Page, path: string) =>
+  expect.poll(() => screenPath(page.url())).toBe(path);
 
 test('أول دخول يفتح اللعب الحر، والاختبار ينتظر الخطوة 7', async ({ page }) => {
   await openScreen(page, '/welcome');
   await press(page, /العب حر الآن/);
-  expect(pathOf(page)).toBe('/play/free');
+  await expectPath(page, '/play/free');
   await page.goBack();
   await expect(page.getByRole('button', { name: /اعرف مستواي/ })).toBeDisabled();
 });
@@ -23,7 +26,9 @@ test('كل شاشة لعب لها عنوانها، و«خروج» يرجع لل�
     await openScreen(page, path);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await press(page, 'خروج');
-    expect(pathOf(page)).toBe('/');
+    await expectPath(page, '/');
+    // نشوف الرئيسية فعلًا قبل الرابط التالي: WebKit يتعثّر أحيانًا إذا انفتح رابط في نفس اللحظة
+    await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
   }
 });
 
@@ -37,15 +42,15 @@ test('الرئيسية: الحر هو الأساسي والتدريب والمص
   await expect(page.getByRole('button', { name: /^تدريب/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: /^مصنفة/ })).toBeDisabled();
   await free.click();
-  expect(pathOf(page)).toBe('/play/free');
+  await expectPath(page, '/play/free');
   await press(page, 'خروج');
   await press(page, 'غيّر');
-  expect(pathOf(page)).toBe('/coaches');
+  await expectPath(page, '/coaches');
   await press(page, 'رجوع');
   await press(page, 'الإعدادات');
-  expect(pathOf(page)).toBe('/settings');
+  await expectPath(page, '/settings');
   await press(page, 'رجوع');
-  expect(pathOf(page)).toBe('/');
+  await expectPath(page, '/');
 });
 
 test('التدريب: «ليش؟» و«وش أسوي؟»، والإعدادات ترجع لنفس الحالة', async ({ page }) => {
@@ -74,12 +79,12 @@ test('المصنفة لها جملتها الخاصة', async ({ page }) => {
 test('نهاية المباراة تفتح التحليل ولعبة جديدة', async ({ page }) => {
   await openScreen(page, '/result');
   await press(page, 'لعبة جديدة');
-  expect(pathOf(page)).toBe('/play/free');
+  await expectPath(page, '/play/free');
   await page.goBack();
   await press(page, 'حلّل المباراة');
-  expect(pathOf(page)).toBe('/review');
+  await expectPath(page, '/review');
   await press(page, 'خروج');
-  expect(pathOf(page)).toBe('/');
+  await expectPath(page, '/');
 });
 
 test('نسخ المباراة يشتغل حتى بدون Clipboard API، مثل http من الواي فاي', async ({ page }) => {

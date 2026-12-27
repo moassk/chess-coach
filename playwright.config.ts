@@ -1,7 +1,5 @@
 import { defineConfig } from '@playwright/test';
-
-const PREVIEW = 'http://localhost:4173';
-export const DEV_SERVER = 'http://localhost:4174';
+import { DEV_SITE, SITE } from './tests/e2e/urls.ts';
 
 const iphone = (width: number, height: number) =>
   ({
@@ -15,7 +13,12 @@ const iphone = (width: number, height: number) =>
 const desktop = (width: number, height: number) =>
   ({ browserName: 'chromium', viewport: { width, height } }) as const;
 
-const EVERYWHERE = ['screens.spec.ts', 'board.spec.ts', 'navigation.spec.ts'];
+const EVERYWHERE = [
+  'screens.spec.ts',
+  'board.spec.ts',
+  'navigation.spec.ts',
+  'direct-links.spec.ts',
+];
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -23,16 +26,16 @@ export default defineConfig({
   forbidOnly: true,
   workers: '75%',
   reporter: [['list']],
-  use: { baseURL: PREVIEW, locale: 'ar' },
+  use: { locale: 'ar' },
   webServer: [
     {
-      command: 'npm run build && npx vite preview --port 4173 --strictPort',
-      url: PREVIEW,
+      command: 'npm run build && npm run preview',
+      url: `${SITE}/`,
     },
     {
       command: 'npx vite --port 4174 --strictPort --bypass-lock',
       env: { VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
-      url: DEV_SERVER,
+      url: `${DEV_SITE}/`,
     },
   ],
   projects: [
