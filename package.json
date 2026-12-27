@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "e2e": "playwright test",
+    "icons": "node --experimental-strip-types tools/makeIcons.ts",
     "check": "npm run typecheck && npm run build && npm run test && npm run e2e"
   },
   "dependencies": {
