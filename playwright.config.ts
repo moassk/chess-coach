@@ -1,0 +1,50 @@
+import { defineConfig } from '@playwright/test';
+
+const PREVIEW = 'http://localhost:4173';
+export const DEV_SERVER = 'http://localhost:4174';
+
+const iphone = (width: number, height: number) =>
+  ({
+    browserName: 'webkit',
+    viewport: { width, height },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+  }) as const;
+
+const desktop = (width: number, height: number) =>
+  ({ browserName: 'chromium', viewport: { width, height } }) as const;
+
+const EVERYWHERE = ['screens.spec.ts', 'board.spec.ts', 'navigation.spec.ts'];
+
+export default defineConfig({
+  testDir: 'tests/e2e',
+  fullyParallel: true,
+  forbidOnly: true,
+  workers: '75%',
+  reporter: [['list']],
+  use: { baseURL: PREVIEW, locale: 'ar' },
+  webServer: [
+    {
+      command: 'npm run build && npx vite preview --port 4173 --strictPort',
+      url: PREVIEW,
+    },
+    {
+      command: 'npx vite --port 4174 --strictPort --bypass-lock',
+      env: { VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
+      url: DEV_SERVER,
+    },
+  ],
+  projects: [
+    {
+      name: 'iphone-844',
+      testMatch: [...EVERYWHERE, 'fit.spec.ts', 'dev.spec.ts'],
+      use: iphone(390, 844),
+    },
+    { name: 'iphone-664', testMatch: [...EVERYWHERE, 'fit.spec.ts'], use: iphone(390, 664) },
+    // من الشاشة الرئيسية: حواف WebKit هنا صفر، فالاختبار يحط 59 فوق و34 تحت بنفسه
+    { name: 'iphone-standalone', testMatch: ['standalone.spec.ts'], use: iphone(393, 852) },
+    { name: 'desktop-1280', testMatch: [...EVERYWHERE, 'dev.spec.ts'], use: desktop(1280, 800) },
+    { name: 'desktop-1920', testMatch: EVERYWHERE, use: desktop(1920, 1080) },
+  ],
+});

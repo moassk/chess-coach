@@ -1,0 +1,162 @@
+import { expect, test, type Page } from '@playwright/test';
+import { openScreen } from './inspect';
+
+const press = (page: Page, name: string | RegExp) =>
+  page.getByRole('button', { name, exact: typeof name === 'string' }).click();
+const pathOf = (page: Page) => new URL(page.url()).pathname;
+
+test('أول دخول يفتح اللعب الحر والاختبار', async ({ page }) => {
+  await openScreen(page, '/welcome');
+  await press(page, /العب حر الآن/);
+  expect(pathOf(page)).toBe('/play/free');
+  await page.goBack();
+  await press(page, /اعرف مستواي/);
+  expect(pathOf(page)).toBe('/test');
+  await press(page, 'خروج');
+  expect(pathOf(page)).toBe('/');
+});
+
+test('الرئيسية تفتح الأوضاع الثلاثة والمدربين والإعدادات', async ({ page }) => {
+  await openScreen(page, '/');
+  for (const [name, path, title] of [
+    [/^تدريب/, '/play/training', 'تدريب: حماية القطع'],
+    [/^لعب حر/, '/play/free', 'لعب حر'],
+    [/^مصنفة/, '/play/rated', 'مصنفة'],
+  ] as const) {
+    await press(page, name);
+    expect(pathOf(page)).toBe(path);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await press(page, 'خروج');
+    expect(pathOf(page)).toBe('/');
+  }
+  await press(page, 'غيّر');
+  expect(pathOf(page)).toBe('/coaches');
+  await press(page, 'رجوع');
+  await press(page, 'الإعدادات');
+  expect(pathOf(page)).toBe('/settings');
+  await press(page, 'رجوع');
+  expect(pathOf(page)).toBe('/');
+});
+
+test('التدريب: «ليش؟» و«وش أسوي؟»، والإعدادات ترجع لنفس الحالة', async ({ page }) => {
+  await openScreen(page, '/play/training');
+  await expect(page.getByText('لعبت البيدق لسبب. وش أهدد الحين؟')).toBeVisible();
+  await expect(page.locator('.square--focus')).toHaveCount(0);
+
+  await press(page, 'ليش؟');
+  await expect(page.getByText('وين تحطه عشان يكون آمن؟')).toBeVisible();
+  await expect(page.locator('.square--focus')).toHaveAttribute('data-square', 'c4');
+
+  await press(page, 'وش أسوي؟');
+  await expect(page.getByText('أي قطعة نايمة؟', { exact: true })).toBeVisible();
+  await press(page, 'الإعدادات');
+  await press(page, 'رجوع');
+  await expect(page.getByText('أي قطعة نايمة؟', { exact: true })).toBeVisible();
+});
+
+test('المصنفة لها جملتها الخاصة', async ({ page }) => {
+  await openScreen(page, '/play/rated');
+  await expect(
+    page.getByText('المدرب ساكت، والنتيجة تغيّر نقاطك. التحليل يجيك بعد المباراة.'),
+  ).toBeVisible();
+});
+
+test('نهاية المباراة تفتح التحليل ولعبة جديدة', async ({ page }) => {
+  await openScreen(page, '/result');
+  await press(page, 'لعبة جديدة');
+  expect(pathOf(page)).toBe('/play/free');
+  await page.goBack();
+  await press(page, 'حلّل المباراة');
+  expect(pathOf(page)).toBe('/review');
+  await press(page, 'خروج');
+  expect(pathOf(page)).toBe('/');
+});
+
+test('نسخ المباراة يشتغل حتى بدون Clipboard API، مثل http من الواي فاي', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined });
+    document.addEventListener('copy', () => {
+      document.title = (document.activeElement as HTMLTextAreaElement).value;
+    });
+  });
+  await openScreen(page, '/result');
+  await press(page, 'نسخ المباراة');
+  await expect(page.getByRole('button', { name: 'تم النسخ' })).toBeVisible();
+  expect(await page.title()).toContain('39. Re8# 1-0');
+  await expect(page.getByRole('button', { name: 'نسخ المباراة' })).toBeVisible();
+});
+
+test('شريط القوة: يدوي، ثم تلقائي، ونفس الرقم في كل الشاشات', async ({ page }) => {
+  await openScreen(page, '/');
+  const slider = page.getByRole('slider', { name: 'قوته' });
+  await slider.fill('900');
+  await expect(page.getByText('900 يدوي')).toBeVisible();
+
+  await press(page, /^لعب حر/);
+  await expect(page.locator('.opponent')).toContainText('900');
+  await press(page, 'خروج');
+  await press(page, 'غيّر');
+  await expect(page.getByText('900 يدوي')).toBeVisible();
+  await expect(page.getByText('700 تلقائي')).toBeVisible();
+
+  await page.getByRole('slider').first().fill('700');
+  await expect(page.getByText('700 تلقائي')).toHaveCount(2);
+});
+
+test('اختيار نورة يظهر في الرئيسية واللعب الحر', async ({ page }) => {
+  await openScreen(page, '/coaches');
+  await press(page, 'اخترها');
+  await expect(page.getByText('مدربتك الحين')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'اختره', exact: true })).toBeVisible();
+  await press(page, 'رجوع');
+  await expect(page.getByRole('slider', { name: 'قوتها' })).toBeVisible();
+  await press(page, /^لعب حر/);
+  await expect(page.locator('.opponent')).toContainText('نورة');
+});
+
+test('الإعدادات: المفاتيح وعدد التوقفات، والأرقام والحروف تختفي من الرقعة', async ({ page }) => {
+  await openScreen(page, '/');
+  await press(page, 'الإعدادات');
+  const coordinates = page.getByRole('switch', { name: 'الأرقام والحروف' });
+  await expect(coordinates).toBeChecked();
+  await coordinates.click();
+  await expect(coordinates).not.toBeChecked();
+  const confirm = page.getByRole('switch', { name: 'أكّد النقلة قبل اللعب' });
+  await confirm.click();
+  await expect(confirm).not.toBeChecked();
+  await page.getByRole('combobox', { name: 'توقفات المدرب' }).selectOption('مرتين');
+
+  await press(page, 'رجوع');
+  await press(page, /^لعب حر/);
+  await expect(page.locator('.square-rank, .square-file')).toHaveCount(0);
+  await expect(page.locator('.square')).toHaveCount(64);
+});
+
+test('التحليل: التبديل بين «أهم 5 لحظات» و«كل النقلات» يحفظ مكانك', async ({ page }) => {
+  await openScreen(page, '/review');
+  await expect(page.getByRole('heading', { name: 'فرصة ضائعة' })).toBeVisible();
+  await expect(page.locator('.arrow')).toHaveCount(2);
+
+  await press(page, 'كل النقلات 39');
+  await expect(page).toHaveURL(/view=all&move=20/);
+  await press(page, 'التالي');
+  await press(page, 'التالي');
+  await expect(page).toHaveURL(/move=22/);
+  await expect(page.getByText('الحصان إلى f5')).toBeVisible();
+  // النقلة 22 ما لها شرح مكتوب، فما نعرض شرحًا
+  await expect(page.locator('.verdict p')).toHaveText('');
+
+  await press(page, 'أهم 5 لحظات');
+  await expect(page).toHaveURL(/view=key&move=21/);
+});
+
+test('أول نقلة وآخر نقلة: السابق والتالي يتوقفون', async ({ page }) => {
+  await openScreen(page, '/review?view=all&move=1');
+  await expect(page.getByRole('button', { name: 'السابق' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'التالي' })).toBeEnabled();
+  await openScreen(page, '/review?view=all&move=39');
+  await expect(page.getByRole('button', { name: 'التالي' })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'أفضل نقلة' })).toBeVisible();
+  // النقلة الملعوبة هي الأفضل، فالسهم واحد
+  await expect(page.locator('.arrow')).toHaveCount(1);
+});

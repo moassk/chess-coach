@@ -1,0 +1,125 @@
+import type { Page } from '@playwright/test';
+
+/** نصوص أصغر من 14 مسموحة: أرقام الرقعة، ورموز التصنيف، وأرقام الخطوات كما في الصورة. */
+const SMALL_TEXT_ALLOWED = '.square-rank, .square-file, .badge, .step-number';
+
+export interface LayoutProblems {
+  horizontalScroll: string[];
+  clippedText: string[];
+  shortButtons: string[];
+  smallText: string[];
+  textOverBoard: string[];
+}
+
+/** يفحص الصفحة المعروضة ويرجّع كل مشكلة بنصها، عشان الفشل يكون مفهوم. */
+export function inspectLayout(page: Page): Promise<LayoutProblems> {
+  return page.evaluate((smallTextAllowed) => {
+    const problems: LayoutProblems = {
+      horizontalScroll: [],
+      clippedText: [],
+      shortButtons: [],
+      smallText: [],
+      textOverBoard: [],
+    };
+    const root = document.documentElement;
+    if (root.scrollWidth > root.clientWidth) {
+      problems.horizontalScroll.push(`${root.scrollWidth} > ${root.clientWidth}`);
+    }
+
+    for (const control of document.querySelectorAll('button, select, input, a')) {
+      const { height, width } = control.getBoundingClientRect();
+      if (width > 0 && height < 43.9) {
+        problems.shortButtons.push(`${control.textContent || control.id}: ${height}`);
+      }
+    }
+
+    const TOLERANCE = 1;
+    const outside = (inner: DOMRect, outer: DOMRect) =>
+      inner.left < outer.left - TOLERANCE ||
+      inner.right > outer.right + TOLERANCE ||
+      inner.top < outer.top - TOLERANCE ||
+      inner.bottom > outer.bottom + TOLERANCE;
+
+    const board = document.querySelector('.board')?.getBoundingClientRect();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const parent = node.parentElement;
+      const text = node.textContent?.trim();
+      if (!parent || !text || parent.closest('script, style, option')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rect = range.getBoundingClientRect();
+      if (rect.width === 0 || getComputedStyle(parent).clipPath !== 'none') continue;
+
+      // داخل شريط يتمرر أفقيًا، المهم هو الجزء الظاهر من النص فقط
+      let scrollsSideways = false;
+      let left = rect.left;
+      let right = rect.right;
+      for (let box: Element | null = parent; box; box = box.parentElement) {
+        const style = getComputedStyle(box);
+        const frame = box.getBoundingClientRect();
+        if (['auto', 'scroll'].includes(style.overflowX) && box.scrollWidth > box.clientWidth) {
+          scrollsSideways = true;
+          left = Math.max(left, frame.left);
+          right = Math.min(right, frame.right);
+        }
+        const cuts = style.overflowX === 'hidden' || style.overflowY === 'hidden';
+        const scrollsDown = ['auto', 'scroll'].includes(style.overflowY);
+        if ((box.matches('button') || (cuts && !scrollsDown)) && outside(rect, frame)) {
+          problems.clippedText.push(`${text} خارج ${box.className || box.tagName}`);
+        }
+      }
+      if (!scrollsSideways && (rect.left < -TOLERANCE || rect.right > innerWidth + TOLERANCE)) {
+        problems.clippedText.push(`${text} خارج الشاشة`);
+      }
+      const size = parseFloat(getComputedStyle(parent).fontSize);
+      if (size < 14 && !parent.closest(smallTextAllowed)) {
+        problems.smallText.push(`${text}: ${size}`);
+      }
+      if (
+        board &&
+        !parent.closest('.board') &&
+        left < right &&
+        left < board.right - TOLERANCE &&
+        right > board.left + TOLERANCE &&
+        rect.top < board.bottom - TOLERANCE &&
+        rect.bottom > board.top + TOLERANCE
+      ) {
+        problems.textOverBoard.push(text);
+      }
+    }
+    return problems;
+  }, SMALL_TEXT_ALLOWED);
+}
+
+export const NO_PROBLEMS: LayoutProblems = {
+  horizontalScroll: [],
+  clippedText: [],
+  shortButtons: [],
+  smallText: [],
+  textOverBoard: [],
+};
+
+/** يجمع كل خطأ أو طلب يطلع من الجهاز. يُستدعى قبل فتح الصفحة. */
+export function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (['error', 'warning'].includes(message.type())) errors.push(message.text());
+  });
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('requestfailed', (request) => errors.push(`فشل الطلب: ${request.url()}`));
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith('http') && url.hostname !== 'localhost') {
+      errors.push(`طلب من الإنترنت: ${url.href}`);
+    }
+  });
+  return errors;
+}
+
+export async function openScreen(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await page.locator('main').waitFor();
+  await page.evaluate(() => document.fonts.ready);
+}
