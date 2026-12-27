@@ -4,9 +4,10 @@ import { moveCountText } from '../../coach/outcome';
 import { MODES } from '../../data/modes';
 import { sampleGame } from '../../data/sampleGame';
 import { toPgn } from '../../engine/pgn';
-import { Button, SmallButton } from '../components/Button';
+import { Button } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { navigate } from '../router';
+import { ResultHeader } from './ResultHeader';
 import { ResultTable } from './ResultTable';
 import { useCopyGame } from './useCopyGame';
 import './result.css';
@@ -32,17 +33,12 @@ export function SampleResultScreen() {
   const { copy, text } = useCopyGame(PGN);
   return (
     <main className="page result result--full">
-      <header className="result-header">
-        <div>
-          <h1>{sampleGame.headline}</h1>
-          <p>
-            {moveCountText(sampleGame.moves.length)}، {MODES[sampleGame.mode].name}
-          </p>
-        </div>
-        <SmallButton className="result-copy" onClick={copy} aria-live="polite">
-          {text}
-        </SmallButton>
-      </header>
+      <ResultHeader
+        title={sampleGame.headline}
+        note={`${moveCountText(sampleGame.moves.length)}، ${MODES[sampleGame.mode].name}`}
+        copy={copy}
+        copyText={text}
+      />
       <ResultTable moves={sampleGame.moves} opponent={OPPONENT} />
       <div className="result-board">
         <GameBoard fen={LAST_MOVE.fenAfter} last={uciSquares(LAST_MOVE.uci)} />

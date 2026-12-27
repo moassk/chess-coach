@@ -78,6 +78,10 @@ test('نهاية مباراة المثال تفتح التحليل ولعبة ج
   await expectPath(page, '/review');
   await press(page, 'خروج');
   await expectPath(page, '/');
+
+  await openScreen(page, '/dev/result', DEV_SITE);
+  await press(page, 'خروج');
+  await expectPath(page, '/');
 });
 
 test('نسخ المباراة يشتغل حتى بدون Clipboard API، مثل http من الواي فاي', async ({ page }) => {

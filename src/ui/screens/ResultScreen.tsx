@@ -6,7 +6,7 @@ import type { GameRecord } from '../../data/records';
 import { Game } from '../../engine/game';
 import { toPgn } from '../../engine/pgn';
 import { Avatar } from '../components/Avatar';
-import { Button, SmallButton } from '../components/Button';
+import { Button } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { SaveWarning } from '../components/SaveWarning';
 import { useSavedData } from '../data';
@@ -14,6 +14,7 @@ import { useMatchStore } from '../play/MatchProvider';
 import { navigate } from '../router';
 import { useAppState } from '../state';
 import { CoachName } from './PlayParts';
+import { ResultHeader } from './ResultHeader';
 import { useCopyGame } from './useCopyGame';
 import './result.css';
 
@@ -48,17 +49,12 @@ function FinishedGame({ game }: { game: GameRecord }) {
 
   return (
     <main className="page result result--plain">
-      <header className="result-header">
-        <div>
-          <h1>{title}</h1>
-          <p>
-            {moveCountText(moves.length)}، {mode}
-          </p>
-        </div>
-        <SmallButton className="result-copy" onClick={copy} aria-live="polite">
-          {text}
-        </SmallButton>
-      </header>
+      <ResultHeader
+        title={title}
+        note={`${moveCountText(moves.length)}، ${mode}`}
+        copy={copy}
+        copyText={text}
+      />
       <section className="result-coach">
         <Avatar coach={coach} size="medium" />
         <CoachName coach={coach} strength={strength} />

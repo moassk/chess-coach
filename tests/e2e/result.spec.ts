@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
+import type { Outcome } from '../../src/engine/game';
 import { DRAWN, LOST, UNFINISHED, WON } from '../games';
 import { expect, savedState, setOpponent, test } from './fixtures';
-import { openScreen } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
 import { screenPath } from './urls';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -73,6 +74,38 @@ test.describe('الأزرار', () => {
     await expect(page.getByRole('heading', { name: 'فزت بكش مات' })).toBeVisible();
   });
 });
+
+const OUTCOMES: Outcome[] = [
+  { winner: 'w', reason: 'checkmate' },
+  { winner: 'b', reason: 'checkmate' },
+  { winner: 'w', reason: 'resignation' },
+  { winner: 'b', reason: 'resignation' },
+  { winner: null, reason: 'stalemate' },
+  { winner: null, reason: 'repetition' },
+  { winner: null, reason: 'fifty-moves' },
+  { winner: null, reason: 'insufficient-material' },
+];
+
+for (const outcome of OUTCOMES) {
+  test.describe(`خروج، ${outcome.winner ?? 'تعادل'} ${outcome.reason}`, () => {
+    test.use({ storageState: savedState({ welcomed: true }, [{ ...WON, outcome }]) });
+
+    test('يرجع للرئيسية، والعنوان الطويل لا يسبب تمريرًا', async ({ page }, info) => {
+      await openScreen(page, '/result');
+      const exit = button(page, 'خروج');
+      await expect(exit).toBeInViewport({ ratio: 1 });
+      await expect(page.locator('.page-end')).toBeInViewport({ ratio: 1 });
+      expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+      expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);
+      const name = `result-${outcome.reason}-${outcome.winner ?? 'draw'}`;
+      await page.screenshot({ path: `screenshots/${info.project.name}/${name}.png` });
+
+      await exit.click();
+      await expectPath(page, '/');
+      await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
+    });
+  });
+}
 
 test.describe('بدون مباراة منتهية', () => {
   test.use({ storageState: savedState({ welcomed: true }, [UNFINISHED]) });

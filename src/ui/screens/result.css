@@ -9,11 +9,15 @@
 .result-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.result-title {
+  flex: 1;
 }
 
 .result-header h1 {
+  text-wrap: balance;
   font-size: 24px;
   line-height: 1.3;
   font-weight: 700;
@@ -177,6 +181,12 @@
 
   .result-header {
     grid-area: header;
+  }
+
+  /* أقصى يسار العمود مثل التحليل */
+  .result-header .icon-button {
+    order: 1;
+    align-self: flex-start;
   }
 
   .result-header h1 {
