@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { usePath } from './router';
 import { CoachesScreen } from './screens/CoachesScreen';
 import { HomeScreen } from './screens/HomeScreen';
@@ -25,6 +25,17 @@ const SCREENS: Record<string, ReactNode> = {
   '/coaches': <CoachesScreen />,
   '/settings': <SettingsScreen />,
 };
+
+if (import.meta.env.DEV) {
+  const DevScreen = lazy(() =>
+    import('./screens/DevScreen').then((module) => ({ default: module.DevScreen })),
+  );
+  SCREENS['/dev'] = (
+    <Suspense>
+      <DevScreen />
+    </Suspense>
+  );
+}
 
 export function App() {
   const path = usePath();

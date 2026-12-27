@@ -1,0 +1,67 @@
+import { navigate } from '../router';
+import './dev.css';
+
+/** صفحة التطوير فقط: روابط كل الشاشات والحالات. لا تدخل في نسخة البناء. */
+const LINKS: { title: string; items: [text: string, path: string][] }[] = [
+  {
+    title: 'الشاشات',
+    items: [
+      ['أول دخول', '/welcome'],
+      ['الرئيسية', '/'],
+      ['اختبار المستوى', '/test'],
+      ['لعب حر', '/play/free'],
+      ['مصنفة', '/play/rated'],
+      ['نهاية المباراة', '/result'],
+      ['المدربين', '/coaches'],
+      ['الإعدادات', '/settings'],
+    ],
+  },
+  {
+    title: 'التدريب',
+    items: [
+      ['سؤال المدرب', '/play/training'],
+      ['بعد «ليش؟»', '/play/training?state=why'],
+      ['بعد «وش أسوي؟»', '/play/training?state=think'],
+    ],
+  },
+  {
+    title: 'التحليل',
+    items: [
+      ['أهم اللحظات، بشرح مكتوب', '/review'],
+      ['لحظة بدون شرح', '/review?move=13'],
+      ['أفضل نقلة لعبتها', '/review?move=23'],
+      ['كل النقلات', '/review?view=all'],
+      ['أول نقلة', '/review?view=all&move=1'],
+      ['آخر نقلة', '/review?view=all&move=39'],
+    ],
+  },
+];
+
+export function DevScreen() {
+  return (
+    <main className="page dev">
+      <h1>صفحة التطوير</h1>
+      {LINKS.map(({ title, items }) => (
+        <section key={title}>
+          <h2>{title}</h2>
+          <ul>
+            {items.map(([text, path]) => (
+              <li key={path}>
+                <a
+                  href={path}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate(path);
+                  }}
+                >
+                  {text}
+                  <span dir="ltr">{path}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </main>
+  );
+}
