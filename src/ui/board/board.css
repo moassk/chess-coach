@@ -1,0 +1,114 @@
+.board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.square {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-width: 0;
+}
+
+.square--light {
+  background: var(--board-light);
+  color: var(--board-ink-on-light);
+}
+
+.square--dark {
+  background: var(--board-dark);
+  color: var(--board-ink-on-dark);
+}
+
+.square--last {
+  background: var(--board-last-move);
+  color: var(--piece-black);
+}
+
+.square--focus::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 4px solid var(--board-threat);
+}
+
+.square-rank,
+.square-file {
+  position: absolute;
+  font-size: 11px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.square-rank {
+  top: 2px;
+  left: 3px;
+}
+
+.square-file {
+  right: 3px;
+  bottom: 2px;
+}
+
+.piece {
+  width: 90%;
+  height: 90%;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.piece-body {
+  stroke-width: 1.6;
+}
+
+.piece-detail {
+  fill: none;
+  stroke-width: 2;
+}
+
+.piece--white .piece-body {
+  fill: var(--piece-white);
+}
+
+.piece--white path {
+  stroke: var(--piece-white-line);
+}
+
+.piece--black .piece-body {
+  fill: var(--piece-black);
+}
+
+.piece--black path {
+  stroke: var(--piece-black-line);
+}
+
+.board-arrows {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.arrow {
+  stroke: var(--piece-white-line);
+  stroke-width: 0.036;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+
+.arrow--played {
+  fill: var(--arrow-played);
+}
+
+.arrow--best {
+  fill: var(--arrow-best);
+}
