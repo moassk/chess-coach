@@ -23,6 +23,7 @@ describe('قوة المدرب', () => {
 
 describe('النقاط المؤقتة', () => {
   it('علامة «؟» تختفي بعد 10 مباريات مصنفة', () => {
+    expect(ratedGamesLeft(0)).toBe(10);
     expect(ratedGamesLeft(4)).toBe(6);
     expect(pointsText(700, 4)).toBe('700؟');
     expect(pointsText(700, 10)).toBe('700');

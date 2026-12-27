@@ -12,7 +12,15 @@ for (const { name, path, disabled } of SCREENS) {
     });
 
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
-    expect(await page.locator('button:disabled:visible').allTextContents()).toEqual(disabled);
+    // الزر من سطرين: اسمه هو العنوان
+    const names = await page
+      .locator('button:disabled:visible')
+      .evaluateAll((buttons) =>
+        buttons.map(
+          (button) => (button.querySelector('.choice-title') ?? button).textContent ?? '',
+        ),
+      );
+    expect(names).toEqual(disabled);
     await expect(page.getByText('قريبًا')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
@@ -28,4 +36,14 @@ test('الخط العربي محلي ومحمّل بأوزانه الأربعة'
     return faces.map((list) => list.length > 0 && list.every((face) => face.status === 'loaded'));
   });
   expect(loaded).toEqual([true, true, true, true]);
+});
+
+/** إلى أن تُبنى: التحليل خطوة 4، والحفظ الجزء 5، والمزامنة خطوة 5، والمهارات والهدف 7 و8. */
+test('الشاشات ما توعد بشي لم يُبنَ', async ({ page }) => {
+  for (const path of ['/', '/welcome', '/play/free', '/play/rated', '/settings']) {
+    await openScreen(page, path);
+    await expect(page.getByText(/تحليل|المزامنة|هدفك|رؤية التهديد/)).toHaveCount(0);
+  }
+  await openScreen(page, '/');
+  await expect(page.getByText('باقي 10 مباريات مصنفة ويثبت رقمك')).toBeVisible();
 });

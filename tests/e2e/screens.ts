@@ -22,9 +22,9 @@ export const SCREENS: ScreenCase[] = [
     fits: true,
   },
   { name: '05-review-all', path: '/review?view=all', disabled: ['جرّبها بنفسك'], fits: true },
-  { name: '06-welcome', path: '/welcome', disabled: [] },
+  { name: '06-welcome', path: '/welcome', disabled: ['اعرف مستواي'] },
   { name: '07-placement', path: '/test', disabled: ['ما أدري، التالي'] },
-  { name: '08-home', path: '/', disabled: [] },
+  { name: '08-home', path: '/', disabled: ['تدريب', 'مصنفة'] },
   { name: '09-coaches', path: '/coaches', disabled: [] },
   {
     name: '10-settings',

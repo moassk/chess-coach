@@ -39,69 +39,6 @@
   font-weight: 700;
 }
 
-.skills {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.skill {
-  display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) 52px;
-  gap: 12px;
-  align-items: center;
-  font-size: 15px;
-}
-
-.skill-bar {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--surface-2);
-}
-
-.skill-bar > div {
-  height: 100%;
-  border-radius: 4px;
-  background: var(--progress);
-}
-
-.skill-level {
-  font-size: 14px;
-  color: var(--text-muted);
-}
-
-.goal {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  border-radius: 18px;
-  background: var(--surface);
-}
-
-.goal h2 {
-  font-size: 20px;
-  line-height: 1.45;
-  font-weight: 600;
-}
-
-.goal-progress {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-
-.goal-progress > div {
-  height: 10px;
-  border-radius: 5px;
-  background: var(--surface-2);
-}
-
-.goal-progress > .is-done {
-  background: var(--accent);
-}
-
 .home-coach {
   display: flex;
   flex-direction: column;

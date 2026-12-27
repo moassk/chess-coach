@@ -5,30 +5,40 @@ const press = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' }).click();
 const pathOf = (page: Page) => new URL(page.url()).pathname;
 
-test('أول دخول يفتح اللعب الحر والاختبار', async ({ page }) => {
+test('أول دخول يفتح اللعب الحر، والاختبار ينتظر الخطوة 7', async ({ page }) => {
   await openScreen(page, '/welcome');
   await press(page, /العب حر الآن/);
   expect(pathOf(page)).toBe('/play/free');
   await page.goBack();
-  await press(page, /اعرف مستواي/);
-  expect(pathOf(page)).toBe('/test');
-  await press(page, 'خروج');
-  expect(pathOf(page)).toBe('/');
+  await expect(page.getByRole('button', { name: /اعرف مستواي/ })).toBeDisabled();
 });
 
-test('الرئيسية تفتح الأوضاع الثلاثة والمدربين والإعدادات', async ({ page }) => {
-  await openScreen(page, '/');
-  for (const [name, path, title] of [
-    [/^تدريب/, '/play/training', 'تدريب: حماية القطع'],
-    [/^لعب حر/, '/play/free', 'لعب حر'],
-    [/^مصنفة/, '/play/rated', 'مصنفة'],
+test('كل شاشة لعب لها عنوانها، و«خروج» يرجع للرئيسية', async ({ page }) => {
+  for (const [path, title] of [
+    ['/play/training', 'تدريب: حماية القطع'],
+    ['/play/free', 'لعب حر'],
+    ['/play/rated', 'مصنفة'],
+    ['/test', 'اختبار المستوى'],
   ] as const) {
-    await press(page, name);
-    expect(pathOf(page)).toBe(path);
+    await openScreen(page, path);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
     await press(page, 'خروج');
     expect(pathOf(page)).toBe('/');
   }
+});
+
+test('الرئيسية: الحر هو الأساسي والتدريب والمصنفة معطّلان، والمدربين والإعدادات', async ({
+  page,
+}) => {
+  await openScreen(page, '/');
+  const free = page.getByRole('button', { name: /^لعب حر/ });
+  await expect(free).toHaveClass(/choice--primary/);
+  await expect(page.locator('.choice--primary')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /^تدريب/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /^مصنفة/ })).toBeDisabled();
+  await free.click();
+  expect(pathOf(page)).toBe('/play/free');
+  await press(page, 'خروج');
   await press(page, 'غيّر');
   expect(pathOf(page)).toBe('/coaches');
   await press(page, 'رجوع');
@@ -57,7 +67,7 @@ test('التدريب: «ليش؟» و«وش أسوي؟»، والإعدادات 
 test('المصنفة لها جملتها الخاصة', async ({ page }) => {
   await openScreen(page, '/play/rated');
   await expect(
-    page.getByText('المدرب ساكت، والنتيجة تغيّر نقاطك. التحليل يجيك بعد المباراة.'),
+    page.getByText('المدرب ساكت، والنتيجة تغيّر نقاطك.'),
   ).toBeVisible();
 });
 

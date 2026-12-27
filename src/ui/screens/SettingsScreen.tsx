@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button, SmallButton } from '../components/Button';
-import { CheckIcon, ChevronDownIcon } from '../components/icons';
+import { ChevronDownIcon } from '../components/icons';
 import { CloseButton, TopBar } from '../components/TopBar';
 import { goBack } from '../router';
 import { useAppState } from '../state';
@@ -57,14 +57,6 @@ export function SettingsScreen() {
     <main className="page">
       <TopBar title="الإعدادات" start={<CloseButton label="رجوع" onClick={goBack} />} />
       <div className="settings">
-        <Row title="المزامنة" note="نفس تقدمك على الجوال والكمبيوتر">
-          <span className="sync-state">
-            <span className="sync-check">
-              <CheckIcon />
-            </span>
-            محفوظ
-          </span>
-        </Row>
         <Row title="توقفات المدرب" note="أكثر عدد في مباراة التدريب">
           <span className="select">
             <select

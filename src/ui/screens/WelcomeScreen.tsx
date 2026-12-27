@@ -15,13 +15,13 @@ export function WelcomeScreen() {
         <ChoiceButton
           primary
           title="العب حر الآن"
-          note="بدون اختبار، وبعدها تحليل كامل"
+          note="بدون اختبار"
           onClick={() => navigate('/play/free')}
         />
         <ChoiceButton
           title="اعرف مستواي"
           note="10 دقائق، ويطلع لك نقاط وخطة"
-          onClick={() => navigate('/test')}
+          disabled
         />
       </div>
     </main>
