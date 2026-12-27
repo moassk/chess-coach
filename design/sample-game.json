@@ -1,0 +1,141 @@
+{
+  "note": "مباراة تجريبية بين محركين، محللة بـ Stockfish 19 lite بعمق 12. loss = كم نقصت فرصة الفوز بالنقاط المئوية.",
+  "result": "1-0",
+  "expected": {
+    "white": {
+      "accuracy": 86,
+      "phases": {
+        "opening": 93,
+        "middle": 71,
+        "end": 98
+      },
+      "counts": {
+        "great": 2,
+        "best": 12,
+        "good": 14,
+        "weak": 4,
+        "mistake": 3,
+        "miss": 3,
+        "blunder": 1
+      }
+    },
+    "black": {
+      "accuracy": 84,
+      "phases": {
+        "opening": 92,
+        "middle": 67,
+        "end": 98
+      },
+      "counts": {
+        "great": 2,
+        "best": 10,
+        "good": 15,
+        "weak": 2,
+        "mistake": 5,
+        "miss": 2,
+        "blunder": 2
+      }
+    }
+  },
+  "keyMoments": [
+    {
+      "move": 13
+    },
+    {
+      "move": 15
+    },
+    {
+      "move": 20,
+      "text": "وزيره على b6. لو نقلت الحصان إلى d5، تهجم عليه ويضطر يهرب.",
+      "focus": [
+        "b6"
+      ]
+    },
+    {
+      "move": 21
+    },
+    {
+      "move": 23
+    }
+  ],
+  "lesson": "وزير خصمك كان في مرمى قطعك مرتين، وما هجمت عليه.",
+  "moves": [
+    {"n": 1, "side": "w", "san": "e4", "uci": "e2e4", "label": "good", "loss": 0, "bestSan": "d4", "bestUci": "d2d4", "fenAfter": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR"},
+    {"n": 1, "side": "b", "san": "e5", "uci": "e7e5", "label": "best", "loss": 0, "bestSan": "e5", "bestUci": "e7e5", "fenAfter": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR"},
+    {"n": 2, "side": "w", "san": "Nf3", "uci": "g1f3", "label": "good", "loss": 0.0, "bestSan": "Nc3", "bestUci": "b1c3", "fenAfter": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R"},
+    {"n": 2, "side": "b", "san": "Nc6", "uci": "b8c6", "label": "best", "loss": 0, "bestSan": "Nc6", "bestUci": "b8c6", "fenAfter": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R"},
+    {"n": 3, "side": "w", "san": "Bc4", "uci": "f1c4", "label": "good", "loss": 1.7, "bestSan": "d4", "bestUci": "d2d4", "fenAfter": "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R"},
+    {"n": 3, "side": "b", "san": "Bc5", "uci": "f8c5", "label": "good", "loss": 0.4, "bestSan": "Nf6", "bestUci": "g8f6", "fenAfter": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R"},
+    {"n": 4, "side": "w", "san": "c3", "uci": "c2c3", "label": "good", "loss": 0, "bestSan": "O-O", "bestUci": "e1g1", "fenAfter": "r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R"},
+    {"n": 4, "side": "b", "san": "Nf6", "uci": "g8f6", "label": "best", "loss": 0, "bestSan": "Nf6", "bestUci": "g8f6", "fenAfter": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R"},
+    {"n": 5, "side": "w", "san": "d3", "uci": "d2d3", "label": "good", "loss": 0.5, "bestSan": "d4", "bestUci": "d2d4", "fenAfter": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQK2R"},
+    {"n": 5, "side": "b", "san": "d6", "uci": "d7d6", "label": "best", "loss": 0, "bestSan": "d6", "bestUci": "d7d6", "fenAfter": "r1bqk2r/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQK2R"},
+    {"n": 6, "side": "w", "san": "O-O", "uci": "e1g1", "label": "best", "loss": 0, "bestSan": "O-O", "bestUci": "e1g1", "fenAfter": "r1bqk2r/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1"},
+    {"n": 6, "side": "b", "san": "O-O", "uci": "e8g8", "label": "best", "loss": 0, "bestSan": "O-O", "bestUci": "e8g8", "fenAfter": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1"},
+    {"n": 7, "side": "w", "san": "Nbd2", "uci": "b1d2", "label": "good", "loss": 0.4, "bestSan": "b4", "bestUci": "b2b4", "fenAfter": "r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP1N1PPP/R1BQ1RK1"},
+    {"n": 7, "side": "b", "san": "Be6", "uci": "c8e6", "label": "good", "loss": 3.6, "bestSan": "a5", "bestUci": "a7a5", "fenAfter": "r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2PP1N2/PP1N1PPP/R1BQ1RK1"},
+    {"n": 8, "side": "w", "san": "Qe2", "uci": "d1e2", "label": "good", "loss": 4.6, "bestSan": "Bxe6", "bestUci": "c4e6", "fenAfter": "r2q1rk1/ppp2ppp/2npbn2/2b1p3/2B1P3/2PP1N2/PP1NQPPP/R1B2RK1"},
+    {"n": 8, "side": "b", "san": "Bb6", "uci": "c5b6", "label": "weak", "loss": 5.4, "bestSan": "a5", "bestUci": "a7a5", "fenAfter": "r2q1rk1/ppp2ppp/1bnpbn2/4p3/2B1P3/2PP1N2/PP1NQPPP/R1B2RK1"},
+    {"n": 9, "side": "w", "san": "Ng5", "uci": "f3g5", "label": "weak", "loss": 8.4, "bestSan": "Bxe6", "bestUci": "c4e6", "fenAfter": "r2q1rk1/ppp2ppp/1bnpbn2/4p1N1/2B1P3/2PP4/PP1NQPPP/R1B2RK1"},
+    {"n": 9, "side": "b", "san": "Qe7", "uci": "d8e7", "label": "weak", "loss": 7.7, "bestSan": "Bg4", "bestUci": "e6g4", "fenAfter": "r4rk1/ppp1qppp/1bnpbn2/4p1N1/2B1P3/2PP4/PP1NQPPP/R1B2RK1"},
+    {"n": 10, "side": "w", "san": "g3", "uci": "g2g3", "label": "mistake", "loss": 14.5, "bestSan": "Nxe6", "bestUci": "g5e6", "fenAfter": "r4rk1/ppp1qppp/1bnpbn2/4p1N1/2B1P3/2PP2P1/PP1NQP1P/R1B2RK1"},
+    {"n": 10, "side": "b", "san": "Bg4", "uci": "e6g4", "label": "best", "loss": 0, "bestSan": "Bg4", "bestUci": "e6g4", "fenAfter": "r4rk1/ppp1qppp/1bnp1n2/4p1N1/2B1P1b1/2PP2P1/PP1NQP1P/R1B2RK1"},
+    {"n": 11, "side": "w", "san": "Ndf3", "uci": "d2f3", "label": "mistake", "loss": 13.7, "bestSan": "Ngf3", "bestUci": "g5f3", "fenAfter": "r4rk1/ppp1qppp/1bnp1n2/4p1N1/2B1P1b1/2PP1NP1/PP2QP1P/R1B2RK1"},
+    {"n": 11, "side": "b", "san": "a5", "uci": "a7a5", "label": "miss", "loss": 12.6, "bestSan": "h6", "bestUci": "h7h6", "fenAfter": "r4rk1/1pp1qppp/1bnp1n2/p3p1N1/2B1P1b1/2PP1NP1/PP2QP1P/R1B2RK1"},
+    {"n": 12, "side": "w", "san": "Kg2", "uci": "g1g2", "label": "good", "loss": 3.6, "bestSan": "h3", "bestUci": "h2h3", "fenAfter": "r4rk1/1pp1qppp/1bnp1n2/p3p1N1/2B1P1b1/2PP1NP1/PP2QPKP/R1B2R2"},
+    {"n": 12, "side": "b", "san": "Qd7", "uci": "e7d7", "label": "mistake", "loss": 13.4, "bestSan": "h6", "bestUci": "h7h6", "fenAfter": "r4rk1/1ppq1ppp/1bnp1n2/p3p1N1/2B1P1b1/2PP1NP1/PP2QPKP/R1B2R2"},
+    {"n": 13, "side": "w", "san": "a4", "uci": "a2a4", "label": "blunder", "loss": 21.0, "bestSan": "h3", "bestUci": "h2h3", "fenAfter": "r4rk1/1ppq1ppp/1bnp1n2/p3p1N1/P1B1P1b1/2PP1NP1/1P2QPKP/R1B2R2"},
+    {"n": 13, "side": "b", "san": "d5", "uci": "d6d5", "label": "miss", "loss": 24.9, "bestSan": "h6", "bestUci": "h7h6", "fenAfter": "r4rk1/1ppq1ppp/1bn2n2/p2pp1N1/P1B1P1b1/2PP1NP1/1P2QPKP/R1B2R2"},
+    {"n": 14, "side": "w", "san": "exd5", "uci": "e4d5", "label": "best", "loss": 0, "bestSan": "exd5", "bestUci": "e4d5", "fenAfter": "r4rk1/1ppq1ppp/1bn2n2/p2Pp1N1/P1B3b1/2PP1NP1/1P2QPKP/R1B2R2"},
+    {"n": 14, "side": "b", "san": "Nxd5", "uci": "f6d5", "label": "best", "loss": 0, "bestSan": "Nxd5", "bestUci": "f6d5", "fenAfter": "r4rk1/1ppq1ppp/1bn5/p2np1N1/P1B3b1/2PP1NP1/1P2QPKP/R1B2R2"},
+    {"n": 15, "side": "w", "san": "Nxe5", "uci": "f3e5", "label": "mistake", "loss": 18.7, "bestSan": "h3", "bestUci": "h2h3", "fenAfter": "r4rk1/1ppq1ppp/1bn5/p2nN1N1/P1B3b1/2PP2P1/1P2QPKP/R1B2R2"},
+    {"n": 15, "side": "b", "san": "Ne3+", "uci": "d5e3", "label": "blunder", "loss": 34.3, "bestSan": "Nxe5", "bestUci": "c6e5", "fenAfter": "r4rk1/1ppq1ppp/1bn5/p3N1N1/P1B3b1/2PPn1P1/1P2QPKP/R1B2R2"},
+    {"n": 16, "side": "w", "san": "Qxe3", "uci": "e2e3", "label": "best", "loss": 0, "bestSan": "Qxe3", "bestUci": "e2e3", "fenAfter": "r4rk1/1ppq1ppp/1bn5/p3N1N1/P1B3b1/2PPQ1P1/1P3PKP/R1B2R2"},
+    {"n": 16, "side": "b", "san": "Qd6", "uci": "d7d6", "label": "blunder", "loss": 22.0, "bestSan": "Bxe3", "bestUci": "b6e3", "fenAfter": "r4rk1/1pp2ppp/1bnq4/p3N1N1/P1B3b1/2PPQ1P1/1P3PKP/R1B2R2"},
+    {"n": 17, "side": "w", "san": "Nxg4", "uci": "e5g4", "label": "miss", "loss": 13.2, "bestSan": "Nexf7", "bestUci": "e5f7", "fenAfter": "r4rk1/1pp2ppp/1bnq4/p5N1/P1B3N1/2PPQ1P1/1P3PKP/R1B2R2"},
+    {"n": 17, "side": "b", "san": "Bxe3", "uci": "b6e3", "label": "great", "loss": 0, "bestSan": "Bxe3", "bestUci": "b6e3", "fenAfter": "r4rk1/1pp2ppp/2nq4/p5N1/P1B3N1/2PPb1P1/1P3PKP/R1B2R2"},
+    {"n": 18, "side": "w", "san": "Nxe3", "uci": "g4e3", "label": "weak", "loss": 7.1, "bestSan": "fxe3", "bestUci": "f2e3", "fenAfter": "r4rk1/1pp2ppp/2nq4/p5N1/P1B5/2PPN1P1/1P3PKP/R1B2R2"},
+    {"n": 18, "side": "b", "san": "Ne5", "uci": "c6e5", "label": "great", "loss": 0, "bestSan": "Ne5", "bestUci": "c6e5", "fenAfter": "r4rk1/1pp2ppp/3q4/p3n1N1/P1B5/2PPN1P1/1P3PKP/R1B2R2"},
+    {"n": 19, "side": "w", "san": "Ne4", "uci": "g5e4", "label": "weak", "loss": 8.3, "bestSan": "Nf3", "bestUci": "g5f3", "fenAfter": "r4rk1/1pp2ppp/3q4/p3n3/P1B1N3/2PPN1P1/1P3PKP/R1B2R2"},
+    {"n": 19, "side": "b", "san": "Qb6", "uci": "d6b6", "label": "mistake", "loss": 15.5, "bestSan": "Qd7", "bestUci": "d6d7", "fenAfter": "r4rk1/1pp2ppp/1q6/p3n3/P1B1N3/2PPN1P1/1P3PKP/R1B2R2"},
+    {"n": 20, "side": "w", "san": "h4", "uci": "h2h4", "label": "miss", "loss": 13.5, "bestSan": "Nd5", "bestUci": "e3d5", "fenAfter": "r4rk1/1pp2ppp/1q6/p3n3/P1B1N2P/2PPN1P1/1P3PK1/R1B2R2"},
+    {"n": 20, "side": "b", "san": "Qc6", "uci": "b6c6", "label": "mistake", "loss": 15.6, "bestSan": "Rfe8", "bestUci": "f8e8", "fenAfter": "r4rk1/1pp2ppp/2q5/p3n3/P1B1N2P/2PPN1P1/1P3PK1/R1B2R2"},
+    {"n": 21, "side": "w", "san": "f3", "uci": "f2f3", "label": "miss", "loss": 16.1, "bestSan": "Bb5", "bestUci": "c4b5", "fenAfter": "r4rk1/1pp2ppp/2q5/p3n3/P1B1N2P/2PPNPP1/1P4K1/R1B2R2"},
+    {"n": 21, "side": "b", "san": "h6", "uci": "h7h6", "label": "mistake", "loss": 13.3, "bestSan": "Nxc4", "bestUci": "e5c4", "fenAfter": "r4rk1/1pp2pp1/2q4p/p3n3/P1B1N2P/2PPNPP1/1P4K1/R1B2R2"},
+    {"n": 22, "side": "w", "san": "Nf5", "uci": "e3f5", "label": "weak", "loss": 9.6, "bestSan": "Bd5", "bestUci": "c4d5", "fenAfter": "r4rk1/1pp2pp1/2q4p/p3nN2/P1B1N2P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 22, "side": "b", "san": "Nxc4", "uci": "e5c4", "label": "mistake", "loss": 18.5, "bestSan": "Rfe8", "bestUci": "f8e8", "fenAfter": "r4rk1/1pp2pp1/2q4p/p4N2/P1n1N2P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 23, "side": "w", "san": "Ne7+", "uci": "f5e7", "label": "great", "loss": 0, "bestSan": "Ne7+", "bestUci": "f5e7", "fenAfter": "r4rk1/1pp1Npp1/2q4p/p7/P1n1N2P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 23, "side": "b", "san": "Kh8", "uci": "g8h8", "label": "good", "loss": 0.5, "bestSan": "Kh7", "bestUci": "g8h7", "fenAfter": "r4r1k/1pp1Npp1/2q4p/p7/P1n1N2P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 24, "side": "w", "san": "Nxc6", "uci": "e7c6", "label": "great", "loss": 0, "bestSan": "Nxc6", "bestUci": "e7c6", "fenAfter": "r4r1k/1pp2pp1/2N4p/p7/P1n1N2P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 24, "side": "b", "san": "f5", "uci": "f7f5", "label": "best", "loss": 0, "bestSan": "f5", "bestUci": "f7f5", "fenAfter": "r4r1k/1pp3p1/2N4p/p4p2/P1n1N2P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 25, "side": "w", "san": "Nc5", "uci": "e4c5", "label": "best", "loss": 0, "bestSan": "Nc5", "bestUci": "e4c5", "fenAfter": "r4r1k/1pp3p1/2N4p/p1N2p2/P1n4P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 25, "side": "b", "san": "f4", "uci": "f5f4", "label": "good", "loss": 3.4, "bestSan": "Rf6", "bestUci": "f8f6", "fenAfter": "r4r1k/1pp3p1/2N4p/p1N5/P1n2p1P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 26, "side": "w", "san": "Nd4", "uci": "c6d4", "label": "good", "loss": 1.4, "bestSan": "dxc4", "bestUci": "d3c4", "fenAfter": "r4r1k/1pp3p1/7p/p1N5/P1nN1p1P/2PP1PP1/1P4K1/R1B2R2"},
+    {"n": 26, "side": "b", "san": "fxg3", "uci": "f4g3", "label": "good", "loss": 1.2, "bestSan": "Nb6", "bestUci": "c4b6", "fenAfter": "r4r1k/1pp3p1/7p/p1N5/P1nN3P/2PP1Pp1/1P4K1/R1B2R2"},
+    {"n": 27, "side": "w", "san": "Kxg3", "uci": "g2g3", "label": "good", "loss": 2.8, "bestSan": "dxc4", "bestUci": "d3c4", "fenAfter": "r4r1k/1pp3p1/7p/p1N5/P1nN3P/2PP1PK1/1P6/R1B2R2"},
+    {"n": 27, "side": "b", "san": "Ne5", "uci": "c4e5", "label": "best", "loss": 0, "bestSan": "Ne5", "bestUci": "c4e5", "fenAfter": "r4r1k/1pp3p1/7p/p1N1n3/P2N3P/2PP1PK1/1P6/R1B2R2"},
+    {"n": 28, "side": "w", "san": "Re1", "uci": "f1e1", "label": "good", "loss": 0.8, "bestSan": "Bf4", "bestUci": "c1f4", "fenAfter": "r4r1k/1pp3p1/7p/p1N1n3/P2N3P/2PP1PK1/1P6/R1B1R3"},
+    {"n": 28, "side": "b", "san": "Rxf3+", "uci": "f8f3", "label": "good", "loss": 3.6, "bestSan": "Rae8", "bestUci": "a8e8", "fenAfter": "r6k/1pp3p1/7p/p1N1n3/P2N3P/2PP1rK1/1P6/R1B1R3"},
+    {"n": 29, "side": "w", "san": "Nxf3", "uci": "d4f3", "label": "best", "loss": 0, "bestSan": "Nxf3", "bestUci": "d4f3", "fenAfter": "r6k/1pp3p1/7p/p1N1n3/P6P/2PP1NK1/1P6/R1B1R3"},
+    {"n": 29, "side": "b", "san": "Nxd3", "uci": "e5d3", "label": "good", "loss": 0.8, "bestSan": "Nxf3", "bestUci": "e5f3", "fenAfter": "r6k/1pp3p1/7p/p1N5/P6P/2Pn1NK1/1P6/R1B1R3"},
+    {"n": 30, "side": "w", "san": "Nxd3", "uci": "c5d3", "label": "best", "loss": 0, "bestSan": "Nxd3", "bestUci": "c5d3", "fenAfter": "r6k/1pp3p1/7p/p7/P6P/2PN1NK1/1P6/R1B1R3"},
+    {"n": 30, "side": "b", "san": "c5", "uci": "c7c5", "label": "good", "loss": 0, "bestSan": "Rd8", "bestUci": "a8d8", "fenAfter": "r6k/1p4p1/7p/p1p5/P6P/2PN1NK1/1P6/R1B1R3"},
+    {"n": 31, "side": "w", "san": "Kf2", "uci": "g3f2", "label": "good", "loss": 0, "bestSan": "Nde5", "bestUci": "d3e5", "fenAfter": "r6k/1p4p1/7p/p1p5/P6P/2PN1N2/1P3K2/R1B1R3"},
+    {"n": 31, "side": "b", "san": "c4", "uci": "c5c4", "label": "good", "loss": 0, "bestSan": "g5", "bestUci": "g7g5", "fenAfter": "r6k/1p4p1/7p/p7/P1p4P/2PN1N2/1P3K2/R1B1R3"},
+    {"n": 32, "side": "w", "san": "Nde5", "uci": "d3e5", "label": "best", "loss": 0, "bestSan": "Nde5", "bestUci": "d3e5", "fenAfter": "r6k/1p4p1/7p/p3N3/P1p4P/2P2N2/1P3K2/R1B1R3"},
+    {"n": 32, "side": "b", "san": "Re8", "uci": "a8e8", "label": "good", "loss": 0, "bestSan": "g5", "bestUci": "g7g5", "fenAfter": "4r2k/1p4p1/7p/p3N3/P1p4P/2P2N2/1P3K2/R1B1R3"},
+    {"n": 33, "side": "w", "san": "Be3", "uci": "c1e3", "label": "good", "loss": 0, "bestSan": "Nf7+", "bestUci": "e5f7", "fenAfter": "4r2k/1p4p1/7p/p3N3/P1p4P/2P1BN2/1P3K2/R3R3"},
+    {"n": 33, "side": "b", "san": "Rxe5", "uci": "e8e5", "label": "good", "loss": 0, "bestSan": "Kg8", "bestUci": "h8g8", "fenAfter": "7k/1p4p1/7p/p3r3/P1p4P/2P1BN2/1P3K2/R3R3"},
+    {"n": 34, "side": "w", "san": "Nxe5", "uci": "f3e5", "label": "best", "loss": 0, "bestSan": "Nxe5", "bestUci": "f3e5", "fenAfter": "7k/1p4p1/7p/p3N3/P1p4P/2P1B3/1P3K2/R3R3"},
+    {"n": 34, "side": "b", "san": "h5", "uci": "h6h5", "label": "good", "loss": 0, "bestSan": "Kg8", "bestUci": "h8g8", "fenAfter": "7k/1p4p1/8/p3N2p/P1p4P/2P1B3/1P3K2/R3R3"},
+    {"n": 35, "side": "w", "san": "Rad1", "uci": "a1d1", "label": "best", "loss": 0, "bestSan": "Rad1", "bestUci": "a1d1", "fenAfter": "7k/1p4p1/8/p3N2p/P1p4P/2P1B3/1P3K2/3RR3"},
+    {"n": 35, "side": "b", "san": "g5", "uci": "g7g5", "label": "good", "loss": 0, "bestSan": "Kh7", "bestUci": "h8h7", "fenAfter": "7k/1p6/8/p3N1pp/P1p4P/2P1B3/1P3K2/3RR3"},
+    {"n": 36, "side": "w", "san": "Bxg5", "uci": "e3g5", "label": "best", "loss": 0, "bestSan": "Bxg5", "bestUci": "e3g5", "fenAfter": "7k/1p6/8/p3N1Bp/P1p4P/2P5/1P3K2/3RR3"},
+    {"n": 36, "side": "b", "san": "Kh7", "uci": "h8h7", "label": "good", "loss": 0, "bestSan": "b5", "bestUci": "b7b5", "fenAfter": "8/1p5k/8/p3N1Bp/P1p4P/2P5/1P3K2/3RR3"},
+    {"n": 37, "side": "w", "san": "Rd7+", "uci": "d1d7", "label": "best", "loss": 0, "bestSan": "Rd7+", "bestUci": "d1d7", "fenAfter": "8/1p1R3k/8/p3N1Bp/P1p4P/2P5/1P3K2/4R3"},
+    {"n": 37, "side": "b", "san": "Kh8", "uci": "h7h8", "label": "best", "loss": 0, "bestSan": "Kh8", "bestUci": "h7h8", "fenAfter": "7k/1p1R4/8/p3N1Bp/P1p4P/2P5/1P3K2/4R3"},
+    {"n": 38, "side": "w", "san": "Nf3", "uci": "e5f3", "label": "good", "loss": 0, "bestSan": "Ng6+", "bestUci": "e5g6", "fenAfter": "7k/1p1R4/8/p5Bp/P1p4P/2P2N2/1P3K2/4R3"},
+    {"n": 38, "side": "b", "san": "Kg8", "uci": "h8g8", "label": "good", "loss": 0, "bestSan": "b6", "bestUci": "b7b6", "fenAfter": "6k1/1p1R4/8/p5Bp/P1p4P/2P2N2/1P3K2/4R3"},
+    {"n": 39, "side": "w", "san": "Re8#", "uci": "e1e8", "label": "best", "loss": 0, "bestSan": "Re8#", "bestUci": "e1e8", "fenAfter": "4R1k1/1p1R4/8/p5Bp/P1p4P/2P2N2/1P3K2/8"}
+  ]
+}

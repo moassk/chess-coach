@@ -1,0 +1,58 @@
+/* المصدر الوحيد للألوان والمقاسات: «ليل هادي» */
+:root {
+  /* الخلفيات */
+  --bg: #12201e;
+  --surface: #1d312d;
+  --surface-2: #2c4640;
+  --border: #4f746e;
+
+  /* النص */
+  --text: #eaf2ef;
+  --text-muted: #a9bdb7;
+  --text-on-light: #12201e;
+
+  /* الأساسي */
+  --accent: #f2b544;
+  --progress: #8fc7b8;
+  --danger: #f28b6b;
+  --danger-text: #f6a48a;
+
+  /* الرقعة */
+  --board-light: #cbd8d3;
+  --board-dark: #4f746e;
+  --board-ink-on-light: #1c3531;
+  --board-ink-on-dark: #ffffff;
+  --board-last-move: #e3b04b;
+  --board-threat: #c8421f;
+  --piece-white: #ffffff;
+  --piece-white-line: #1b2423;
+  --piece-black: #1b2423;
+  --piece-black-line: #e9efed;
+  --arrow-played: #f0a15e;
+  --arrow-best: #7fd1ae;
+
+  /* تصنيف النقلات */
+  --move-great: #7cc4f2;
+  --move-best: #7fd1ae;
+  --move-good: #b9d8c4;
+  --move-weak: #ead27a;
+  --move-miss: #f0a15e;
+  --move-mistake: #f28b6b;
+  --move-blunder: #f4707a;
+  --move-ink: #101a18;
+
+  /* الخط والمقاسات */
+  --font: 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --text-min: 14px;
+  --touch-min: 44px;
+  --button-height: 56px;
+  --radius-s: 12px;
+  --radius-m: 14px;
+  --radius-l: 20px;
+  --page-x: 16px;
+  --column-max: 480px;
+  --desktop-max: 1140px;
+
+  /* الحركة */
+  --move-duration: 200ms;
+}
