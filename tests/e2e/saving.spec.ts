@@ -217,7 +217,8 @@ test('طلب التخزين الدائم مع أول نقلة', async ({ page })
   await page.addInitScript(() => {
     const counter = window as unknown as { asked: number };
     counter.asked = 0;
-    Object.defineProperty(navigator.storage, 'persist', {
+    // على النوع لا على navigator.storage نفسه: WebKit يعيد إنشاء الكائن بعد تنظيف الذاكرة ويضيع ما عُلّق عليه
+    Object.defineProperty(StorageManager.prototype, 'persist', {
       value: async () => {
         counter.asked += 1;
         return true;
