@@ -1,0 +1,83 @@
+.strength {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  font-size: 15px;
+}
+
+.strength-value {
+  min-width: 62px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/*
+ * الدائرة الظاهرة 15 بكسل، ومساحة اللمس 44×44.
+ * المدخل أعرض من الشريط بنصف الفرق من كل جهة، عشان الدائرة توصل لطرف الشريط.
+ */
+.slider {
+  --knob: 15px;
+  position: relative;
+  display: block;
+  height: 36px;
+  margin: 0 2px;
+}
+
+.slider-track {
+  position: absolute;
+  inset: 14px 0;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.slider-track::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(var(--knob) / 2 + (100% - var(--knob)) * var(--ratio));
+  background: var(--accent);
+}
+
+.slider input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset-block: -4px;
+  inset-inline-start: calc((var(--touch-min) - var(--knob)) / -2);
+  width: calc(100% + var(--touch-min) - var(--knob));
+  height: var(--touch-min);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: var(--touch-min);
+}
+
+.slider input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border: 0;
+  background: radial-gradient(
+    circle,
+    var(--accent) calc(var(--knob) / 2 - 0.5px),
+    transparent calc(var(--knob) / 2)
+  );
+}
+
+.slider input::-moz-range-thumb {
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border: 0;
+  background: radial-gradient(
+    circle,
+    var(--accent) calc(var(--knob) / 2 - 0.5px),
+    transparent calc(var(--knob) / 2)
+  );
+}

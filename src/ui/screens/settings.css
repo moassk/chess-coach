@@ -1,0 +1,117 @@
+.settings {
+  padding: 4px var(--page-x) 20px;
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--surface-2);
+}
+
+.setting-title {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.setting-note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.setting-button {
+  padding: 0 18px;
+}
+
+.sync-state {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--move-best);
+}
+
+.sync-check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--move-best);
+  color: var(--move-ink);
+}
+
+.sync-check svg {
+  width: 13px;
+  height: 13px;
+}
+
+.select {
+  position: relative;
+  flex: none;
+}
+
+.select select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: var(--touch-min);
+  min-width: 90px;
+  padding: 0 14px 0 34px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.select svg {
+  position: absolute;
+  left: 12px;
+  top: calc(50% - 5px);
+  pointer-events: none;
+}
+
+.switch {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: var(--touch-min);
+  background: transparent;
+}
+
+.switch-track {
+  display: flex;
+  width: 60px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface-2);
+}
+
+.switch-knob {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.switch[aria-checked='true'] .switch-track {
+  justify-content: flex-end;
+  background: var(--accent);
+}
+
+.switch[aria-checked='true'] .switch-knob {
+  background: var(--text-on-light);
+}
+
+.settings-reset {
+  display: grid;
+  padding-inline: var(--page-x);
+}

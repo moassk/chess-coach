@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { pointsText, ratedGamesLeft } from '../../src/coach/rating';
+import { closestMove, tableWindow } from '../../src/coach/review';
+import { autoStrength, strengthText } from '../../src/coach/strength';
+import { sampleGame } from '../../src/data/sampleGame';
+import { pairMoves } from '../../src/engine/moveList';
+import { toPgn } from '../../src/engine/pgn';
+
+describe('قوة المدرب', () => {
+  it('تلقائي هو أقرب 100 لنقاطك، بين 600 و1600', () => {
+    expect(autoStrength(700)).toBe(700);
+    expect(autoStrength(749)).toBe(700);
+    expect(autoStrength(750)).toBe(800);
+    expect(autoStrength(400)).toBe(600);
+    expect(autoStrength(2100)).toBe(1600);
+  });
+
+  it('النص يبيّن الوضع', () => {
+    expect(strengthText(700, true)).toBe('700 تلقائي');
+    expect(strengthText(900, false)).toBe('900 يدوي');
+  });
+});
+
+describe('النقاط المؤقتة', () => {
+  it('علامة «؟» تختفي بعد 10 مباريات مصنفة', () => {
+    expect(ratedGamesLeft(4)).toBe(6);
+    expect(pointsText(700, 4)).toBe('700؟');
+    expect(pointsText(700, 10)).toBe('700');
+  });
+});
+
+describe('قائمة النقلات وPGN', () => {
+  it('ترقيم الأزواج، والأسود فاضي إذا انتهت بنقلة الأبيض', () => {
+    expect(pairMoves(['e4', 'e5', 'Nf3'])).toEqual([
+      { n: 1, white: 'e4', black: 'e5' },
+      { n: 2, white: 'Nf3', black: null },
+    ]);
+  });
+
+  it('PGN للمباراة التجريبية كاملة', () => {
+    const pgn = toPgn({
+      white: 'أنت',
+      black: 'أبو صالح',
+      result: sampleGame.result,
+      moves: sampleGame.moves.map((move) => move.san),
+    });
+    expect(pgn).toContain('[Result "1-0"]');
+    expect(pgn).toContain('1. e4 e5 2. Nf3 Nc6');
+    expect(pgn.trimEnd().endsWith('39. Re8# 1-0')).toBe(true);
+    expect(Math.max(...pgn.split('\n').map((line) => line.length))).toBeLessThanOrEqual(80);
+  });
+});
+
+describe('التنقل في التحليل', () => {
+  const white = sampleGame.moves.filter((move) => move.side === 'w');
+  const key = white.filter((move) => [13, 15, 20, 21, 23].includes(move.n));
+
+  it('أقرب لحظة للنقلة الحالية', () => {
+    expect(closestMove(key, 20).n).toBe(20);
+    expect(closestMove(key, 39).n).toBe(23);
+    expect(closestMove(key, 1).n).toBe(13);
+  });
+
+  it('جدول الكمبيوتر 8 نقلات، والنقلة 20 تعطي 16 إلى 23 مثل الصورة', () => {
+    expect(tableWindow(20, 39)).toEqual([16, 23]);
+    expect(tableWindow(1, 39)).toEqual([1, 8]);
+    expect(tableWindow(39, 39)).toEqual([32, 39]);
+    expect(tableWindow(3, 5)).toEqual([1, 5]);
+  });
+});

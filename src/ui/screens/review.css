@@ -1,0 +1,144 @@
+.review .board {
+  flex: none;
+}
+
+.review-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px var(--page-x) 8px;
+}
+
+.segments {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.segments button {
+  height: var(--touch-min);
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.segments button[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--text-on-light);
+  font-weight: 700;
+}
+
+.verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px var(--page-x) 14px;
+}
+
+.verdict h2 {
+  font-size: 21px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+/* مكان سطرين محجوز دائمًا، عشان الرقعة ما تتحرك بين اللحظات */
+.verdict p {
+  min-height: 2lh;
+  margin-top: 2px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.move-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px var(--page-x) 0;
+}
+
+.move-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+
+.move-card::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 36px;
+  border-radius: 3px;
+}
+
+.move-card--played::before {
+  background: var(--arrow-played);
+}
+
+.move-card--best::before {
+  background: var(--arrow-best);
+}
+
+.move-card-text {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.move-card strong {
+  display: block;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.moments {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  /* خمسة أزرار بالضبط في عرض الشاشة */
+  grid-auto-columns: calc((100% - 32px) / 5);
+  gap: 8px;
+  margin: 10px var(--page-x) 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.moments::-webkit-scrollbar {
+  display: none;
+}
+
+.moment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 60px;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.moment[aria-current] {
+  border-color: var(--accent);
+}
+
+.review-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr 1fr;
+  gap: 10px;
+}
+
+.review-count {
+  display: none;
+}

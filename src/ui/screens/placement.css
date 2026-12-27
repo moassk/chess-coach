@@ -1,0 +1,57 @@
+.placement-count {
+  width: 56px;
+  font-size: 14px;
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.placement-progress {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 5px;
+  padding: 4px var(--page-x) 0;
+}
+
+.placement-progress > div {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.placement-progress > .is-done {
+  background: var(--accent);
+}
+
+.placement-question {
+  padding: 20px var(--page-x) 18px;
+}
+
+.placement-question h2 {
+  font-size: 22px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+
+.placement-question p {
+  margin-top: 6px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.placement-note {
+  padding: 14px var(--page-x);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.placement-actions {
+  display: grid;
+  padding-inline: var(--page-x);
+}
+
+.placement-skip {
+  font-size: 17px;
+}

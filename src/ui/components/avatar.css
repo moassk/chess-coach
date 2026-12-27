@@ -1,0 +1,25 @@
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--avatar);
+  height: var(--avatar);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--text-on-light);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.avatar--small {
+  --avatar: 44px;
+  font-size: 18px;
+}
+
+.avatar--medium {
+  --avatar: 52px;
+}
+
+.avatar--large {
+  --avatar: 60px;
+}

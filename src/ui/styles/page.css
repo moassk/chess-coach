@@ -1,0 +1,45 @@
+/* شاشات العمود: يجوز أن تتمرر */
+.page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--column-max);
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding-top: calc(var(--page-top, 0px) + var(--safe-top));
+  padding-bottom: var(--page-bottom);
+}
+
+/* يدفع أزرار الأسفل إلى آخر الشاشة */
+.page-end {
+  margin-top: auto;
+}
+
+/*
+ * شاشات الرقعة: لا تتمرر. المقاس يتبع الارتفاع المتاح بعد الحواف، لا نوع الجهاز.
+ * الحاوية ارتفاعها = الشاشة - الحافة العلوية - الحشوة السفلية، والمراحل تُقاس عليها:
+ *   واسع: كما في الصورة
+ *   متوسط (حوالي 760 متاح): الفراغات أصغر ولا يختفي شيء
+ *   قصير (حوالي 664): يختفي الثانوي، والرقعة تبقى بعرض الشاشة
+ */
+.fit {
+  width: 100%;
+  max-width: var(--column-max);
+  height: 100dvh;
+  margin-inline: auto;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--page-bottom);
+  overflow-x: hidden;
+  overflow-y: auto;
+  container: fit / size;
+}
+
+.fit-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.fit-body > .page-end {
+  padding-inline: var(--page-x);
+}

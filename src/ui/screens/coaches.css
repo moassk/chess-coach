@@ -1,0 +1,59 @@
+.coach-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px var(--page-x) 0;
+}
+
+.coach-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.coach-card.is-chosen {
+  border-color: var(--accent);
+}
+
+.coach-card-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.coach-card-name {
+  flex: 1;
+}
+
+.coach-card-name h2 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.coach-card-name p {
+  margin-top: 2px;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+.coach-card-current {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.coach-card-teaches {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.coach-cards-note {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}

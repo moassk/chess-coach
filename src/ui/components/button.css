@@ -1,0 +1,90 @@
+.button {
+  min-height: var(--button-height);
+  border-radius: var(--radius-m);
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.button--surface {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.button--primary {
+  background: var(--accent);
+  color: var(--text-on-light);
+  font-size: 17px;
+}
+
+.button--danger {
+  border: 1px solid var(--danger);
+  background: transparent;
+  color: var(--danger-text);
+  font-weight: 600;
+}
+
+.small-button {
+  flex: none;
+  min-width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: var(--radius-s);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.small-button--surface {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.small-button--primary {
+  padding: 0 20px;
+  background: var(--accent);
+  color: var(--text-on-light);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.small-button--outline {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+.choice {
+  min-height: 72px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: right;
+}
+
+.choice-title,
+.choice-note {
+  display: block;
+}
+
+.choice-title {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.choice-note {
+  margin-top: 2px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.choice--primary {
+  background: var(--accent);
+  color: var(--text-on-light);
+}
+
+.choice--primary .choice-note {
+  color: var(--text-on-light);
+}

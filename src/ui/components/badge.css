@@ -1,0 +1,97 @@
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--badge);
+  height: var(--badge);
+  border-radius: 50%;
+  color: var(--move-ink);
+  line-height: 1;
+  font-weight: 700;
+}
+
+.badge svg {
+  width: var(--icon);
+  height: var(--icon);
+}
+
+.badge--row {
+  --badge: 20px;
+  --icon: 12px;
+  font-size: 11px;
+}
+
+.badge--chip {
+  --badge: 22px;
+  --icon: 13px;
+  font-size: 12px;
+}
+
+.badge--table {
+  --badge: 26px;
+  --icon: 15px;
+  font-size: 14px;
+}
+
+.badge--title {
+  --badge: 44px;
+  --icon: 26px;
+  font-size: 24px;
+}
+
+.badge--great {
+  background: var(--move-great);
+}
+
+.badge--best {
+  background: var(--move-best);
+}
+
+.badge--good {
+  background: var(--move-good);
+}
+
+.badge--weak {
+  background: var(--move-weak);
+}
+
+.badge--mistake {
+  background: var(--move-mistake);
+}
+
+.badge--miss {
+  background: var(--move-miss);
+}
+
+.badge--blunder {
+  background: var(--move-blunder);
+}
+
+/* نفس اللون للأرقام والعناوين */
+.label-text--great {
+  color: var(--move-great);
+}
+
+.label-text--best {
+  color: var(--move-best);
+}
+
+.label-text--good {
+  color: var(--move-good);
+}
+
+.label-text--weak {
+  color: var(--move-weak);
+}
+
+.label-text--mistake {
+  color: var(--move-mistake);
+}
+
+.label-text--miss {
+  color: var(--move-miss);
+}
+
+.label-text--blunder {
+  color: var(--move-blunder);
+}

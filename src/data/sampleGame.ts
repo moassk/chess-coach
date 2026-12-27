@@ -1,3 +1,4 @@
+import type { CoachId } from '../coach/coaches';
 import type { AnalyzedMove } from '../coach/moves';
 import source from '../../design/sample-game.json';
 
@@ -7,8 +8,11 @@ export interface KeyMoment {
   focus?: string[];
 }
 
-/** المباراة التجريبية المحللة. اللاعب أبيض، والخصم أبو صالح. */
+/** المباراة التجريبية المحللة. اللاعب أبيض. */
 export const sampleGame = {
+  opponent: 'abu-saleh' as CoachId,
+  mode: 'free' as const,
+  headline: 'فزت بكش مات',
   result: source.result,
   lesson: source.lesson,
   moves: source.moves as AnalyzedMove[],

@@ -1,0 +1,9 @@
+.recent-moves {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 var(--page-x);
+  padding: 12px 14px;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font-size: 15px;
+}

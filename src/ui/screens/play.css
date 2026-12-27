@@ -1,0 +1,181 @@
+.play .board {
+  flex: none;
+}
+
+/* المدرب وكلامه */
+.coach-talk {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 6px;
+  align-items: start;
+  padding: 8px var(--page-x) 16px;
+}
+
+.coach-talk .avatar {
+  grid-row: span 2;
+}
+
+.play-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.play-name-text {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.play-name-points {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.speech {
+  padding: 12px 14px;
+  border-radius: 4px 16px 16px 16px;
+  background: var(--surface);
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 500;
+}
+
+.speech-more {
+  margin-top: 4px;
+  font-size: 15px;
+  line-height: 1.6;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.player-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px var(--page-x);
+}
+
+.player-row-note {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.play-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.play-actions .button--surface {
+  font-weight: 600;
+}
+
+/* خطوات «وش أسوي؟» */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 14px var(--page-x) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  color: var(--text-muted);
+}
+
+.step-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.step--done .step-number {
+  background: var(--progress);
+  color: var(--text-on-light);
+}
+
+.step--current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.step--current .step-number,
+.step-count {
+  background: var(--accent);
+  color: var(--text-on-light);
+}
+
+.step-count {
+  display: none;
+  flex: none;
+  padding: 1px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.step-question {
+  flex: 1;
+}
+
+.step-answer {
+  font-size: 14px;
+}
+
+/* اللعب الحر والمصنفة */
+.resign {
+  padding: 0 14px;
+}
+
+.opponent {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 26px var(--page-x) 16px;
+}
+
+.play--quiet .play-name {
+  gap: 12px;
+}
+
+.play--quiet .play-name-text {
+  font-size: 17px;
+}
+
+.play--quiet .play-name-points {
+  font-size: 15px;
+}
+
+.play--quiet .player-row {
+  padding: 16px;
+}
+
+.play--quiet .player-row .play-name {
+  gap: 4px;
+}
+
+.play--quiet .player-row-note {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.quiet-note {
+  margin-bottom: 8px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}

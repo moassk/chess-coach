@@ -1,0 +1,161 @@
+/*
+ * مرحلتا الارتفاع لشاشات الرقعة. الحاوية «fit» معرّفة في page.css.
+ * الشرط: الارتفاع المتاح ناقص الرقعة (بعرض العمود). أطول شاشة في الصورة تحتاج 387 حول الرقعة.
+ * ممنوع هنا زر أقصر من 44 أو نص أصغر من 14.
+ */
+
+/* متوسط: الفراغات فقط. لا يختفي شيء. */
+@container fit (height < calc(min(100vw, 480px) + 400px)) {
+  .fit-body .topbar,
+  .review-header {
+    padding-block: 6px 4px;
+  }
+
+  .coach-talk {
+    row-gap: 4px;
+    padding-block: 4px 10px;
+  }
+
+  .speech {
+    padding-block: 8px;
+  }
+
+  .opponent {
+    padding-block: 12px;
+  }
+
+  .play .player-row {
+    padding-block: 10px;
+  }
+
+  .recent-moves {
+    padding-block: 9px;
+  }
+
+  .steps {
+    gap: 5px;
+    margin-top: 10px;
+  }
+
+  .verdict {
+    padding-block: 2px 8px;
+  }
+
+  .move-cards {
+    padding-top: 8px;
+  }
+
+  .move-card {
+    padding-block: 7px;
+  }
+
+  .moments {
+    margin-top: 8px;
+  }
+}
+
+/* قصير: الثانوي يختفي ويظهر العدّاد مكانه، والرقعة بعرض الشاشة. */
+@container fit (height < calc(min(100vw, 480px) + 345px)) {
+  .fit-body .topbar,
+  .review-header {
+    padding-block: 3px 2px;
+  }
+
+  .fit-body .button {
+    min-height: 48px;
+  }
+
+  .coach-talk {
+    row-gap: 2px;
+    padding-block: 2px 6px;
+  }
+
+  .speech {
+    padding-block: 6px;
+    font-size: 16px;
+    line-height: 1.4;
+  }
+
+  .speech-more {
+    margin-top: 0;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .opponent {
+    padding-block: 6px;
+  }
+
+  .play .player-row {
+    padding-block: 5px;
+  }
+
+  .play--training .recent-moves,
+  .step:not(.step--current),
+  .step--current .step-number,
+  .moments {
+    display: none;
+  }
+
+  .recent-moves {
+    padding-block: 7px;
+  }
+
+  .quiet-note {
+    margin-bottom: 0;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .steps {
+    margin-top: 6px;
+  }
+
+  .step-count {
+    display: block;
+  }
+
+  .verdict {
+    padding-block: 0 6px;
+  }
+
+  .verdict h2 {
+    font-size: 18px;
+  }
+
+  .verdict p {
+    margin-top: 0;
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .move-cards {
+    padding-top: 6px;
+  }
+
+  .move-card {
+    padding-block: 4px;
+  }
+
+  /* «السابق» و«3 من 5» و«التالي» جنب بعض، ثم «جرّبها بنفسك» */
+  .review-actions {
+    grid-template-columns: 1fr auto 1fr 1.7fr;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .review-count {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .review-next {
+    order: 1;
+  }
+
+  .review-try {
+    order: 2;
+  }
+}

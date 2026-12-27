@@ -13,8 +13,6 @@
 
 .square {
   position: relative;
-  display: grid;
-  place-items: center;
   aspect-ratio: 1;
   min-width: 0;
 }
@@ -60,6 +58,8 @@
 }
 
 .piece {
+  position: absolute;
+  inset: 5%;
   width: 90%;
   height: 90%;
   stroke-linecap: round;
