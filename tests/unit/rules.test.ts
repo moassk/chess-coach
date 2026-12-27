@@ -36,6 +36,15 @@ describe('قواعد المشروع', () => {
     ).toEqual([]);
   });
 
+  it('chess.js وonnxruntime داخل src/engine فقط', () => {
+    expect(
+      pathsWhere(
+        ({ path, text }) =>
+          !path.startsWith('src/engine/') && /from ['"](chess\.js|onnxruntime)/.test(text),
+      ),
+    ).toEqual([]);
+  });
+
   it('ملفات الواجهة 300 سطر أو أقل', () => {
     expect(
       pathsWhere(({ path, text }) => path.startsWith('src/ui/') && text.split('\n').length > 300),

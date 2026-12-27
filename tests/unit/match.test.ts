@@ -1,0 +1,207 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { outcomeText, moveCountText } from '../../src/coach/outcome';
+import { withActiveLimit } from '../../src/engine/activeTimer';
+import type { Color } from '../../src/engine/game';
+import { MaiaOpponent } from '../../src/engine/maia/opponent';
+import type { MaiaReply, MaiaRequest } from '../../src/engine/maia/protocol';
+import { Match, MINIMUM_REPLY_MS, type MoveRequest } from '../../src/engine/match';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** خصم يرد من قائمة. Error يعني أنه يفشل في هذه المرة. */
+function scripted(replies: (string | Error)[]) {
+  const requests: MoveRequest[] = [];
+  return {
+    requests,
+    prepare: async () => undefined,
+    choose: async (request: MoveRequest) => {
+      requests.push(request);
+      const reply = replies.shift();
+      if (reply instanceof Error || reply === undefined) throw reply ?? new Error('انتهت الردود');
+      return reply;
+    },
+  };
+}
+
+function startMatch(replies: (string | Error)[], playerColor: Color = 'w') {
+  const opponent = scripted(replies);
+  const match = new Match({ playerColor, strength: 900, playerPoints: 700, opponent });
+  match.start();
+  return { match, opponent };
+}
+const reply = () => vi.advanceTimersByTimeAsync(MINIMUM_REPLY_MS);
+
+describe('المباراة', () => {
+  it('رد الخصم لا يظهر قبل 500 مللي ثانية', async () => {
+    const { match, opponent } = startMatch(['e7e5']);
+    match.play('e2e4');
+    expect(match.view.thinking).toBe(true);
+    await vi.advanceTimersByTimeAsync(MINIMUM_REPLY_MS - 1);
+    expect(match.view.position.sans).toEqual(['e4']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(match.view.position.sans).toEqual(['e4', 'e5']);
+    expect(match.view.thinking).toBe(false);
+    expect(opponent.requests[0]).toMatchObject({ strength: 900, playerPoints: 700 });
+  });
+
+  it('إذا كان اللاعب أسود يبدأ الخصم', async () => {
+    const { match } = startMatch(['e2e4'], 'b');
+    expect(match.view.thinking).toBe(true);
+    expect(() => match.play('e7e5')).toThrow('ليس دور اللاعب');
+    await reply();
+    expect(match.view.position.turn).toBe('b');
+  });
+
+  it('المات من الخصم ينهي المباراة، ولا تُقبل بعده نقلة', async () => {
+    const { match } = startMatch(['e7e5', 'd8h4']);
+    match.play('f2f3');
+    await reply();
+    match.play('g2g4');
+    await reply();
+    expect(match.view.outcome).toEqual({ winner: 'b', reason: 'checkmate' });
+    expect(match.view.thinking).toBe(false);
+    expect(() => match.play('a2a3')).toThrow();
+  });
+
+  it('الاستسلام أثناء تفكير الخصم: رده المتأخر يُهمل', async () => {
+    const { match } = startMatch(['e7e5']);
+    match.play('e2e4');
+    match.resign();
+    expect(match.view.outcome).toEqual({ winner: 'b', reason: 'resignation' });
+    await reply();
+    expect(match.view.position.sans).toEqual(['e4']);
+    match.resign();
+    expect(match.view.outcome?.winner).toBe('b');
+  });
+
+  it.each([
+    ['فشل المحرك', new Error('توقف')],
+    ['نقلة غير قانونية', 'e7e1'],
+  ])('%s: المباراة في مكانها، وإعادة المحاولة تكملها', async (_, bad) => {
+    const { match } = startMatch([bad, 'e7e5']);
+    match.play('e2e4');
+    await reply();
+    expect(match.view).toMatchObject({ failed: true, thinking: false, outcome: null });
+    expect(match.view.position.sans).toEqual(['e4']);
+    match.retry();
+    expect(match.view).toMatchObject({ failed: false, thinking: true });
+    await reply();
+    expect(match.view.position.sans).toEqual(['e4', 'e5']);
+  });
+});
+
+describe('مهلة وقت التشغيل', () => {
+  it('تنتهي إذا كان التطبيق يعمل ولم يأتِ رد', async () => {
+    const work = withActiveLimit(new Promise(() => undefined), 4000, 'انتهت');
+    const check = expect(work).rejects.toThrow('انتهت');
+    await vi.advanceTimersByTimeAsync(4300);
+    await check;
+  });
+
+  it('خروجك للتطبيقات ساعة لا يُحسب، والرد بعدها مقبول', async () => {
+    let answer: (value: string) => void = () => undefined;
+    const work = withActiveLimit(new Promise<string>((done) => (answer = done)), 4000, 'انتهت');
+    await vi.advanceTimersByTimeAsync(1000);
+    // تجميد: الساعة تمشي والمؤقتات واقفة
+    const frozen = performance.now() + 3_600_000;
+    vi.spyOn(performance, 'now').mockImplementation(() => frozen);
+    await vi.advanceTimersByTimeAsync(250);
+    answer('وصل');
+    await expect(work).resolves.toBe('وصل');
+  });
+});
+
+/** Worker وهمي: كل نسخة لها سلوك من القائمة. */
+function stubWorkers(behaviours: ('works' | 'silent' | 'load-fails')[]) {
+  let created = 0;
+  let closed = 0;
+  class FakeWorker {
+    onmessage: ((event: { data: MaiaReply }) => void) | null = null;
+    readonly #behaviour = behaviours[created++] ?? 'works';
+    postMessage(message: MaiaRequest) {
+      const send = (data: MaiaReply) => queueMicrotask(() => this.onmessage?.({ data }));
+      if (message.type === 'load') {
+        if (this.#behaviour === 'load-fails') send({ type: 'load-failed', message: 'بدون نت' });
+        else
+          send({
+            type: 'ready',
+            report: { fromCache: true, saved: true, downloadMs: 0, setupMs: 0 },
+          });
+      } else if (this.#behaviour === 'works') {
+        const result = {
+          moves: [{ uci: 'e7e5', probability: 1 }],
+          value: { loss: 0, draw: 1, win: 0 },
+          milliseconds: 1,
+        };
+        send({ type: 'result', id: message.id, result });
+      }
+    }
+    terminate() {
+      closed += 1;
+    }
+  }
+  vi.stubGlobal('Worker', FakeWorker);
+  return { created: () => created, closed: () => closed };
+}
+const REQUEST = { fen: '', strength: 700, playerPoints: 700 };
+
+describe('خصم Maia', () => {
+  it('المحرك يُشغَّل مرة وحدة لكل النقلات', async () => {
+    const workers = stubWorkers(['works']);
+    const opponent = new MaiaOpponent();
+    await opponent.prepare(() => undefined);
+    expect(await opponent.choose(REQUEST)).toBe('e7e5');
+    expect(await opponent.choose(REQUEST)).toBe('e7e5');
+    expect(workers.created()).toBe(1);
+  });
+
+  it.each(['silent', 'load-fails'] as const)('محرك %s: يُعاد تشغيله وتكمل', async (behaviour) => {
+    const workers = stubWorkers([behaviour, 'works']);
+    const choice = new MaiaOpponent().choose(REQUEST);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await choice).toBe('e7e5');
+    expect(workers.created()).toBe(2);
+    expect(workers.closed()).toBe(1);
+  });
+
+  it('فشلان متتاليان يوصلان للاعب، والمحاولة بعدها تنجح', async () => {
+    stubWorkers(['load-fails', 'silent', 'works']);
+    const opponent = new MaiaOpponent();
+    const first = expect(opponent.choose(REQUEST)).rejects.toThrow('المحرك لم يرد');
+    await vi.advanceTimersByTimeAsync(5000);
+    await first;
+    const second = opponent.choose(REQUEST);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await second).toBe('e7e5');
+  });
+});
+
+describe('نص النتيجة', () => {
+  it.each([
+    [{ winner: 'w', reason: 'checkmate' }, 'فزت بكش مات', 'خسرت بكش مات'],
+    [{ winner: 'b', reason: 'resignation' }, 'خسرت بالاستسلام', 'فزت، وخصمك استسلم'],
+    [{ winner: null, reason: 'stalemate' }, 'تعادل بالجمود', 'تعادل بالجمود'],
+    [{ winner: null, reason: 'repetition' }, 'تعادل بتكرار الموقف', 'تعادل بتكرار الموقف'],
+    [{ winner: null, reason: 'fifty-moves' }, 'تعادل بقاعدة 50 نقلة', 'تعادل بقاعدة 50 نقلة'],
+    [{ winner: null, reason: 'insufficient-material' }, 'تعادل بنقص القطع', 'تعادل بنقص القطع'],
+  ] as const)('%o', (outcome, white, black) => {
+    expect(outcomeText(outcome, 'w')).toBe(white);
+    expect(outcomeText(outcome, 'b')).toBe(black);
+  });
+
+  it('عدد النقلات بالعربي', () => {
+    expect([0, 1, 2, 3, 20, 21, 77].map(moveCountText)).toEqual([
+      'بدون نقلات',
+      'نقلة وحدة',
+      'نقلة وحدة',
+      'نقلتين',
+      '10 نقلات',
+      '11 نقلة',
+      '39 نقلة',
+    ]);
+  });
+});

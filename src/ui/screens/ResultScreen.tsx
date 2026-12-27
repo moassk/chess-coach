@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { COACHES } from '../../coach/coaches';
 import { uciSquares, type AnalyzedMove } from '../../coach/moves';
+import { moveCountText } from '../../coach/outcome';
 import { MODES } from '../../data/modes';
 import { sampleGame } from '../../data/sampleGame';
 import { toPgn } from '../../engine/pgn';
@@ -40,7 +41,7 @@ export function ResultScreen() {
         <div>
           <h1>{sampleGame.headline}</h1>
           <p>
-            {LAST_MOVE.n} نقلة، {MODES[sampleGame.mode].name}
+            {moveCountText(sampleGame.moves.length)}، {MODES[sampleGame.mode].name}
           </p>
         </div>
         <SmallButton className="result-copy" onClick={copy} aria-live="polite">

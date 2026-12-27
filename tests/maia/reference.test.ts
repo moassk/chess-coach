@@ -1,14 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { compareWithReference, REFERENCE } from '../../src/engine/maia/compare';
-import { createMaiaSession, type MaiaSession } from '../../src/engine/maia/session';
-
-const MODEL = 'src/engine/maia/maia3-5m.fp16.onnx';
-const RUNTIME = createRequire(import.meta.url).resolve(
-  'onnxruntime-web/ort-wasm-simd-threaded.wasm',
-);
-const bytesOf = (path: string) => new Uint8Array(readFileSync(path)).buffer;
+import type { MaiaSession } from '../../src/engine/maia/session';
+import { loadMaia } from './node';
 
 /**
  * الفرق المسموح في احتمال أي نقلة، ومصدره دقة fp16 فقط. المقاس في 27 ديسمبر 2026 على المواقف الـ110:
@@ -21,7 +14,7 @@ const TOLERANCE = 0.005;
 describe('Maia-3 5M fp16 على wasm مقابل الكود الأصلي بـ PyTorch', () => {
   let maia: MaiaSession;
   beforeAll(async () => {
-    maia = await createMaiaSession(bytesOf(RUNTIME), bytesOf(MODEL));
+    maia = await loadMaia();
   }, 30_000);
 
   it.each(REFERENCE)('$name', async (position) => {
