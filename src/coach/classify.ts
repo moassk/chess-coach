@@ -1,6 +1,6 @@
 import { Game } from '../engine/game';
 import { replay, sanOf, type ReplayedMove } from '../engine/replay';
-import { Scene } from '../engine/scene';
+import { Scene, valueOf } from '../engine/scene';
 import type { PositionLines } from '../engine/stockfish/lines';
 import type { AnalyzedMove, MoveLabel } from './moves';
 import { winChance } from './winChance';
@@ -28,7 +28,7 @@ export interface MoveFacts {
   chanceAfter: number;
   /** فرق الأفضل عن البديل الثاني. null إذا لا يوجد بديل */
   gap: number | null;
-  /** أكل قطعة بلا حماية، أو ردّ أكل */
+  /** أكل واضح: isPlainCapture */
   plainCapture: boolean;
 }
 
@@ -47,10 +47,16 @@ export function labelOf(facts: MoveFacts): MoveLabel {
   return loss < LIMITS.blunder ? 'mistake' : 'blunder';
 }
 
-/** أكل قطعة لا يحميها أحد، أو أكل على المربع الذي أكل عليه الخصم للتو. */
+/**
+ * أكل لا يحتاج تفكيرًا: قطعة لا يحميها أحد، أو أغلى من الآكل أو تساويه،
+ * أو أكل على المربع الذي أكل عليه الخصم للتو.
+ */
 export function isPlainCapture(move: ReplayedMove, previous: ReplayedMove | undefined): boolean {
   const scene = new Scene(move.fenBefore);
-  if (!scene.captured(move.uci)) return false;
+  const target = scene.captured(move.uci);
+  const taker = scene.at(move.uci.slice(0, 2));
+  if (!target || !taker) return false;
+  if (valueOf(target) >= valueOf(taker)) return true;
   const square = move.uci.slice(2, 4);
   const answersCapture =
     previous !== undefined &&

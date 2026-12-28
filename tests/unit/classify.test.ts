@@ -1,8 +1,10 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { classifyGame, labelOf, type MoveFacts } from '../../src/coach/classify';
+import { classifyGame, isPlainCapture, labelOf, type MoveFacts } from '../../src/coach/classify';
 import type { MoveLabel } from '../../src/coach/moves';
 import { moveAccuracy } from '../../src/coach/summary';
 import { winChance } from '../../src/coach/winChance';
+import type { ReplayedMove } from '../../src/engine/replay';
+import { Scene } from '../../src/engine/scene';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
 import type { UciEngine } from '../../src/engine/stockfish/uci';
 import { loadStockfish } from '../engine/stockfish';
@@ -61,6 +63,34 @@ describe('الحدود', () => {
     ['المات ليس رائعًا', { ...best, givesMate: true, gap: 50 }, 'best'],
   ])('%s', (_, change, label) => {
     expect(labelOf({ ...FACTS, ...change })).toBe(label);
+  });
+});
+
+describe('الأكل الواضح لا يكون «رائع»', () => {
+  const moveOf = (position: string, uci: string): ReplayedMove => {
+    // «w - d6» فيه مربع الأخذ بالمرور
+    const fenBefore = position.includes('-') ? `${position} 0 1` : `${position} - - 0 1`;
+    const after = new Scene(fenBefore).after(uci);
+    if (!after) throw new Error(`نقلة غير قانونية: ${uci}`);
+    return { uci, san: '', color: new Scene(fenBefore).turn, fenBefore, fenAfter: after.fen };
+  };
+  it.each([
+    ['قطعة بلا حماية', '6k1/5ppp/1n6/3Q4/8/8/5PPP/6K1 w', 'd5b5', false],
+    ['حصان بلا حماية بوزير', '6k1/5ppp/1n6/1Q6/8/8/5PPP/6K1 w', 'b5b6', true],
+    ['وزير محمي ببيدق: أغلى من الآكل', '6k1/p4ppp/1q6/8/3B4/8/5PPP/6K1 w', 'd4b6', true],
+    ['حصان محمي بحصان: يساويه', '6k1/p4ppp/1n6/3N4/8/8/5PPP/6K1 w', 'd5b6', true],
+    ['بيدق محمي ببيدق: يساويه', '6k1/5ppp/2p5/3p4/4P3/8/5PPP/6K1 w', 'e4d5', true],
+    ['أخذ بالمرور والبيدق محمي', '6k1/2p2ppp/8/3pP3/8/8/5PPP/6K1 w - d6', 'e5d6', true],
+    ['حصان محمي بوزير: أرخص من الآكل', '6k1/p4ppp/1n6/1Q6/8/8/5PPP/6K1 w', 'b5b6', false],
+    ['قلعة محمية بوزير: أرخص من الآكل', 'r5k1/r4ppp/8/8/8/8/Q4PPP/6K1 w', 'a2a7', false],
+  ])('%s', (_, position, uci, plain) => {
+    expect(isPlainCapture(moveOf(position, uci), undefined)).toBe(plain);
+  });
+
+  it('ردّ أكل على المربع نفسه، حتى لو أرخص من الآكل', () => {
+    const previous = moveOf('6k1/p4ppp/1n6/3N4/8/8/5PPP/3Q2K1 b', 'b6d5');
+    const answer = moveOf('6k1/p4ppp/8/3n4/8/8/5PPP/3Q2K1 w', 'd1d5');
+    expect(isPlainCapture(answer, previous)).toBe(true);
   });
 });
 
