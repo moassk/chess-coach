@@ -62,6 +62,7 @@ function pickMoments(
 const LESSONS: Record<ReasonKind, [lesson: (times: string) => string, habit: string]> = {
   stalemated: [() => '', 'قبل كل نقلة، تأكد إن ملكه يقدر يتحرك أو إنه في كش.'],
   'allowed-mate': [(times) => `سمحت لخصمك بكش مات ${times}.`, 'قبل ما تلعب، شوف وش كشاته عليك.'],
+  'ignored-mate': [(times) => `تركت تهديد كش مات ${times}.`, 'قبل ما تلعب، شوف وش كشاته عليك.'],
   'missed-mate': [(times) => `فاتك كش مات ${times}.`, 'إذا ملكه مكشوف، جرّب كل كش بعينك أول.'],
   'hung-piece': [(times) => `تركت قطعة بلا حماية ${times}.`, 'قبل ما تلعب، شوف وش يقدر ياخذ خصمك.'],
   'losing-trade': [(times) => `دخلت تبادل خاسر ${times}.`, 'قبل ما تلعب، احسب وش تاخذ ووش تخسر.'],

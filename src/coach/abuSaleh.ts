@@ -2,6 +2,8 @@ import { movesText } from './countText';
 import type { CoachFinding, HisMove, MissedGain, ThreatCost } from './findings';
 import type { Benefit, Improvement, Think } from './improve';
 import { describeMove } from './moves';
+import type { AskedThreat } from './stops';
+import type { Mate } from './threats';
 import { anyPiece, by, mine, mineName, pieceName, withPiece, yourName, yours } from './pieceText';
 
 /**
@@ -26,6 +28,10 @@ const COMMENTS: Wordings = {
   'allowed-mate': [
     (m) => `هذي تسمح لي بكش مات في ${mateIn(m)}.`,
     (m) => `انتبه لملكك. عندي كش مات في ${mateIn(m)}.`,
+  ],
+  'ignored-mate': [
+    ({ threat }) => `كنت أهدد بكش مات في نقلة، وما وقفته: ${describeMove(threat.san)}.`,
+    ({ threat }) => `تهديد الكش مات كان قبل نقلتك، وما زال: ${describeMove(threat.san)}.`,
   ],
   'hung-piece': [
     ({ lost, taker }) =>
@@ -69,7 +75,12 @@ const COMMENTS: Wordings = {
       `كنت تقدر تهاجم ${mine(target)} ${withName(piece)} من ${piece.square}.`,
   ],
   'missed-gain': [(gain) => `فاتك مكسب: ${gainText(gain)}.`, (gain) => `كان فيه مكسب: ${gainText(gain)}.`],
-  // نقلته
+  // نقلته. تنبيه بلا جواب: النقلة نفسها بعد «ليش؟»
+  'mate-threat': [
+    () => 'انتبه لملكك. أهدد بكش مات في نقلة.',
+    () => 'قبل ما تلعب، شوف ملكك. أهدد بكش مات.',
+    () => 'ملكك في خطر. لو تركتني، عندي كش مات في نقلة.',
+  ],
   threat: [
     () => 'انتبه، نقلتي هذي فيها تهديد.',
     ({ moved }) => `شوف ${mine(moved)}. ما لعبت${it(moved)} عبث.`,
@@ -191,6 +202,37 @@ export const THREAT_WORDS = {
   }),
 };
 
+const STOP_IT = 'كيف توقفه؟';
+/** سؤال تهديد الكش مات. النقلة لا تُذكر إلا في explain: بعد «ليش؟» أو غلطتين. */
+export const MATE_WORDS = {
+  ask: (): Speech => ({
+    text: 'انتبه لملكك. من وين أهدد بكش مات؟',
+    more: 'اضغط القطعة أو المربع',
+  }),
+  wrong: (): Speech => ({
+    text: 'مو من هنا. دوّر كش لي ما لملكك منه مهرب.',
+    more: 'اضغط القطعة أو المربع',
+  }),
+  right: (): Speech => ({ text: 'صح عليك. من هنا أهدد بكش مات.', more: STOP_IT }),
+  explain: ({ threats: [first] }: Pick<Finding<'mate-threat'>, 'threats'>): Speech => ({
+    text: `لو تركتني: ${describeMove((first as Mate).san)}، كش مات.`,
+    more: STOP_IT,
+  }),
+};
+
+/** كلام السؤال المفتوح، على قطعة أو على ملكك. */
+export function askedWords(
+  threat: AskedThreat,
+): Record<'ask' | 'wrong' | 'right' | 'explain', () => Speech> {
+  if (threat.kind === 'mate-threat') return { ...MATE_WORDS, explain: () => MATE_WORDS.explain(threat) };
+  return {
+    ask: () => THREAT_WORDS.ask(threat),
+    wrong: () => THREAT_WORDS.wrong(threat),
+    right: () => THREAT_WORDS.right(threat),
+    explain: () => THREAT_WORDS.explain(threat),
+  };
+}
+
 export const TRY_ANOTHER = 'جرّب غيرها.';
 /** كلام لا يتعلق بنقلة: البداية، والدور بلا تعليق، والتراجع، والنهاية. */
 export const TRAINING_WORDS = {
@@ -210,8 +252,9 @@ export const BEFORE_FIRST_MOVE: Speech = { text: 'العب أول نقلة، و�
 /** «ليش؟» عن نقلته الأخيرة: جملتان كحد أقصى. */
 export function abuSalehExplains(move: HisMove): Speech {
   switch (move.kind) {
+    case 'mate-threat':
     case 'threat':
-      return THREAT_WORDS.explain(move);
+      return askedWords(move).explain();
     case 'took': {
       const { lost, taker, canRetake, threat } = move;
       const took = `${check(move)}أخذت ${yours(lost)}`;
@@ -250,13 +293,17 @@ function benefitText(piece: Improvement['piece'], to: string, benefit: Benefit):
 /** كلام «وش أسوي؟». */
 export const THINK_WORDS = {
   ask: (think: Think): Speech => {
-    if (think.step === 1) return { text: 'قبل الخطة، فيه قطعة لك مهددة. وينها؟' };
+    if (think.step === 1) {
+      if (think.mates.length > 0) return { text: 'انتبه لملكك. من وين أهدد بكش مات؟' };
+      return { text: 'قبل الخطة، فيه قطعة لك مهددة. وينها؟' };
+    }
+    // لا ننفي التهديد إلا إذا فُحصت القطع والمات والمحرك
     if (think.step === 2) {
-      const ways = think.back ? 'وتقدر ترد على أكلي' : 'وفيه أكل مجاني';
-      return { text: `ما فيه تهديد عليك، ${ways}. وينه؟` };
+      const ways = think.back ? 'تقدر ترد على أكلي' : 'فيه أكل مجاني';
+      return { text: `${think.safe ? `ما فيه تهديد عليك، و${ways}` : ways}. وينه؟` };
     }
     return think.improvements.length > 0
-      ? { text: 'ما فيه تهديد عليك. أي قطعة تقدر تحسّن مكانها؟' }
+      ? { text: `${think.safe ? 'ما فيه تهديد عليك. ' : ''}أي قطعة تقدر تحسّن مكانها؟` }
       : { text: 'ما لقيت قطعة أكيد يتحسن مكانها. العب نقلة ما تترك قطعة بلا حماية.' };
   },
   /** يحسب الموقف بعد الضغط على «وش أسوي؟» */
@@ -265,6 +312,9 @@ export const THINK_WORDS = {
   threat: ({ attacker, target }: Attack, right: boolean): Speech => ({
     text: `${right ? 'صح عليك. ' : ''}${mine(attacker)} ${by(attacker, 'يهدد', 'تهدد')} ${yours(target)}. عالجه قبل أي خطة.`,
   }),
+  mate: ({ san }: Mate): Speech => ({ text: `${describeMove(san)}، كش مات لو تركتني. وقّفه قبل أي خطة.` }),
+  rightMate: (): Speech => ({ text: 'صح عليك. من هنا أهدد بكش مات. وقّفه قبل أي خطة.' }),
+  wrongMate: (): Speech => ({ text: MATE_WORDS.wrong().text }),
   wrongTarget: (): Speech => ({ text: 'مو هذي. دوّر قطعة لي تقدر تاخذها وتكسب.' }),
   canTake: (piece: Improvement['piece'], back: boolean, right: boolean): Speech => ({
     text: `${right ? 'صح عليك. ' : ''}${mine(piece)} تقدر ${back ? 'ترد و' : ''}${by(piece, 'تاخذه', 'تاخذها')}${back ? '' : ' وتكسب'}.`,

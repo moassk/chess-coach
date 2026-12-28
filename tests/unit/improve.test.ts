@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { improvements, thinkAbout } from '../../src/coach/improve';
-import { Scene } from '../../src/engine/scene';
+import type { Danger } from '../../src/coach/hisMove';
+import { Scene, type ScenePiece } from '../../src/engine/scene';
 import { cp, linesOf, play, type Line } from '../coach/lines';
 
 /** الصورة 02: وسط هادي بعد افتتاح إيطالي. */
@@ -67,6 +68,13 @@ describe('أي قطعة تقدر تحسّن مكانها؟', () => {
   });
 });
 
+const NO_DANGER: Danger = { mates: [], pieces: [], none: true };
+const threatens = (piece: ScenePiece): Danger => ({
+  mates: [],
+  pieces: [{ piece, attacker: piece }],
+  none: false,
+});
+
 describe('ترتيب أسئلة «وش أسوي؟»', () => {
   const FREE = '6k1/5ppp/1q6/3N4/8/8/5PPP/6K1 w - - 0 9';
   const lines = linesOf([cp(800), 'd5b6'], [cp(0), 'd5c3']);
@@ -74,22 +82,26 @@ describe('ترتيب أسئلة «وش أسوي؟»', () => {
     const position = new Scene(FREE);
     const knight = position.at('d5');
     if (!knight) throw new Error('الحصان غير موجود');
-    expect(thinkAbout(position, lines, [knight])).toEqual({ step: 1, targets: [knight] });
-    expect(thinkAbout(position, lines, [])).toMatchObject({
+    expect(thinkAbout(position, lines, threatens(knight))).toEqual({
+      step: 1,
+      mates: [],
+      targets: [knight],
+    });
+    expect(thinkAbout(position, lines, NO_DANGER)).toMatchObject({
       step: 2,
       targets: [{ square: 'b6' }],
       back: false,
     });
     // أكل على b6 للتو: رد، وليس أكلًا مجانيًا
-    expect(thinkAbout(position, lines, [], 'b6')).toMatchObject({ step: 2, back: true });
-    const quiet = thinkAbout(new Scene(ITALIAN), linesOf([cp(25), 'f1e1']), []);
+    expect(thinkAbout(position, lines, NO_DANGER, 'b6')).toMatchObject({ step: 2, back: true });
+    const quiet = thinkAbout(new Scene(ITALIAN), linesOf([cp(25), 'f1e1']), NO_DANGER);
     expect(quiet).toMatchObject({ step: 3, improvements: [{ to: 'e1' }] });
   });
 
   it('أكل يراه المحرك فخًا، أو يخسّر على الرقعة، ليس مجانيًا', () => {
     const trap = linesOf([cp(300), 'd5c3'], [cp(-200), 'd5b6']);
-    expect(thinkAbout(new Scene(FREE), trap, []).step).toBe(3);
+    expect(thinkAbout(new Scene(FREE), trap, NO_DANGER).step).toBe(3);
     const guarded = new Scene('6k1/p4ppp/1n6/3N4/8/8/5PPP/6K1 w - - 0 9');
-    expect(thinkAbout(guarded, linesOf([cp(0), 'd5b6']), []).step).toBe(3);
+    expect(thinkAbout(guarded, linesOf([cp(0), 'd5b6']), NO_DANGER).step).toBe(3);
   });
 });

@@ -62,8 +62,31 @@ export const QUIET_SCRIPT: TrainingScript = {
       [-3, 'b3a4 c6e7 f1e1'],
       [-11, 'f3h2 c6e7 f1e1'],
     ),
+    // لو مرّرت دورك
+    'r1bq1rk1/bpp2pp1/p1np1n1p/4p3/4P3/1BPP1N1P/PP1N1PP1/R1BQ1RK1 b - - 0 10': line(
+      -3,
+      'f8e8 f1e1 c8e6',
+    ),
   },
   replies: [],
+};
+
+/** 3...Bc5: الوزير والفيل يهددان بكش مات على f2. 4.g3 توقفه، و4.a3 تتركه. */
+const BEFORE_ND2 = 'd2d3 e7e5 h2h3 d8h4';
+export const MATE_MOVES = BEFORE_ND2.split(' ');
+export const MATE_FEN = 'rnb1k1nr/pppp1ppp/8/2b1p3/7q/3P3P/PPPNPPP1/R1BQKBNR w KQkq - 3 4';
+export const MATE_SCRIPT: TrainingScript = {
+  positions: {
+    [BEFORE_ND2]: line(30, 'g1f3 h4d8'),
+    [`${BEFORE_ND2} b1d2`]: line(-22, 'h4e7 e2e4'),
+    [`${BEFORE_ND2} b1d2 f8c5`]: line(20, 'g2g3 h4d8 e2e4'),
+    [`${BEFORE_ND2} b1d2 f8c5 g2g3`]: line(-25, 'h4e7 f1g2 b8c6'),
+    [`${BEFORE_ND2} b1d2 f8c5 g2g3 h4e7`]: line(25, 'f1g2 b8c6 c2c3'),
+    [`${BEFORE_ND2} b1d2 f8c5 a2a3`]: [{ score: { mate: 1 }, pv: ['c5f2'] }],
+  },
+  // «وش أسوي؟»: المات تثبته الرقعة، فلا يُطلب «لو مرّرت»
+  probes: { [MATE_FEN]: wide([20, 'g2g3 h4d8 e2e4'], [9, 'd2e4 c5b6 e4g3']) },
+  replies: ['f8c5', 'h4e7'],
 };
 
 /** مباراة تدريب ناقصة، والدور لك بالأبيض. */

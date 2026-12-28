@@ -10,6 +10,8 @@ export function reportWords(finding: Finding): string {
       return 'خصمك ما بقى له ولا نقلة وهو مو في كش، فصارت جمود وتعادل.';
     case 'allowed-mate':
       return `سمحت لخصمك بكش مات في ${mateText(finding)}.`;
+    case 'ignored-mate':
+      return `خصمك كان يهدد بكش مات في نقلة، وما وقفته: ${describeMove(finding.threat.san)}.`;
     case 'missed-mate':
       return `كان عندك كش مات في ${mateText(finding)}.`;
     case 'hung-piece': {

@@ -122,6 +122,18 @@ export class Scene {
     return this.#chess.moves().some((san) => san.endsWith('#'));
   }
 
+  /** نقلات صاحب الدور التي تعطي كش مات. الترقية بأكثر من قطعة تُحسب واحدة، والوزير أولًا. */
+  matingMoves(): { uci: string; san: string }[] {
+    if (!this.matesInOne) return [];
+    const mates = this.#chess
+      .moves({ verbose: true })
+      .filter(({ san }) => san.endsWith('#'))
+      .sort((a, b) => Number(b.promotion === 'q') - Number(a.promotion === 'q'));
+    return mates
+      .filter(({ from, to }, i) => mates.findIndex((one) => one.from === from && one.to === to) === i)
+      .map(({ from, to, promotion = '', san }) => ({ uci: `${from}${to}${promotion}`, san }));
+  }
+
   /** نفس الرقعة والدور للطرف الثاني: «لو مرّرت دورك». null في الكش، لأن التمرير فيه غير ممكن. */
   pass(): Scene | null {
     if (this.isCheck) return null;

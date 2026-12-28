@@ -3,93 +3,17 @@ import {
   ANSWER_AFTER_MS,
   EMPTY_LOG,
   SHOW_MOVE_MS,
-  SHOW_PUNISHMENT_MS,
   Trainer,
   type CoachEngine,
   type TrainingLog,
 } from '../../src/coach/trainer';
 import type { Chattiness } from '../../src/coach/comment';
-import type { Color } from '../../src/engine/game';
-import { Match, MINIMUM_REPLY_MS } from '../../src/engine/match';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
 import type { UciEngine } from '../../src/engine/stockfish/uci';
 import { linesOf as savedLines, USER_A, USER_B, USER_C } from '../games';
-import { THREAT_MOVES, THREAT_SCRIPT, type TrainingScript } from '../training';
+import { asMaps, training, type Script, type Setup } from '../coach/training';
+import { THREAT_MOVES, THREAT_SCRIPT } from '../training';
 import { loadStockfish } from '../engine/stockfish';
-
-/** تحليلات محسوبة مسبقًا: كل موقف بنقلاته، والمواقف المباشرة بـ FEN. */
-interface Script {
-  positions: ReadonlyMap<string, PositionLines>;
-  probes: ReadonlyMap<string, PositionLines>;
-}
-const asMaps = ({ positions, probes }: TrainingScript): Script => ({
-  positions: new Map(Object.entries(positions)),
-  probes: new Map(Object.entries(probes)),
-});
-interface Setup {
-  /** المباراة إلى قبل النقلة المختبرة */
-  moves: readonly string[];
-  playerColor: Color;
-  replies: string[];
-  script: Script;
-  limit?: number;
-  style?: Chattiness;
-  log?: TrainingLog;
-}
-
-function training({ moves, playerColor, replies, script, limit = 4, style = 'chatty', log }: Setup) {
-  let current: readonly string[] = moves;
-  const engine: CoachEngine = {
-    position: async (ply) => script.positions.get(current.slice(0, ply).join(' ')) ?? null,
-    probe: async (fen) => script.probes.get(fen) ?? null,
-  };
-  const trainer = new Trainer({
-    playerColor,
-    engine,
-    limit: () => limit,
-    style: () => style,
-    ...(log ? { log } : {}),
-  });
-  const match = new Match({
-    playerColor,
-    strength: 700,
-    playerPoints: 700,
-    moves,
-    referee: trainer.judge,
-    opponent: {
-      prepare: async () => undefined,
-      choose: async () => {
-        const reply = replies.shift();
-        if (!reply) throw new Error('انتهت الردود');
-        return reply;
-      },
-    },
-  });
-  match.subscribe(() => {
-    current = match.view.moves;
-    trainer.follow();
-  });
-  trainer.attach(match);
-  match.start();
-  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms);
-  return {
-    trainer,
-    match,
-    pass,
-    /** يلعب وينتظر القرار والرد */
-    play: async (uci: string) => {
-      match.play(uci);
-      await pass(MINIMUM_REPLY_MS + 10);
-    },
-    /** يلعب، ويقرأ السؤال قبل أن يجاوب */
-    playAndRead: async (uci: string) => {
-      match.play(uci);
-      await pass(MINIMUM_REPLY_MS + 10 + ANSWER_AFTER_MS);
-    },
-    /** العقاب كله إلى أن ترجع النقلة */
-    punished: () => pass(SHOW_MOVE_MS + SHOW_PUNISHMENT_MS + 10),
-  };
-}
 
 /** كل ما تحتاجه مباراة محفوظة: مواقفها من تحليلها، ومواقف «لو مرّرت» من المحرك الحقيقي. */
 function scriptOf(game: typeof USER_A, probes: ReadonlyMap<string, PositionLines>): Script {

@@ -8,7 +8,7 @@ import {
 } from '../../src/coach/abuSaleh';
 import { commentOnRound, whyHePlayed, type Round } from '../../src/coach/comment';
 import type { HisMove } from '../../src/coach/findings';
-import { passPosition, readHisMove } from '../../src/coach/hisMove';
+import { dangerOf, passPosition, readHisMove } from '../../src/coach/hisMove';
 import { thinkAbout } from '../../src/coach/improve';
 import { readYourMove } from '../../src/coach/yourMove';
 import { Scene } from '../../src/engine/scene';
@@ -80,7 +80,14 @@ describe('الجمل الـ15 التي وافق عليها المستخدم، ب
       7,
       'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
       'f8c5',
-      'هذي تسمح لي بكش مات في نقلة وحدة: الوزير إلى f7.',
+      // كان المات يهدد قبل نقلتك، فالسبب صار «تركت التهديد»
+      'كنت أهدد بكش مات في نقلة، وما وقفته: الوزير إلى f7.',
+    ],
+    [
+      7,
+      '4r1k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 20',
+      'a1a7',
+      'هذي تسمح لي بكش مات في نقلة وحدة: القلعة إلى e1.',
     ],
     [
       9,
@@ -123,7 +130,8 @@ describe('الجمل الـ15 التي وافق عليها المستخدم، ب
   it('14 و15: «وش أسوي؟»', async () => {
     const position = new Scene('r1bq1rk1/bpp2pp1/p1np1n1p/4p3/4P3/1BPP1N1P/PP1N1PP1/R1BQ1RK1 w - - 0 11');
     const wide = (await engine.probe(position.fen, WIDE_LIMIT)) as PositionLines;
-    const think = thinkAbout(position, wide, []);
+    const ifPass = await engine.probe(position.pass()?.fen ?? '');
+    const think = thinkAbout(position, wide, dangerOf(position, wide, ifPass));
     expect(THINK_WORDS.ask(think).text).toBe('ما فيه تهديد عليك. أي قطعة تقدر تحسّن مكانها؟');
     const rook = think.step === 3 && think.improvements.find(({ to }) => to === 'e1');
     if (!rook) throw new Error('القلعة إلى e1 غير موجودة');

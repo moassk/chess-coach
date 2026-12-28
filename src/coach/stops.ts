@@ -1,9 +1,9 @@
-import type { HisMove, MistakeReason, Threat, YourMove } from './findings';
+import type { HisMove, MateThreat, MistakeReason, Threat, YourMove } from './findings';
 import { isLoss } from './yourMove';
 
 /** توقف حصل في المباراة. كلها محفوظة، وعددها هو ما يُقارن بحد الإعدادات. */
 export interface Stop {
-  /** threat: سؤال «وش أهدد الحين؟». loss: نقلة تخسّرك، تشوف عقابها وترجع */
+  /** threat: سؤال «وش أهدد الحين؟» أو «من وين أهدد بكش مات؟». loss: نقلة تخسّرك، تشوف عقابها وترجع */
   kind: 'threat' | 'loss';
   /** رقم نقلتك وقت التوقف */
   n: number;
@@ -15,6 +15,11 @@ export interface Stop {
 export const THREAT_GAP = 3;
 /** في الموقف الواحد يرجّع نقلتين، والثالثة تُلعب مهما كانت. */
 const RETURNS = 2;
+
+/** تهديد يُسأل عنه. */
+export type AskedThreat = Threat | MateThreat;
+export const isThreat = (finding: HisMove): finding is AskedThreat =>
+  finding.kind === 'threat' || finding.kind === 'mate-threat';
 
 /** سجل التوقفات بعد هذا التوقف، أو null: لا يتوقف ويكمل اللعب. */
 type Decision = readonly Stop[] | null;
@@ -40,7 +45,7 @@ export function stopForLoss(
 }
 
 /**
- * بعد رد الخصم: هل يسأل «وش أهدد الحين؟»؟ آخر توقف محجوز لنقلة تخسّرك، فبحد 1 لا يسأل.
+ * بعد رد الخصم: هل يسأل عن تهديده، على قطعة أو على ملكك؟ آخر توقف محجوز لنقلة تخسّرك، فبحد 1 لا يسأل.
  * نقلة الخصم التي تأكل ليست سؤالًا، لأن الرد عليها واضح: readHisMove ترجعها took.
  */
 export function stopForThreat(
@@ -48,7 +53,7 @@ export function stopForThreat(
   { n, finding }: { n: number; finding: HisMove },
   limit: number,
 ): Decision {
-  if (finding.kind !== 'threat' || stops.length >= limit - 1) return null;
+  if (!isThreat(finding) || stops.length >= limit - 1) return null;
   const last = stops[stops.length - 1];
   if (last && n - last.n < THREAT_GAP) return null;
   return [...stops, { kind: 'threat', n, returned: [] }];
@@ -56,10 +61,15 @@ export function stopForThreat(
 
 /** ضغطة اللاعب جوابًا على سؤال التهديد. بعد غلطتين يشرح المدرب ويكمل اللعب. */
 export function answerThreat(
-  { targets }: Threat,
+  threat: AskedThreat,
   square: string,
   wrongBefore: number,
 ): 'right' | 'wrong' | 'explain' {
-  if (targets.some((target) => target.square === square)) return 'right';
+  // المات: القطعة التي تعطيه، أو مربعه
+  const answers =
+    threat.kind === 'threat'
+      ? threat.targets.map((target) => target.square)
+      : threat.threats.flatMap(({ attacker, to }) => [attacker.square, to]);
+  if (answers.includes(square)) return 'right';
   return wrongBefore === 0 ? 'wrong' : 'explain';
 }

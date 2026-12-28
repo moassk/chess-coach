@@ -1,4 +1,5 @@
 import type { ScenePiece } from '../engine/scene';
+import type { Mate } from './threats';
 
 /**
  * المعلومة التي أثبتها القالب، بلا صياغة: النوع والقطع والمربعات.
@@ -15,6 +16,8 @@ export type MistakeReason = { focus: string[] } & (
   | { kind: 'missed-mate'; mate: number; san: string }
   | { kind: 'hung-piece'; lost: ScenePiece; taker: ScenePiece }
   | { kind: 'losing-trade'; lost: ScenePiece; taker: ScenePiece }
+  /** كان يهدد بكش مات في نقلة قبل نقلتك، والنقلة نفسها ما زالت عنده */
+  | { kind: 'ignored-mate'; threat: Mate }
   /** lost كانت مهددة قبل نقلتك، وبقيت مكانها مهددة */
   | { kind: 'ignored-threat'; lost: ScenePiece; attacker: ScenePiece }
   | { kind: 'missed-capture'; target: ScenePiece; taker: ScenePiece }
@@ -59,8 +62,16 @@ export interface Threat {
   focus: string[];
 }
 
+/** يهدد بكش مات في نقلة لو مرّرت دورك. كل نقلة منها جواب صحيح. */
+export interface MateThreat {
+  kind: 'mate-threat';
+  threats: Mate[];
+  focus: string[];
+}
+
 /** نقلة الخصم الأخيرة، والدور لك. taker وattacker وpiece في مكانها الآن. */
 export type HisMove = { focus: string[] } & (
+  | MateThreat
   | Threat
   /** back: رد على أكلك في المربع نفسه. threat: يهدد قطعة ثانية بعد الأكل، وما تقدر ترد عليه */
   | {

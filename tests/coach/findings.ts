@@ -1,4 +1,5 @@
 import type { CoachFinding, ThreatCost } from '../../src/coach/findings';
+import type { Mate } from '../../src/coach/threats';
 import type { PieceCode } from '../../src/engine/fen';
 import type { ScenePiece } from '../../src/engine/scene';
 
@@ -9,6 +10,9 @@ const piece = (kind: PieceCode, square: string, color: 'w' | 'b'): ScenePiece =>
   color,
 });
 
+/** أطول صيغة: «القلعة إلى d4». */
+export const MATE: Mate = { attacker: piece('r', 'd8', 'b'), to: 'd4', uci: 'd8d4', san: 'Rd4#' };
+
 /** كل أنواع التعليق بكل القطع: لفحص الصياغة وطولها. ليست مواقف حقيقية. */
 export function allFindings(): CoachFinding[] {
   const focus = ['e4'];
@@ -18,6 +22,8 @@ export function allFindings(): CoachFinding[] {
   const single = KINDS.map((kind) => [piece(kind, 'd4', 'w'), piece(kind, 'e5', 'b')] as const);
   return [
     { kind: 'stalemated', focus },
+    { kind: 'ignored-mate', threat: MATE, focus },
+    { kind: 'mate-threat', threats: [MATE], focus },
     ...[1, 2, 5].flatMap((mate): CoachFinding[] => [
       { kind: 'allowed-mate', mate, san: 'Nd4#', focus },
       { kind: 'missed-mate', mate, san: 'Rd8#', focus },

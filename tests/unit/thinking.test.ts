@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { thinkAbout } from '../../src/coach/improve';
-import { confirmedThreats } from '../../src/coach/hisMove';
+import { dangerOf } from '../../src/coach/hisMove';
 import { ThinkSession } from '../../src/coach/thinking';
 import { Scene } from '../../src/engine/scene';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
@@ -9,15 +9,16 @@ import { QUIET_SCRIPT, THREAT_SCRIPT } from '../training';
 
 function session(fen: string, wide: PositionLines, ifPass: PositionLines | null = null) {
   const position = new Scene(fen);
-  const threats = confirmedThreats(position, wide, ifPass);
-  const think = thinkAbout(position, wide, threats.map(({ piece }) => piece));
-  return new ThinkSession({ position, wide, threats, think });
+  const danger = dangerOf(position, wide, ifPass);
+  const think = thinkAbout(position, wide, danger);
+  return new ThinkSession({ position, wide, threats: danger.pieces, think });
 }
 const answers = (think: ThinkSession) => think.state.view.steps.map(({ answer }) => answer);
 const text = (think: ThinkSession) => think.state.speech.text;
 
 const [QUIET_FEN = '', QUIET_LINES = []] = Object.entries(QUIET_SCRIPT.probes)[0] ?? [];
-const quiet = () => session(QUIET_FEN, QUIET_LINES);
+const QUIET_PASS = Object.values(QUIET_SCRIPT.probes)[1] ?? [];
+const quiet = () => session(QUIET_FEN, QUIET_LINES, QUIET_PASS);
 
 /** بعد 5...b5: البيدق يهدد الفيل على c4. */
 const THREAT_FEN = 'r1bqkbnr/2p2ppp/p1np4/1p2p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 w kq - 0 6';
@@ -29,8 +30,9 @@ const threatened = () =>
   );
 
 /** الحصان على d5 ياخذ وزيرًا على b6 بلا حماية. */
-const FREE = '6k1/5ppp/1q6/3N4/8/8/5PPP/6K1 w - - 0 9';
-const free = () => session(FREE, linesOf([cp(800), 'd5b6'], [cp(0), 'd5c3']));
+const FREE = '6k1/5ppp/1q6/3N4/8/7P/5PP1/6K1 w - - 0 9';
+const free = () =>
+  session(FREE, linesOf([cp(800), 'd5b6'], [cp(0), 'd5c3']), linesOf([cp(-700), 'b6b1 g1h2']));
 
 describe('1. فيه تهديد عليّ؟', () => {
   it('يقف هنا، والجواب الصحيح يسمي المهاجم وقطعتك', () => {
@@ -61,7 +63,9 @@ describe('1. فيه تهديد عليّ؟', () => {
 
   it('المحرك لا يؤكد التهديد: لا يقول إن عليك تهديدًا', () => {
     const calm = session(THREAT_FEN, linesOf([cp(92), 'c4d5 g8e7']), linesOf([cp(-90), 'g8f6 c4d5']));
-    expect(answers(calm)[0]).toBe('لا');
+    // ولا ينفيه أيضًا: القطعة مهددة على الرقعة
+    expect(answers(calm)[0]).toBe('مو أكيد');
+    expect(text(calm)).not.toMatch(/تهديد|مهددة/);
   });
 
   it('أنت في كش: هذا أول شيء، بلا أسئلة', () => {

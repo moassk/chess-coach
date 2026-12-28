@@ -76,6 +76,7 @@ function isClean(before: Scene, after: Scene, { after: lines }: MoveLines): bool
 const LOSSES = new Set([
   'stalemated',
   'allowed-mate',
+  'ignored-mate',
   'hung-piece',
   'losing-trade',
   'ignored-threat',
@@ -129,6 +130,7 @@ export function stillTrue(finding: MistakeReason | YourMove, now: Scene): boolea
     }
     // رده لم يكن المات، والتهديد قد يكون تغيّر
     case 'allowed-mate':
+    case 'ignored-mate':
       return false;
     default:
       return true;

@@ -64,8 +64,12 @@ describe('فائدة النقلة: كل واحدة وموقف يشبهها', () 
     // بلا بيدق على g2: الملك ليس آمنًا
     expect(kind(CASTLE.replace('PPP1BPPP', 'PPP1BP1P'), 'e1g1')).not.toBe('castles');
     expect(kind('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2', 'b1c3')).toBe('develops');
-    expect(kind('6k1/5ppp/8/p7/8/8/P4PPP/R5K1 w - - 0 9', 'a1d1')).toBe('open-file');
-    expect(kind('6k1/3p1ppp/8/p7/8/8/P4PPP/R5K1 w - - 0 9', 'a1d1')).not.toBe('open-file');
+    expect(kind('6k1/5pp1/7p/p7/8/8/P4PPP/R5K1 w - - 0 9', 'a1d1')).toBe('open-file');
+    expect(kind('6k1/3p1pp1/7p/p7/8/8/P4PPP/R5K1 w - - 0 9', 'a1d1')).not.toBe('open-file');
+    // بلا مهرب لملكه: القلعة على d1 تهدد كش مات على d8، وهذا أهم من العمود
+    expect(kind('6k1/5ppp/8/p7/8/8/P4PPP/R5K1 w - - 0 9', 'a1d1')).toBe('threatens-mate');
+    expect(kind('4r1k1/5ppp/8/8/8/8/R4PPP/6K1 w - - 0 9', 'h2h3')).toBe('stops-mate');
+    expect(kind('4r1k1/5ppp/8/8/8/8/R4PPP/6K1 w - - 0 9', 'a2a7')).not.toBe('stops-mate');
     // نقلة بيدق بلا شيء
     expect(kind('6k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 9', 'h2h3')).toBeNull();
   });
@@ -146,8 +150,11 @@ describe('مباريات المستخدم الثلاث', () => {
     expect(replyTo(USER_A, 8, 'missed-threat')[0]).toBe('تصير. بيدقي على e5 كان يهدد حصانك على f6.');
     // سمّاه، فلا يعيده
     expect(replyTo(USER_A, 8, 'missed-threat')[1]).toBe('وبعد نقلتك ما زال مهدد.');
-    expect(replyTo(USER_B, 11, 'missed-threat')[0]).toBe('ما كنت أهددك قبلها. المشكلة طلعت بعد نقلتك.');
-    expect(replyTo(USER_B, 7, 'missed-threat')[0]).toBe('ما كنت أهددك هنا. اللي فاتك فرصة لك.');
+    expect(replyTo(USER_B, 11, 'missed-threat')[0]).toBe('ما لقيت تهديد أكيد عليك قبلها. المشكلة طلعت بعد نقلتك.');
+    // مهدد على الرقعة، والمحرك يرى أهم منه: لا ينفي
+    expect(replyTo(USER_B, 7, 'missed-threat')[0]).toBe(
+      'بيدقي على h6 كان يهاجم فيلك على g5. بس هذا ما كان أهم شي هنا.',
+    );
   });
 
   it('قبل أن تجرّب لا ينكشف الأفضل: لا في السؤال ولا في الرد على أي جواب', () => {

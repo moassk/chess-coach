@@ -6,7 +6,8 @@ import { isMistake } from '../gameReview';
 import { confirmedThreats, readHisMove } from '../hisMove';
 import { describeMove, type AnalyzedMove } from '../moves';
 import { mine, yours, by } from '../pieceText';
-import type { Threatened } from '../threats';
+import { isThreat } from '../stops';
+import { mateThreats, type Mate, type Threatened } from '../threats';
 import { winChance } from '../winChance';
 import { moveBenefits, type MoveBenefit } from './benefit';
 import { say, type Say, type TalkGame } from './game';
@@ -72,6 +73,10 @@ export function threatsBefore(game: TalkGame, ply: number): Threatened[] {
   return confirmedThreats(position, game.lines[ply] ?? [], game.passes[ply] ?? null);
 }
 
+/** كش المات الذي كان المدرب يهدد به قبل نقلتك، من الرقعة. */
+export const mateBefore = (game: TalkGame, ply: number): Mate | null =>
+  mateThreats(new Scene(moveAt(game, ply).fenBefore))[0] ?? null;
+
 /** «الأفضل كان الحصان إلى d5: يهدد وزيري على b6.» */
 function bestMove(game: TalkGame, ply: number, variant: number): Say {
   const { bestSan, bestUci } = moveAt(game, ply);
@@ -90,16 +95,18 @@ function chances({ chanceBefore, chanceAfter }: AnalyzedMove, variant: number): 
   );
 }
 
-/** قطعة لك يهددها أقوى رد على نقلتك، مثبتة على الرقعة بعد الرد. */
+/** ما يهدده أقوى رد على نقلتك، مثبتة على الرقعة بعد الرد. */
 function threatOfReply(game: TalkGame, ply: number): ReplyThreat | null {
   const [line] = game.lines[ply + 1] ?? [];
   const uci = line?.pv[0];
   if (!line || !uci) return null;
   const position = new Scene(moveAt(game, ply).fenAfter);
   const piece = position.at(uci.slice(0, 2));
-  const threat = moveBenefits(position, uci, line).find((benefit) => benefit.kind === 'threatens');
-  if (!piece || threat?.kind !== 'threatens') return null;
-  return { mover: { ...piece, square: uci.slice(2, 4) }, target: threat.target };
+  const benefits = moveBenefits(position, uci, line);
+  const mate = benefits.some(({ kind }) => kind === 'threatens-mate');
+  const threat = benefits.find((benefit) => benefit.kind === 'threatens');
+  const target = mate ? 'mate' : threat?.kind === 'threatens' ? threat.target : null;
+  return piece && target && { mover: { ...piece, square: uci.slice(2, 4) }, target };
 }
 
 const isMissed = ({ kind }: Finding) => kind.startsWith('missed-');
@@ -110,11 +117,15 @@ function yourMistake(game: TalkGame, ply: number, variant: number): Say[] {
   const sayings: Say[] = [];
   if (finding?.kind === 'reply') {
     const threat = threatOfReply(game, ply);
-    const focus = threat ? [...finding.focus, threat.target.square] : finding.focus;
+    const target = threat && threat.target !== 'mate' ? [threat.target.square] : [];
+    const focus = [...finding.focus, ...target];
     sayings.push(say(noReason(finding, threat, variant), focus));
   } else if (finding) sayings.push(say(abuSalehSays(finding, variant), finding.focus));
+  const mate = mateBefore(game, ply);
   const [threat] = threatsBefore(game, ply);
-  if (threat && finding?.kind !== 'ignored-threat') {
+  if (mate && finding?.kind !== 'ignored-mate') {
+    sayings.push(say(`وقبلها كنت أهدد بكش مات: ${describeMove(mate.san)}.`));
+  } else if (!mate && threat && finding?.kind !== 'ignored-threat') {
     const { attacker, piece } = threat;
     const was = by(attacker, 'كان يهدد', 'كانت تهدد');
     sayings.push(say(`وقبلها ${mine(attacker)} ${was} ${yours(piece)}.`));
@@ -146,10 +157,15 @@ function hisMove(game: TalkGame, ply: number, variant: number): Say[] {
   const now = game.lines[ply + 1] ?? [];
   const input = { fenBefore: move.fenBefore, uci: move.uci, yours: previous, now };
   const did = readHisMove({ ...input, ifPass: game.passes[ply + 1] ?? null });
-  const isUrgent = did.kind === 'threat' || did.kind === 'took' || did.kind === 'checked';
+  const isUrgent = isThreat(did) || did.kind === 'took' || did.kind === 'checked';
   const pool = move.label === 'good' ? NO_REASON.hisGood : NO_REASON.hisBest;
   const action = () => {
     if (new Scene(move.fenAfter).isCheckmate) return say(rotate(['كش مات.', 'وهذا كش مات.'], variant), did.focus);
+    if (did.kind === 'mate-threat') {
+      const move = describeMove(did.threats[0]?.san ?? '');
+      const words = [`هنا أهدد بكش مات في نقلة: ${move}.`, `ملكك في خطر: ${move}، كش مات لو تركتني.`];
+      return say(rotate(words, variant), did.focus);
+    }
     if (did.kind === 'threat') {
       const { attacker, target } = did;
       const threatens = `${mine(attacker)} ${by(attacker, 'صار يهدد', 'صارت تهدد')} ${yours(target)}.`;

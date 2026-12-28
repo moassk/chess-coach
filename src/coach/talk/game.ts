@@ -36,12 +36,12 @@ interface PlayedMove {
 
 /**
  * FEN الذي يُحلَّل «لو مرّرت دورك» بعد نقلة خصمك هذه، أو null إذا لا نحتاجه: يحتاجه إذا كانت لك قطعة
- * مهددة، أو كانت نقلته بلا سبب ظاهر. yours نقلتك التي قبلها.
+ * مهددة، أو كانت نقلته بلا سبب ظاهر. تهديد الكش مات تثبته الرقعة، فلا يحتاجه. yours نقلتك التي قبلها.
  */
 export function passNeededAfter(his: PlayedMove, yours: PlayedMove | null): string | null {
   const position = new Scene(his.fenAfter);
   const idle = position.pass();
-  if (!idle) return null;
+  if (!idle || idle.matesInOne) return null;
   const needed = threatenedPieces(position).length > 0 || passPosition({ ...his, yours }) !== null;
   return needed ? idle.fen : null;
 }

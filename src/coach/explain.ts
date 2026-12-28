@@ -6,6 +6,7 @@ import { factsOf, lostMore, missedMore, PIECE, type MoveLines, type Facts } from
 import type { Finding, MistakeReason, ReasonKind } from './findings';
 import { ignoredThreat, losingTrade, missedGain, strongestReply } from './material';
 import { reportWords } from './reportWords';
+import { mateThreats } from './threats';
 import { winChance } from './winChance';
 
 export type { ReasonKind } from './findings';
@@ -40,6 +41,15 @@ function stalemated({ after, best }: Facts): MistakeReason | null {
   const wasAhead = winChance(best.score) - winChance({ cp: 0 }) >= LIMITS.weak;
   if (!after.isStalemate || !wasAhead) return null;
   return { kind: 'stalemated', focus: [kingOf(after, after.turn)] };
+}
+
+/** تركت تهديد الكش مات: النقلة نفسها كانت عنده قبل نقلتك وبعدها، والأفضل يوقفها. */
+function ignoredMate({ before, after, best }: Facts): MistakeReason | null {
+  if ('mate' in best.score && best.score.mate < 0) return null;
+  const now = new Set(after.matingMoves().map(({ uci }) => uci));
+  const threat = mateThreats(before).find(({ uci }) => now.has(uci));
+  if (!threat) return null;
+  return { kind: 'ignored-mate', threat, focus: [kingOf(after, before.turn)] };
 }
 
 function allowedMate({ after, best, reply }: Facts): MistakeReason | null {
@@ -167,6 +177,7 @@ function missedAttack(facts: Facts): MistakeReason | null {
 /** بالأولوية: الأخطر أولًا، والأدق قبل الأعم. */
 const TEMPLATES = [
   stalemated,
+  ignoredMate,
   allowedMate,
   missedMate,
   hungPiece,

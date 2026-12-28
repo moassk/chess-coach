@@ -3,6 +3,8 @@ import { ANSWER_AFTER_MS } from '../../src/coach/trainer';
 import type { GameRecord } from '../../src/data/records';
 import { analysesOf, longGame, USER_B } from '../games';
 import {
+  MATE_MOVES,
+  MATE_SCRIPT,
   playMove,
   QUIET_MOVES,
   QUIET_SCRIPT,
@@ -36,6 +38,60 @@ async function openThreat(page: Page): Promise<void> {
   await setOpponent(page, THREAT_SCRIPT);
   await openScreen(page, '/play/training');
 }
+
+test.describe('تهديد كش مات', () => {
+  test.use({ storageState: savedState({ welcomed: true }, [trainingGame(MATE_MOVES)]) });
+
+  test('يسأل عن ملكك، والجواب على مربع المات، ونقلة ما توقفه ترجع', async ({ page }, info) => {
+    const errors = watchErrors(page);
+    // الرد يُطلب مع النقلة التي رجعت أيضًا
+    await setOpponent(page, { ...MATE_SCRIPT, replies: ['f8c5', 'h4e7', 'h4e7'] });
+    await openScreen(page, '/play/training');
+    const board = await page.locator('.board').boundingBox();
+    await playMove(page, 'b1d2');
+    await expect(says(page)).toHaveText('انتبه لملكك. من وين أهدد بكش مات؟');
+    await expect(more(page)).toHaveText('اضغط القطعة أو المربع');
+    await expect(focused(page)).toHaveCount(0);
+    expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+    await page.screenshot({ path: `screenshots/${info.project.name}/training-mate.png` });
+
+    await answer(page, 'e8');
+    await expect(says(page)).toHaveText('مو من هنا. دوّر كش لي ما لملكك منه مهرب.');
+    await square(page, 'f2').click();
+    await expect(says(page)).toHaveText('صح عليك. من هنا أهدد بكش مات.');
+    await expect(focused(page)).toHaveAttribute('data-square', 'f2');
+    await button(page, 'ليش؟').click();
+    await expect(says(page)).toHaveText('لو تركتني: الوزير إلى f2، كش مات.');
+    await expect(focused(page)).toHaveCount(2);
+
+    await playMove(page, 'a2a3');
+    await expect(says(page)).toHaveText('كنت أهدد بكش مات في نقلة، وما وقفته: الوزير إلى f2.');
+    await expect(more(page)).toHaveText('جرّب غيرها.');
+    await playMove(page, 'g2g3');
+    await expect.poll(async () => (await savedTraining(page))?.moves.length).toBe(8);
+    expect((await savedTraining(page))?.training).toEqual({
+      stops: [
+        { kind: 'threat', n: 4, returned: [] },
+        { kind: 'loss', n: 4, returned: ['a2a3'] },
+      ],
+      questions: [{ n: 4, right: true, wrongTaps: 1 }],
+    });
+    expect(await page.locator('.board').boundingBox()).toEqual(board);
+    expect(errors).toEqual([]);
+  });
+
+  test('«وش أسوي؟»: أول سؤال هو المات، ومعه الخطوات', async ({ page }) => {
+    await setOpponent(page, MATE_SCRIPT);
+    await openScreen(page, '/play/training');
+    await playMove(page, 'b1d2');
+    await expect(says(page)).toHaveText(/كش مات/);
+    await button(page, 'وش أسوي؟').click();
+    await expect(page.locator('.step--current')).toContainText('فيه تهديد عليّ؟');
+    await expect(says(page)).toHaveText('انتبه لملكك. من وين أهدد بكش مات؟');
+    await button(page, 'ليش؟').click();
+    await expect(says(page)).toHaveText('الوزير إلى f2، كش مات لو تركتني. وقّفه قبل أي خطة.');
+  });
+});
 
 test.describe('المباراة', () => {
   test.use({ storageState: savedState({ welcomed: true }, [trainingGame(THREAT_MOVES)]) });

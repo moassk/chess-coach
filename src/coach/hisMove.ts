@@ -2,8 +2,8 @@ import { Scene, valueOf, type ScenePiece } from '../engine/scene';
 import type { PositionLines } from '../engine/stockfish/lines';
 import { LIMITS } from './classify';
 import { follow, PIECE, REAL_GAIN } from './facts';
-import type { HisMove, Threat, ThreatCost } from './findings';
-import { threatenedPieces, type Threatened } from './threats';
+import type { HisMove, MateThreat, Threat, ThreatCost } from './findings';
+import { mateThreats, threatenedPieces, type Mate, type Threatened } from './threats';
 import { winChance } from './winChance';
 
 /** نقلة الخصم، والموقف بعدها والدور لك. */
@@ -44,11 +44,11 @@ function newlyThreatened({ was, now }: Pick<Scenes, 'was' | 'now'>): ScenePiece[
 
 /**
  * الموقف الذي يحتاج المدرب تحليله «لو مرّرت دورك»، أو null إذا لا يحتاجه.
- * يحتاجه لتأكيد تهديد ظهر على الرقعة، أو للقول إن النقلة هادية.
+ * يحتاجه لتأكيد تهديد ظهر على الرقعة، أو للقول إن النقلة هادية. وتهديد الكش مات تثبته الرقعة.
  */
 export function passPosition(input: Pick<HisMoveInput, 'fenBefore' | 'uci' | 'yours'>): string | null {
   const scenes = scenesOf(input);
-  if (!scenes.idle) return null;
+  if (!scenes.idle || scenes.idle.matesInOne) return null;
   const needed = newlyThreatened(scenes).length > 0 || !boardFact(scenes, input.yours);
   return needed ? scenes.idle.fen : null;
 }
@@ -110,6 +110,35 @@ export function confirmedThreats(
   return threats
     .map((threat) => (isFirst(threat) && attacker ? { ...threat, attacker } : threat))
     .sort((a, b) => Number(isFirst(b)) - Number(isFirst(a)));
+}
+
+/** كل ما يهددك به الخصم الآن. */
+export interface Danger {
+  mates: Mate[];
+  /** يؤكدها المحرك */
+  pieces: Threatened[];
+  /**
+   * لا تهديد: فُحصت القطع والمات معًا، وتمرير دورك لا يكلّفك في المحرك. عندها فقط نقول «ما فيه تهديد
+   * عليك». وبدونها وبدون تهديد مؤكد لا ننفي ولا نثبت.
+   */
+  none: boolean;
+}
+
+export function dangerOf(
+  position: Scene,
+  now: PositionLines,
+  ifPass: PositionLines | null,
+): Danger {
+  const mates = mateThreats(position);
+  const pieces = confirmedThreats(position, now, ifPass);
+  const [best] = now;
+  const [free] = ifPass ?? [];
+  const isFree =
+    best !== undefined &&
+    free !== undefined &&
+    !('mate' in free.score && free.score.mate > 0) &&
+    winChance(best.score) - (100 - winChance(free.score)) < LIMITS.mistake;
+  return { mates, pieces, none: isFree && mates.length + threatenedPieces(position).length === 0 };
 }
 
 /** تهديد جديد على قطعة، يؤكده المحرك. */
@@ -195,12 +224,21 @@ function quiet({ now, idle, to }: Scenes, { now: lines, ifPass }: HisMoveInput):
   return drop < LIMITS.mistake && gain !== null && gain <= 0 ? { kind: 'quiet', focus: [] } : null;
 }
 
+/** جديدًا كان أو من قبل: ما زال أهم شيء على الرقعة. */
+function findMateThreat({ now }: Scenes): MateThreat | null {
+  const threats = mateThreats(now);
+  const [first] = threats;
+  return first ? { kind: 'mate-threat', threats, focus: [first.attacker.square, first.to] } : null;
+}
+
 /**
- * أهم ما نثبته عن نقلته، بالأولوية. unclear إذا لم يثبت شيء.
+ * أهم ما نثبته عن نقلته، بالأولوية. unclear إذا لم يثبت شيء. تهديد الكش مات يسبق كل شيء.
  * الأكل يسبق التهديد، لأن الرد عليه أوضح. ويُذكر التهديد معه إذا لم تقدر ترد.
  */
 export function readHisMove(input: HisMoveInput): HisMove {
   const scenes = scenesOf(input);
+  const mate = findMateThreat(scenes);
+  if (mate) return mate;
   const threat = findThreat(scenes, input);
   const fact = boardFact(scenes, input.yours);
   if (fact?.kind === 'took') return { ...fact, threat: fact.canRetake ? null : threat };

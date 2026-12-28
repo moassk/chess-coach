@@ -95,6 +95,10 @@ export class ThinkSession {
 
   #tap(square: string): ThinkState | null {
     const { think, threats } = this.#input;
+    if (think.step === 1 && think.mates.length > 0) {
+      const isRight = think.mates.some(({ attacker, to }) => [attacker.square, to].includes(square));
+      return isRight ? this.#endMate(square) : this.#wrong(THINK_WORDS.wrongMate);
+    }
     if (think.step === 1) {
       const threat = threats.find(({ piece }) => piece.square === square);
       return threat ? this.#endThreat(threat, true) : this.#wrong(() => this.#hintThreat());
@@ -129,6 +133,7 @@ export class ThinkSession {
 
   #reveal(): ThinkState {
     const { think, threats } = this.#input;
+    if (think.step === 1 && think.mates.length > 0) return this.#endMate(null);
     if (think.step === 1) {
       const [threat] = threats;
       return threat ? this.#endThreat(threat, false) : this.#state;
@@ -166,6 +171,16 @@ export class ThinkSession {
     return { text: THREAT_WORDS.wrong({ attacker: threat.attacker }).text };
   }
 
+  /** right: المربع الصحيح الذي ضغطته. null: غلطتان أو «ليش؟»، فيكشف النقلة. */
+  #endMate(right: string | null): ThinkState {
+    const { think } = this.#input;
+    const [mate] = think.step === 1 ? think.mates : [];
+    if (!mate) return this.#state;
+    this.#result = { right: right !== null, wrongTaps: this.#wrongTaps };
+    if (right) return this.#end(THINK_WORDS.rightMate(), 'نعم', [right]);
+    return this.#end(THINK_WORDS.mate(mate), 'نعم', [mate.attacker.square, mate.to]);
+  }
+
   #endThreat({ piece, attacker }: Threatened, right: boolean): ThinkState {
     this.#result = { right, wrongTaps: this.#wrongTaps };
     return this.#end(THINK_WORDS.threat({ target: piece, attacker }, right), 'نعم', [piece.square]);
@@ -180,11 +195,14 @@ export class ThinkSession {
   }
 
   #view(answer: string): ThinkView {
+    const { think } = this.#input;
+    const isSafe = think.step !== 1 && think.safe;
     const steps = QUESTIONS.map((question, i) => {
       const number = i + 1;
       if (number === this.#step) return { question, answer };
       if (number > this.#step) return { question, answer: '' };
-      return { question, answer: number === 3 ? (this.#chosen[0]?.piece.square ?? '') : 'لا' };
+      if (number === 3) return { question, answer: this.#chosen[0]?.piece.square ?? '' };
+      return { question, answer: number === 2 || isSafe ? 'لا' : 'مو أكيد' };
     });
     const chosen = this.#step === 4 ? (this.#chosen[0]?.piece.square ?? null) : null;
     return { steps, current: this.#step, chosen };

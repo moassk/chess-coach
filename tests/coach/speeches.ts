@@ -1,21 +1,30 @@
 import {
   abuSalehExplains,
   abuSalehSays,
+  askedWords,
   BEFORE_FIRST_MOVE,
   MATE_HINT,
   THINK_WORDS,
-  THREAT_WORDS,
   TRAINING_WORDS,
   type Speech,
 } from '../../src/coach/abuSaleh';
+import { isThreat, type AskedThreat } from '../../src/coach/stops';
 import type { HisMove } from '../../src/coach/findings';
 import type { Benefit, Improvement } from '../../src/coach/improve';
 import type { PieceCode } from '../../src/engine/fen';
 import type { ScenePiece } from '../../src/engine/scene';
-import { allFindings } from './findings';
+import { allFindings, MATE } from './findings';
 
-const HIS = new Set(['threat', 'took', 'checked', 'escaped', 'he-castled', 'he-developed', 'quiet', 'unclear']);
+const HIS = new Set(['mate-threat', 'threat', 'took', 'checked', 'escaped', 'he-castled', 'he-developed', 'quiet', 'unclear']);
 const piece = (kind: PieceCode): ScenePiece => ({ kind, square: 'd4', color: 'w' });
+
+const improvement = (kind: PieceCode): Improvement => ({
+  piece: piece(kind),
+  to: 'e5',
+  moves: 3,
+  sleeping: true,
+  benefits: [{ kind: 'open-file' }],
+});
 
 function improvementSpeeches(): Speech[] {
   const benefits: Benefit[] = [
@@ -32,12 +41,12 @@ function improvementSpeeches(): Speech[] {
       return benefits
         .filter((benefit) => benefit.kind !== 'open-file' || kind === 'r')
         .flatMap((benefit) => {
-          const improvement: Improvement = { ...base, benefits: [benefit] };
+          const found: Improvement = { ...base, benefits: [benefit] };
           return [
-            THINK_WORDS.whereTo(improvement),
-            THINK_WORDS.right(improvement),
-            THINK_WORDS.place(improvement),
-            THINK_WORDS.lookAt(improvement),
+            THINK_WORDS.whereTo(found),
+            THINK_WORDS.right(found),
+            THINK_WORDS.place(found),
+            THINK_WORDS.lookAt(found),
           ];
         });
     }),
@@ -53,8 +62,8 @@ export function allSpeeches(): Speech[] {
     ),
     ...findings.filter(({ kind }) => HIS.has(kind)).map((move) => abuSalehExplains(move as HisMove)),
     ...findings
-      .filter((finding) => finding.kind === 'threat')
-      .flatMap((threat) => Object.values(THREAT_WORDS).map((say) => say(threat))),
+      .filter((finding) => isThreat(finding as HisMove))
+      .flatMap((threat) => Object.values(askedWords(threat as AskedThreat)).map((say) => say())),
     ...improvementSpeeches(),
     ...findings
       .filter((finding) => finding.kind === 'threat')
@@ -68,10 +77,17 @@ export function allSpeeches(): Speech[] {
     THINK_WORDS.inCheck(),
     THINK_WORDS.wrongTarget(),
     THINK_WORDS.fairPlace(),
-    THINK_WORDS.ask({ step: 1, targets: [] }),
-    THINK_WORDS.ask({ step: 2, targets: [], back: false }),
-    THINK_WORDS.ask({ step: 2, targets: [], back: true }),
-    THINK_WORDS.ask({ step: 3, improvements: [] }),
+    THINK_WORDS.ask({ step: 1, mates: [], targets: [] }),
+    THINK_WORDS.ask({ step: 1, mates: [MATE], targets: [] }),
+    THINK_WORDS.mate(MATE),
+    THINK_WORDS.rightMate(),
+    THINK_WORDS.wrongMate(),
+    ...[true, false].flatMap((safe) => [
+      THINK_WORDS.ask({ step: 2, targets: [], back: false, safe }),
+      THINK_WORDS.ask({ step: 2, targets: [], back: true, safe }),
+      THINK_WORDS.ask({ step: 3, improvements: [], safe }),
+      THINK_WORDS.ask({ step: 3, improvements: [improvement('r')], safe }),
+    ]),
     THINK_WORDS.wrongPiece(),
     THINK_WORDS.wrongPlace(),
     MATE_HINT,

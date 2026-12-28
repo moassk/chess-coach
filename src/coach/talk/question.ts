@@ -4,12 +4,13 @@ import { abuSalehSays } from '../abuSaleh';
 import { judgeMove } from '../classify';
 import { findMistake } from '../explain';
 import type { Finding, MistakeReason } from '../findings';
+import { describeMove } from '../moves';
 import { isLoss } from '../yourMove';
 import { by, mine, yourName, yours } from '../pieceText';
-import { threatenedPieces } from '../threats';
+import { mateThreats, threatenedPieces, type Threatened } from '../threats';
 import { moveBenefits } from './benefit';
 import { say, type Say, type TalkGame } from './game';
-import { findingAt, moveAt, threatsBefore } from './moveTalk';
+import { findingAt, mateBefore, moveAt, threatsBefore } from './moveTalk';
 import { benefitPhrase, missedHint, rotate, VOICES } from './words';
 
 /** جوابك على «وش كان في بالك؟». skip: تخطّيت السؤال. */
@@ -67,6 +68,8 @@ function attackedBy(before: Scene, after: Scene, uci: string): Say | null {
   const taken = before.captured(uci);
   if (taken) return say(`فعلًا، أخذت ${mine(taken)}.`, [to]);
   if (after.isCheck) return say('فعلًا، نقلتك كش على ملكي.', [to]);
+  const [mate] = mateThreats(after);
+  if (mate) return say('فعلًا، نقلتك تهدد بكش مات في نقلة.', [to]);
   const next = after.pass();
   const mover = after.at(to);
   if (!next || !mover) return null;
@@ -80,17 +83,36 @@ function attackedBy(before: Scene, after: Scene, uci: string): Say | null {
   return say(`فعلًا، ${yours(mover)} ${by(mover, 'يهاجم', 'تهاجم')} ${mine(target)}.`, [target.square]);
 }
 
+const IN_CHECK = 'ملكك كان في كش، وهذا أول شي ترد عليه.';
+
 /** رد المدرب على جوابك، من الموقف وحده. لا يوافق على شيء غير صحيح. */
 function reaction(game: TalkGame, ply: number, intent: Intent, variant: number): Say {
   const { fenBefore, uci } = moveAt(game, ply);
   const before = new Scene(fenBefore);
   const after = before.after(uci);
   if (!after) throw new Error(`نقلة غير قانونية: ${uci}`);
+  const mate = mateBefore(game, ply);
   const [threat] = threatsBefore(game, ply);
+  // على الرقعة مهددة والمحرك ما أكدها: لا ننفي ولا نقول إنها السبب
+  const [attacked] = threat ? [] : threatenedPieces(before);
+  const attackedSay = ({ attacker, piece }: Threatened, wanted: boolean): Say => {
+    const attacks = `${mine(attacker)} ${by(attacker, 'كان يهاجم', 'كانت تهاجم')} ${yours(piece)}`;
+    const missed = wanted ? `، ونقلتك ما ${by(piece, 'حمته', 'حمتها')}` : '';
+    const tail = game.passes[ply]?.length ? ' بس هذا ما كان أهم شي هنا.' : '';
+    return say(`${attacks}${missed}.${tail}`, [piece.square]);
+  };
   switch (intent) {
     case 'protect': {
+      if (mate) {
+        const isStopped = !after.matesInOne;
+        return isStopped
+          ? say('فعلًا، حميت ملكك: كنت أهدد بكش مات، ووقفته.')
+          : say('اللي احتاج حماية هو ملكك، ونقلتك ما حمته: كنت أهدد بكش مات.');
+      }
       const found = protectedBy(before, after, uci);
       if (found) return found;
+      if (before.isCheck) return say(IN_CHECK);
+      if (attacked) return attackedSay(attacked, true);
       if (!threat) return say('أفهمك، لكن ما لقيت قطعة لك احتاجت حماية هنا.');
       const { piece } = threat;
       return say(
@@ -109,6 +131,11 @@ function reaction(game: TalkGame, ply: number, intent: Intent, variant: number):
         )
       );
     case 'missed-threat': {
+      if (mate) {
+        const { attacker, to, san } = mate;
+        return say(`تصير. كنت أهدد بكش مات: ${describeMove(san)}.`, [attacker.square, to]);
+      }
+      if (before.isCheck) return say(IN_CHECK);
       if (threat) {
         const { attacker, piece } = threat;
         return say(
@@ -116,10 +143,12 @@ function reaction(game: TalkGame, ply: number, intent: Intent, variant: number):
           [piece.square],
         );
       }
+      if (attacked) return attackedSay(attacked, false);
       const finding = findingAt(game, ply);
-      if (finding && isLoss(finding)) return say('ما كنت أهددك قبلها. المشكلة طلعت بعد نقلتك.');
-      if (finding && finding.kind !== 'reply') return say('ما كنت أهددك هنا. اللي فاتك فرصة لك.');
-      return say('ما لقيت تهديد أكيد عليك قبلها.');
+      const none = 'ما لقيت تهديد أكيد عليك قبلها.';
+      if (finding && isLoss(finding)) return say(`${none} المشكلة طلعت بعد نقلتك.`);
+      if (finding && finding.kind !== 'reply') return say(`${none} اللي فاتك فرصة لك.`);
+      return say(none);
     }
     case 'unsure':
     case 'skip':
@@ -152,6 +181,10 @@ export function reply(game: TalkGame, ply: number, intent: Intent, variant: numb
   // رده سمّى التهديد نفسه، فلا نعيده
   const isSaid =
     finding?.kind === 'ignored-threat' && finding.lost.square === threat?.piece.square;
+  if (intent === 'missed-threat' && finding?.kind === 'ignored-mate') {
+    const still = say('وبعد نقلتك ما زال كش المات عندي.', finding.focus);
+    return [reaction(game, ply, intent, variant), still, tryPrompt(game, variant)];
+  }
   return [
     reaction(game, ply, intent, variant),
     isSaid

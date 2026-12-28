@@ -2,6 +2,8 @@ import type { PieceCode } from '../engine/fen';
 import { Scene, valueOf, type ScenePiece } from '../engine/scene';
 import type { PositionLines } from '../engine/stockfish/lines';
 import { LIMITS } from './classify';
+import type { Danger } from './hisMove';
+import type { Mate } from './threats';
 import { winChance } from './winChance';
 
 /** نقلات القطعة 3 أو أقل: عندها فقط نقول «نايمة». */
@@ -92,25 +94,27 @@ export function improvements(position: Scene, lines: PositionLines): Improvement
   });
 }
 
-/** أسئلة «وش أسوي؟» بالترتيب. تقف عند أول سؤال له جواب. */
+/** أسئلة «وش أسوي؟» بالترتيب. تقف عند أول سؤال له جواب. safe: نقدر نقول «ما فيه تهديد عليك». */
 export type Think =
-  /** قطعك المهددة. أي واحدة جواب صحيح */
-  | { step: 1; targets: ScenePiece[] }
+  /** يهدد بكش مات، أو قطعك المهددة. أي واحدة جواب صحيح */
+  | { step: 1; mates: Mate[]; targets: ScenePiece[] }
   /** قطعه التي تقدر تاخذها. back: القطعة التي أكلت لك للتو، فهي رد وليست أكلًا مجانيًا */
-  | { step: 2; targets: ScenePiece[]; back: boolean }
-  | { step: 3; improvements: Improvement[] };
+  | { step: 2; targets: ScenePiece[]; back: boolean; safe: boolean }
+  | { step: 3; improvements: Improvement[]; safe: boolean };
 
 /**
- * wide تحليل الموقف بـ WIDE_LIMIT، وthreatened قطعك المهددة الآن، وtakenOn المربع الذي أكل عليه للتو.
+ * wide تحليل الموقف بـ WIDE_LIMIT، وdanger ما يهددك به الآن، وtakenOn المربع الذي أكل عليه للتو.
  * الأكل المجاني: يكسب 2 أو أكثر على الرقعة، والمحرك يراه قريبًا من الأفضل.
  */
 export function thinkAbout(
   position: Scene,
   wide: PositionLines,
-  threatened: ScenePiece[],
+  { mates, pieces, none: safe }: Danger,
   takenOn: string | null = null,
 ): Think {
-  if (threatened.length > 0) return { step: 1, targets: threatened };
+  if (mates.length + pieces.length > 0) {
+    return { step: 1, mates, targets: pieces.map(({ piece }) => piece) };
+  }
   const [best] = wide;
   const free = wide.flatMap(({ score, pv: [uci] }) => {
     const target = uci ? position.captured(uci) : null;
@@ -122,6 +126,6 @@ export function thinkAbout(
     ({ square }, i) => free.findIndex((other) => other.square === square) === i,
   );
   const back = targets.every(({ square }) => square === takenOn);
-  if (targets.length > 0) return { step: 2, targets, back };
-  return { step: 3, improvements: improvements(position, wide) };
+  if (targets.length > 0) return { step: 2, targets, back, safe };
+  return { step: 3, improvements: improvements(position, wide), safe };
 }

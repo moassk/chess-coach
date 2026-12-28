@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Side } from '../../src/coach/moves';
-import { threatenedPieces } from '../../src/coach/threats';
+import { mateThreats, threatenedPieces } from '../../src/coach/threats';
 import { ANSWER_AFTER_MS } from '../../src/coach/trainer';
 import type { GameRecord } from '../../src/data/records';
 import { parseFen } from '../../src/engine/fen';
@@ -71,6 +71,10 @@ async function settle(page: Page, player: Side): Promise<'turn' | 'over'> {
   return state ?? 'over';
 }
 
+const WRONG = /^مو (هذي|من هنا)/;
+/** ينفي التهديد: ممنوع والمات موجود. */
+const DENIES = /ما فيه تهديد|ما أهدد|ما لقيت تهديد|هادية/;
+
 /** اللاعب الآلي: يلعب على الشاشة، ويجرّب في كل توقف الغلط والصح، ويسجل كل ما قيل. */
 class Player {
   readonly heard: string[] = [];
@@ -109,6 +113,9 @@ class Player {
   async listen(): Promise<string> {
     const text = await said(this.#page);
     this.heard.push(text);
+    if (DENIES.test(text) && mateThreats(new Scene(await fenOf(this.#page))).length > 0) {
+      this.wrong.push(`ينفي التهديد وفيه كش مات: ${text}`);
+    }
     // «قلعتك على d8 تمسك عمود مفتوح»: مكان يقترحه في «وش أسوي؟»، و«جرّب غيرها» عن نقلة رجعت
     const isPlan = /تمسك عمود مفتوح/.test(text);
     const isBack = (await this.#page.locator('.speech-more').textContent()) === 'جرّب غيرها.';
@@ -138,7 +145,11 @@ class Player {
     // يقرأ السؤال أولًا: الضغطة التي تصل معه لا تُحسب
     await this.#page.waitForTimeout(ANSWER_AFTER_MS);
     const scene = new Scene(await fenOf(this.#page));
-    const right = threatenedPieces(scene).map(({ piece }) => piece.square);
+    const mates = mateThreats(scene).flatMap(({ attacker, to }) => [attacker.square, to]);
+    if (mates.length > 0) this.did.push('سؤال كش مات');
+    // تهديد المات يسبق غيره، وجوابه قطعته أو مربعه
+    const right =
+      mates.length > 0 ? mates : threatenedPieces(scene).map(({ piece }) => piece.square);
     const others = (await this.#squaresOf('mine')).filter((name) => !right.includes(name));
     const way = (this.#firstWay + this.times('سؤال')) % 4;
     this.did.push('سؤال');
@@ -147,10 +158,10 @@ class Player {
       this.did.push('ليش وسط السؤال');
     } else {
       if (way !== 1) {
-        expect(await this.#tap(this.pick(others))).toMatch(/^مو هذي/);
+        expect(await this.#tap(this.pick(others))).toMatch(WRONG);
         this.did.push('جواب غلط');
       }
-      if (way === 2) expect(await this.#tap(this.pick(others))).not.toMatch(/^مو هذي/);
+      if (way === 2) expect(await this.#tap(this.pick(others))).not.toMatch(WRONG);
       // بعض المهددة كانت مهددة من قبل، فقد لا تكون هي الجواب
       for (const name of way === 2 ? [] : right) {
         if (/^صح عليك/.test(await this.#tap(name))) {
@@ -164,7 +175,8 @@ class Player {
     await this.listen();
   }
 
-  isAsked = async (): Promise<boolean> => /وش أهدد الحين|^مو هذي/.test(await said(this.#page));
+  isAsked = async (): Promise<boolean> =>
+    /وش أهدد الحين|من وين أهدد|^مو (هذي|من هنا)/.test(await said(this.#page));
 
   /** «وش أسوي؟» إلى الجواب، مرة بالضغط على الرقعة ومرة بـ«ليش؟». */
   async think(): Promise<void> {

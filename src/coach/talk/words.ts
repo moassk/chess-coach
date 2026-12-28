@@ -35,6 +35,10 @@ export function benefitPhrase(benefit: MoveBenefit, mover: ScenePiece): string {
       return benefit.moved
         ? verb('يطلع من التهديد', 'تطلع من التهديد')
         : `${verb('ينقذ', 'تنقذ')} ${yours(benefit.piece)} من التهديد`;
+    case 'stops-mate':
+      return verb('يوقف كش المات', 'توقف كش المات');
+    case 'threatens-mate':
+      return verb('يهدد بكش مات', 'تهدد بكش مات');
     case 'threatens':
       return `${verb('يهدد', 'تهدد')} ${mine(benefit.target)}`;
     case 'checks':
@@ -91,6 +95,10 @@ export function praise(benefit: MoveBenefit, mover: ScenePiece, variant: number)
         benefit.moved ? '$1 $2' : '$&',
       );
     }
+    case 'stops-mate':
+      return say('وقفت كش المات اللي كنت أهدد فيه.', 'زين، شفت تهديد الكش مات ووقفته.');
+    case 'threatens-mate':
+      return say('نقلتك تهدد بكش مات في نقلة.', 'زين. صرت تهدد بكش مات.');
     case 'threatens':
       return say(
         `${yours(mover)} ${by(mover, 'صار يهدد', 'صارت تهدد')} ${mine(benefit.target)}.`,
@@ -138,10 +146,10 @@ export const QUIET = [
   'هنا ما كنت أهدد شي.',
 ];
 
-/** قطعة لك يهددها أقوى رد عنده، والقطعة التي تهددها. */
+/** ما يهدده أقوى رد عنده: قطعة لك، أو كش مات. mover القطعة التي تلعبه. */
 export interface ReplyThreat {
   mover: ScenePiece;
-  target: ScenePiece;
+  target: ScenePiece | 'mate';
 }
 
 /** لا سبب مثبت للخطأ: أقوى رد معلومة، وليس سببًا. */
@@ -153,7 +161,9 @@ export function noReason(
   const notes = [
     check && { mate: 'كش مات', check: 'كش' }[check],
     capture && `${by(capture.taker, 'ياخذ', 'تاخذ')} ${yourName(capture.lost)}`,
-    !capture && threat && `${by(threat.mover, 'ويهدد', 'وتهدد')} ${yours(threat.target)}`,
+    !capture &&
+      threat &&
+      `${by(threat.mover, 'ويهدد', 'وتهدد')} ${threat.target === 'mate' ? 'بكش مات' : yours(threat.target)}`,
   ].filter(Boolean);
   const reply = [describeMove(san), ...notes].join('، ');
   return rotate(
@@ -198,6 +208,8 @@ export function ownMistake(finding: MistakeReason): string | null {
       const { lost, attacker } = finding;
       return `ما انتبهت: ${mine(lost)} ${was(lost)} ${by(lost, 'مهدد', 'مهددة')} من ${yours(attacker)}.`;
     }
+    case 'ignored-mate':
+      return 'ما انتبهت: كنت تهدد بكش مات في نقلة، وما وقفته.';
     case 'allowed-mate':
       return `غلطت: سمحت لك بكش مات في ${movesText(finding.mate)}.`;
     case 'missed-mate':

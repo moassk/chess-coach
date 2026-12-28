@@ -6,21 +6,24 @@ import { provenMate } from './explain';
 import type { MoveLines } from './facts';
 import type { CoachFinding, HisMove, MistakeReason, YourMove } from './findings';
 import { readHisMove, type HisMoveInput } from './hisMove';
+import { isThreat } from './stops';
 import { winChance } from './winChance';
 import { hasOpportunity, readYourMove, stillTrue } from './yourMove';
 
 /** «هادي» يتكلم في المهم فقط، و«يسولف» مع كل نقلة. التوقفات نفسها في الاثنين. */
 export type Chattiness = 'calm' | 'chatty';
 
-/** ما يقوله «هادي»: تهديد، كش، تبييت، أكل مجاني، وسبب الخطأ. */
+/** ما يقوله «هادي»: تهديد على ملكك أو قطعة، كش، تبييت، أكل مجاني، وسبب الخطأ. */
 const CALM: ReadonlySet<CoachFinding['kind']> = new Set([
   'mate-in-one',
+  'mate-threat',
   'threat',
   'checked',
   'castled',
   'took-free',
   'stalemated',
   'allowed-mate',
+  'ignored-mate',
   'hung-piece',
   'losing-trade',
   'ignored-threat',
@@ -37,9 +40,11 @@ const CALM: ReadonlySet<CoachFinding['kind']> = new Set([
  */
 const WHEN_DECIDED: ReadonlySet<CoachFinding['kind']> = new Set([
   'mate-in-one',
+  'mate-threat',
   'threat',
   'stalemated',
   'allowed-mate',
+  'ignored-mate',
   'hung-piece',
   'losing-trade',
   'ignored-threat',
@@ -129,7 +134,7 @@ export function commentOnRound(round: Round, style: Chattiness): CoachFinding | 
   const isDecided = [best, round.yours?.before[0] ?? best].every(
     (line) => line !== undefined && !isOpen(winChance(line.score)),
   );
-  const hisIsUrgent = his.kind === 'threat' || his.kind === 'took' || his.kind === 'checked';
+  const hisIsUrgent = isThreat(his) || his.kind === 'took' || his.kind === 'checked';
   const ordered: (CoachFinding | null | false | undefined)[] = [
     mate && { kind: 'mate-in-one', focus: [] },
     hisIsUrgent && his,

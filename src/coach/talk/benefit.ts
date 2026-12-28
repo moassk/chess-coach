@@ -5,7 +5,7 @@ import { provenMate } from '../explain';
 import { PIECE, REAL_GAIN } from '../facts';
 import { benefitsOf } from '../improve';
 import { isFirstMove } from '../hisMove';
-import { threatenedPieces } from '../threats';
+import { mateThreats, threatenedPieces } from '../threats';
 import { castled } from '../yourMove';
 
 /** فائدة نقلة، مثبتة على الرقعة أو في خط المحرك. القطع في مكانها بعد النقلة. */
@@ -17,6 +17,10 @@ export type MoveBenefit =
   | { kind: 'takes'; target: ScenePiece; how: 'free' | 'back' | 'wins' | 'even' }
   /** كانت تُؤكل بخسارة. moved: هي التي تحركت */
   | { kind: 'saves'; piece: ScenePiece; moved: boolean }
+  /** كان خصمه يهدد بكش مات في نقلة، والآن لا نقلة عنده تعطيه */
+  | { kind: 'stops-mate' }
+  /** صار يهدد بكش مات في نقلة */
+  | { kind: 'threatens-mate' }
   /** صار يقدر يكسبها إذا لم يرد */
   | { kind: 'threatens'; target: ScenePiece }
   | { kind: 'checks' }
@@ -39,11 +43,19 @@ export function moveBenefits(
   const piece = before.at(from);
   if (!after || !piece) return [];
   if (after.isCheckmate) return [{ kind: 'mate', moves: 1 }];
+  const taken = takes(before, after, uci, takenOn);
+  // أخذ قطعة بلا مقابل أوضح من «وقفت المات»، ولو أخذت القطعة التي تهدد به
+  const winsPiece = taken?.kind === 'takes' && /free|wins/.test(taken.how) && valueOf(taken.target) >= PIECE;
   const found: (MoveBenefit | null)[] = [
     mateBenefit(before, uci, line),
+    winsPiece ? taken : null,
+    mateThreats(before).length > 0 && !after.matesInOne ? { kind: 'stops-mate' } : null,
     uci.length > 4 && after.capturers(to).length === 0 ? { kind: 'promotes' } : null,
-    takes(before, after, uci, takenOn),
+    taken,
     saves(before, after, uci),
+    after.exchange(to) === 0 && !before.matesInOne && mateThreats(after).length > 0
+      ? { kind: 'threatens-mate' }
+      : null,
     threatens(before, after, piece, to),
     after.isCheck ? { kind: 'checks' } : null,
     castled(before, after, uci) ? { kind: 'castles' } : null,

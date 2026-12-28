@@ -6,22 +6,28 @@ import { WIDE_LIMIT, type PositionLines, type SearchLimit } from '../engine/stoc
 import {
   abuSalehExplains,
   abuSalehSays,
+  askedWords,
   BEFORE_FIRST_MOVE,
   MATE_HINT,
   THINK_WORDS,
-  THREAT_WORDS,
   TRAINING_WORDS,
   TRY_ANOTHER,
   type Speech,
 } from './abuSaleh';
 import { commentOnRound, whyHePlayed, type Chattiness, type Round } from './comment';
-import type { CoachFinding, MistakeReason, Threat, YourMove } from './findings';
+import type { CoachFinding, MistakeReason, YourMove } from './findings';
 import { provenMate } from './explain';
-import { confirmedThreats, passPosition } from './hisMove';
+import { dangerOf, passPosition } from './hisMove';
 import { thinkAbout } from './improve';
-import { answerThreat, stopForLoss, stopForThreat, type Stop } from './stops';
+import {
+  answerThreat,
+  isThreat,
+  stopForLoss,
+  stopForThreat,
+  type AskedThreat,
+  type Stop,
+} from './stops';
 import { ThinkSession, type ThinkInput, type ThinkState, type ThinkView } from './thinking';
-import { threatenedPieces } from './threats';
 import { readYourMove, type YourMoveInput } from './yourMove';
 
 /** ما يحتاجه المدرب من المحرك. null: تعطل، أو تغيّرت المباراة قبل الجواب. */
@@ -30,7 +36,7 @@ export interface CoachEngine {
   probe(fen: string, limit?: SearchLimit): Promise<PositionLines | null>;
 }
 
-/** سؤال «وش أهدد الحين؟» وجوابه. منه يُحسب هدف «رؤية التهديد» في الخطوة 8. */
+/** سؤال «وش أهدد الحين؟» أو «من وين أهدد بكش مات؟»، وجوابه. منه يُحسب هدف «رؤية التهديد» في الخطوة 8. */
 export interface Question {
   n: number;
   right: boolean;
@@ -92,7 +98,7 @@ const STALE_MS = 300;
 export const ANSWER_AFTER_MS = 400;
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-type OpenQuestion = { threat: Threat; n: number; wrongTaps: number; askedAt: number };
+type OpenQuestion = { threat: AskedThreat; n: number; wrongTaps: number; askedAt: number };
 type Loss = { finding: MistakeReason | YourMove; stops: readonly Stop[]; punishment: string | null };
 
 /**
@@ -162,7 +168,7 @@ export class Trainer {
     const turn = this.#turn;
     const round = await this.#round;
     const threat = round && whyHePlayed(round);
-    if (turn !== this.#turn || threat?.kind !== 'threat' || this.#thinking) return;
+    if (turn !== this.#turn || !threat || !isThreat(threat) || this.#thinking) return;
     this.#ask(threat, n);
   }
 
@@ -223,9 +229,9 @@ export class Trainer {
     const result = answerThreat(threat, square, wrongTaps);
     if (result === 'wrong') {
       question.wrongTaps += 1;
-      this.#update({ speech: THREAT_WORDS.wrong(threat) });
+      this.#update({ speech: askedWords(threat).wrong() });
     } else {
-      this.#closeQuestion(result === 'right');
+      this.#closeQuestion(result === 'right' ? square : null);
     }
   }
 
@@ -233,7 +239,7 @@ export class Trainer {
   async why(): Promise<void> {
     if (this.#view.showing) return;
     if (this.#thinking?.state.asking) return this.#showThinking(this.#thinking.explain());
-    if (this.#question) return this.#closeQuestion(false);
+    if (this.#question) return this.#closeQuestion(null);
     if (this.#returned) {
       const { finding } = this.#returned;
       const speech = { text: abuSalehSays(finding), more: TRY_ANOTHER };
@@ -260,7 +266,7 @@ export class Trainer {
       this.#thinking = null;
       // سؤال التهديد الذي قبلها ما زال ينتظر جوابك
       const { threat } = this.#question ?? {};
-      if (threat) return this.#update({ ...QUIET, speech: THREAT_WORDS.ask(threat), asking: true });
+      if (threat) return this.#update({ ...QUIET, speech: askedWords(threat).ask(), asking: true });
       return this.#update({ ...QUIET, speech: TRAINING_WORDS.yourTurn });
     }
     const turn = this.#turn;
@@ -322,7 +328,7 @@ export class Trainer {
     const alert = comment?.kind === 'mate-in-one';
     if (alert) this.#alerted.add(fenAfter(round));
     const threat = whyHePlayed(round);
-    if (!alert && threat.kind === 'threat') {
+    if (!alert && isThreat(threat)) {
       const n = numberOf(this.#moves.length);
       const stops = stopForThreat(this.#log.stops, { n, finding: threat }, this.#options.limit());
       if (stops) {
@@ -344,9 +350,9 @@ export class Trainer {
     this.#update({ speech, focus, asking, think: view });
   }
 
-  #ask(threat: Threat, n: number): void {
+  #ask(threat: AskedThreat, n: number): void {
     this.#question = { threat, n, wrongTaps: 0, askedAt: performance.now() };
-    this.#update({ ...QUIET, speech: THREAT_WORDS.ask(threat), asking: true });
+    this.#update({ ...QUIET, speech: askedWords(threat).ask(), asking: true });
   }
 
   #logAnswer(question: Question): void {
@@ -354,13 +360,16 @@ export class Trainer {
     this.#log = { ...this.#log, questions: [...this.#log.questions, question] };
   }
 
-  #closeQuestion(right: boolean): void {
+  /** right: المربع الصحيح الذي ضغطته. null: غلطتان أو «ليش؟»، فيشرح. */
+  #closeQuestion(right: string | null): void {
     const question = this.#question;
     if (!question) return;
     const { threat, n, wrongTaps } = question;
-    this.#logAnswer({ n, right, wrongTaps });
-    const speech = right ? THREAT_WORDS.right(threat) : THREAT_WORDS.explain(threat);
-    this.#update({ speech, focus: [threat.target.square], asking: false });
+    this.#logAnswer({ n, right: right !== null, wrongTaps });
+    const words = askedWords(threat);
+    // جواب المات الصحيح لا يكشف النقلة، فيتلوّن ما ضغطته وحده
+    const focus = right && threat.kind === 'mate-threat' ? [right] : threat.focus;
+    this.#update({ speech: right ? words.right() : words.explain(), focus, asking: false });
   }
 
   /** نقلتك رقم ply وتحليل الموقف قبلها وبعدها. */
@@ -406,13 +415,17 @@ export class Trainer {
     const [best] = wide ?? [];
     if (!wide || !best) return null;
     if (provenMate(position, best) === 1) return 'mate';
-    const idle = threatenedPieces(position).length > 0 ? position.pass() : null;
-    const threats = confirmedThreats(position, wide, idle && (await engine.probe(idle.fen)));
+    // «لو مرّرت دورك» دائمًا، لأن بدونه لا نقدر نقول «ما فيه تهديد عليك». وتهديد المات تثبته الرقعة
+    const idle = position.pass();
+    const passed = idle && !idle.matesInOne ? idle.fen : null;
+    const ifPass = passed === null ? null : await engine.probe(passed);
+    if (passed !== null && !ifPass) return null;
+    const danger = dangerOf(position, wide, ifPass);
     const last = await this.#round;
     const taken = last && new Scene(last.his.fenBefore).captured(last.his.uci);
     const takenOn = taken ? taken.square : null;
-    const targets = threats.map(({ piece }) => piece);
-    return { position, wide, threats, think: thinkAbout(position, wide, targets, takenOn) };
+    const think = thinkAbout(position, wide, danger, takenOn);
+    return { position, wide, threats: danger.pieces, think };
   }
 
   /** صيغة مختلفة كل مرة يتكرر فيها النوع نفسه. */
@@ -444,6 +457,8 @@ function punishmentOf(input: YourMoveInput, finding: CoachFinding): string | nul
       return `${finding.taker.square}${finding.lost.square}`;
     case 'ignored-threat':
       return `${finding.attacker.square}${finding.lost.square}`;
+    case 'ignored-mate':
+      return finding.threat.uci;
     case 'allowed-mate':
       return input.after[0]?.pv[0] ?? null;
     default:
