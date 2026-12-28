@@ -41,7 +41,8 @@ export interface Round {
   asked?: readonly CoachFinding['kind'][];
 }
 
-const isMissed = ({ kind }: CoachFinding) => kind.startsWith('missed-');
+const isMissed = (finding: MistakeReason | YourMove): finding is MistakeReason =>
+  finding.kind.startsWith('missed-');
 
 const PRAISE: ReadonlySet<CoachFinding['kind']> = new Set([
   'saved',
@@ -63,12 +64,31 @@ function isConfirmed({ kind }: CoachFinding, { yours, now }: Round): boolean {
   return kind !== 'better-exists' || drop >= LIMITS.mistake;
 }
 
-/** نقلتك بعد رده: ما زال صحيحًا فقط. والفرصة التي ما زالت موجودة تلميح، حتى لا نكشف الجواب. */
+/**
+ * الفرصة الفائتة بعد رده. ما زالت موجودة: تلميح فقط، حتى لا نكشف الجواب.
+ * وإذا كانت النقلة نفسها ما زالت ممكنة ولا نعرف هل تنفع، لا نذكرها. وإلا راحت فنشرحها.
+ */
+function missedNow(finding: MistakeReason, round: Round, now: Scene): MistakeReason | YourMove {
+  if (!round.yours) return finding;
+  const before = new Scene(round.yours.fenBefore);
+  const missed = round.yours.before[0]?.pv[0] ?? '';
+  const kind = before.at(missed.slice(0, 2))?.kind;
+  const to = missed.slice(2, 4);
+  const best = round.now[0]?.pv[0] ?? '';
+  const isBest = best.slice(2, 4) === to && now.at(best.slice(0, 2))?.kind === kind;
+  if (isBest || hasOpportunity(now, round.now)) return { kind: 'still-there', focus: [] };
+  // القطع التي كانت الفرصة عليها ما زالت مكانها
+  const targetsStay = finding.focus.every((square) => now.at(square)?.kind === before.at(square)?.kind);
+  const possible = kind && targetsStay && finding.kind !== 'missed-mate' && now.canReach(kind, to);
+  return possible ? { kind: 'better-exists', focus: [] } : finding;
+}
+
+/** نقلتك بعد رده: ما زال صحيحًا فقط. */
 function yourSide(round: Round, now: Scene): MistakeReason | YourMove | null {
-  const finding = round.yours && readYourMove(round.yours);
-  if (!finding || !stillTrue(finding, now) || !isConfirmed(finding, round)) return null;
-  if (!isMissed(finding)) return finding;
-  return hasOpportunity(now, round.now) ? { kind: 'still-there', focus: [] } : finding;
+  const played = round.yours && readYourMove(round.yours);
+  if (!played) return null;
+  const finding = isMissed(played) ? missedNow(played, round, now) : played;
+  return stillTrue(finding, now) && isConfirmed(finding, round) ? finding : null;
 }
 
 /** نقلته وحدها، لزر «ليش؟». */

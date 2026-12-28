@@ -130,6 +130,13 @@ export class Scene {
     return this.#chess.moves({ square: square as Square, verbose: true }).length;
   }
 
+  /** هل عند صاحب الدور نقلة قانونية توصل قطعة من هذا النوع إلى المربع. */
+  canReach(kind: PieceCode, square: string): boolean {
+    return this.#chess
+      .moves({ piece: kind, verbose: true })
+      .some((move) => move.to === square);
+  }
+
   /** عمود بلا أي بيدق. */
   isOpenFile(square: string): boolean {
     return !['w', 'b'].some((color) =>

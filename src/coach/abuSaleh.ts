@@ -199,6 +199,7 @@ export function abuSalehExplains(move: HisMove): Speech {
         return { text: `${took}، و${who} ${by(attacker, 'يهدد', 'تهدد')} ${yours(target)}.` };
       }
       const end = canRetake ? 'وتقدر ترد' : 'وما عندك رد يفيدك';
+      if (move.back) return { text: `${check(move)}رديت عليك وأخذت ${yours(lost)}، ${end}.` };
       return { text: `${took} ب${mineName(taker)}، ${end}.` };
     }
     case 'checked':
@@ -218,7 +219,7 @@ function benefitText(piece: Improvement['piece'], to: string, benefit: Benefit):
     case 'leaves-home':
       return `${name} ${by(piece, 'يطلع من مكانه الأول ويدخل', 'تطلع من مكانها الأول وتدخل')} اللعب من ${to}`;
     case 'more-moves':
-      return `من ${to} ${by(piece, 'يصير له', 'يصير لها')} ${movesText(benefit.after)} بدل ${movesText(benefit.before)}`;
+      return `من ${to} ${by(piece, 'يصير له', 'يصير لها')} ${movesText(benefit.after)} بدل ${benefit.before}`;
   }
 }
 
@@ -226,7 +227,10 @@ function benefitText(piece: Improvement['piece'], to: string, benefit: Benefit):
 export const THINK_WORDS = {
   ask: (think: Think): Speech => {
     if (think.step === 1) return { text: 'قبل الخطة، فيه قطعة لك مهددة. وينها؟' };
-    if (think.step === 2) return { text: 'ما فيه تهديد عليك، وفيه أكل مجاني. وينه؟' };
+    if (think.step === 2) {
+      const ways = think.back ? 'وتقدر ترد على أكلي' : 'وفيه أكل مجاني';
+      return { text: `ما فيه تهديد عليك، ${ways}. وينه؟` };
+    }
     return think.improvements.length > 0
       ? { text: 'ما فيه تهديد عليك. أي قطعة تقدر تحسّن مكانها؟' }
       : { text: 'ما لقيت قطعة أكيد يتحسن مكانها. العب نقلة ما تترك قطعة بلا حماية.' };

@@ -75,7 +75,13 @@ describe('ترتيب أسئلة «وش أسوي؟»', () => {
     const knight = position.at('d5');
     if (!knight) throw new Error('الحصان غير موجود');
     expect(thinkAbout(position, lines, [knight])).toEqual({ step: 1, targets: [knight] });
-    expect(thinkAbout(position, lines, [])).toMatchObject({ step: 2, targets: [{ square: 'b6' }] });
+    expect(thinkAbout(position, lines, [])).toMatchObject({
+      step: 2,
+      targets: [{ square: 'b6' }],
+      back: false,
+    });
+    // أكل على b6 للتو: رد، وليس أكلًا مجانيًا
+    expect(thinkAbout(position, lines, [], 'b6')).toMatchObject({ step: 2, back: true });
     const quiet = thinkAbout(new Scene(ITALIAN), linesOf([cp(25), 'f1e1']), []);
     expect(quiet).toMatchObject({ step: 3, improvements: [{ to: 'e1' }] });
   });

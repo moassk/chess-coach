@@ -96,18 +96,19 @@ export function improvements(position: Scene, lines: PositionLines): Improvement
 export type Think =
   /** قطعك المهددة. أي واحدة جواب صحيح */
   | { step: 1; targets: ScenePiece[] }
-  /** قطعه التي تقدر تاخذها مجانًا */
-  | { step: 2; targets: ScenePiece[] }
+  /** قطعه التي تقدر تاخذها. back: القطعة التي أكلت لك للتو، فهي رد وليست أكلًا مجانيًا */
+  | { step: 2; targets: ScenePiece[]; back: boolean }
   | { step: 3; improvements: Improvement[] };
 
 /**
- * wide تحليل الموقف بـ WIDE_LIMIT، وthreatened قطعك المهددة الآن.
+ * wide تحليل الموقف بـ WIDE_LIMIT، وthreatened قطعك المهددة الآن، وtakenOn المربع الذي أكل عليه للتو.
  * الأكل المجاني: يكسب 2 أو أكثر على الرقعة، والمحرك يراه قريبًا من الأفضل.
  */
 export function thinkAbout(
   position: Scene,
   wide: PositionLines,
   threatened: ScenePiece[],
+  takenOn: string | null = null,
 ): Think {
   if (threatened.length > 0) return { step: 1, targets: threatened };
   const [best] = wide;
@@ -120,6 +121,7 @@ export function thinkAbout(
   const targets = free.filter(
     ({ square }, i) => free.findIndex((other) => other.square === square) === i,
   );
-  if (targets.length > 0) return { step: 2, targets };
+  const back = targets.every(({ square }) => square === takenOn);
+  if (targets.length > 0) return { step: 2, targets, back };
   return { step: 3, improvements: improvements(position, wide) };
 }

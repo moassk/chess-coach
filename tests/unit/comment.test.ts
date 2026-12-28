@@ -126,6 +126,23 @@ describe('خطؤك بعد رده', () => {
     expect(kindOf(still)).toBe('still-there');
   });
 
+  it('النقلة الفائتة ما زالت ممكنة: لا نذكر مربعها أبدًا', () => {
+    // 6.a3 يطرد الحصان من b4. لعب 6.c4، وبعد 6...d6 ما زالت a3 ممكنة
+    const pawn: Turn = {
+      fen: 'r1bqkbnr/pp1p1ppp/8/2pP4/1n6/5N2/PPP2PPP/RNBQKB1R w KQkq - 0 6',
+      yours: 'c2c4',
+      best: [cp(200), 'a2a3 b4a6 c2c4'],
+      reply: [cp(-80), 'd7d6 a2a3 b4a6'],
+      his: 'd7d6',
+      now: [cp(80), 'f1e2 g8f6 e1g1'],
+    };
+    expect(kindOf(pawn)).toBe('better-exists');
+    expect(kindOf({ ...pawn, now: [cp(80), 'a2a3 b4a6 f1e2'] })).toBe('still-there');
+    // الحصان راح، فما بقي ما نكشفه: البيدق على a3 من نقلة ثانية
+    const played: Turn = { ...pawn, his: 'b4c2', now: [cp(80), 'd1c2 g8f6'] };
+    expect(kindOf(played)).toBe('checked');
+  });
+
   it('«أنقذت قطعتك» لا تبقى إذا صارت مهددة من جديد', () => {
     const saved: Turn = {
       fen: 'rn2kb1r/ppp1q1p1/3ppn1p/4p1N1/4P3/3P4/PPP2PPP/RNBQ1RK1 w kq - 0 8',
