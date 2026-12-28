@@ -237,8 +237,10 @@ for (const [name, player, before] of [
           // أول سؤال: يغلق الصفحة وهو مفتوح
           if (bot.times('سؤال') === 0) {
             await expect.poll(async () => (await current()).training?.stops.length).toBeGreaterThan(0);
+            // السؤال نفسه يرجع، على قطعة كان أو على ملكك
+            const asked = await said(page);
             await reloadScreen(page);
-            await expect(page.locator('.speech-text')).toHaveText(/وش أهدد الحين/, { timeout: 15_000 });
+            await expect(page.locator('.speech-text')).toHaveText(asked, { timeout: 15_000 });
             bot.did.push('إغلاق وسط سؤال');
           }
           await bot.answerThreat();
