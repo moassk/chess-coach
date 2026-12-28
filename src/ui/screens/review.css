@@ -5,25 +5,25 @@
 .review-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px var(--page-x) 8px;
+  gap: calc(10 * var(--u));
+  padding: calc(12 * var(--u)) var(--page-x) calc(8 * var(--u));
 }
 
 .segments {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  padding: 4px;
+  padding: calc(4 * var(--u));
   border-radius: var(--radius-m);
   background: var(--surface);
 }
 
 .segments button {
   height: var(--touch-min);
-  border-radius: 11px;
+  border-radius: calc(11 * var(--u));
   background: transparent;
   color: var(--text);
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   font-weight: 600;
 }
 
@@ -36,12 +36,12 @@
 .verdict {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 6px var(--page-x) 14px;
+  gap: calc(12 * var(--u));
+  padding: calc(6 * var(--u)) var(--page-x) calc(14 * var(--u));
 }
 
 .verdict h2 {
-  font-size: 21px;
+  font-size: calc(21 * var(--u));
   line-height: 1.3;
   font-weight: 700;
 }
@@ -49,23 +49,23 @@
 /* مكان سطرين محجوز دائمًا، عشان الرقعة ما تتحرك بين اللحظات */
 .verdict p {
   min-height: 2lh;
-  margin-top: 2px;
-  font-size: 16px;
+  margin-top: calc(2 * var(--u));
+  font-size: calc(16 * var(--u));
   line-height: 1.5;
 }
 
 .move-cards {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  padding: 12px var(--page-x) 0;
+  gap: calc(10 * var(--u));
+  padding: calc(12 * var(--u)) var(--page-x) 0;
 }
 
 .move-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: calc(10 * var(--u));
+  padding: calc(10 * var(--u)) calc(12 * var(--u));
   border-radius: var(--radius-s);
   background: var(--surface);
 }
@@ -73,9 +73,9 @@
 .move-card::before {
   content: '';
   flex: none;
-  width: 6px;
-  height: 36px;
-  border-radius: 3px;
+  width: calc(6 * var(--u));
+  height: calc(36 * var(--u));
+  border-radius: calc(3 * var(--u));
 }
 
 .move-card--played::before {
@@ -87,14 +87,14 @@
 }
 
 .move-card-text {
-  font-size: 14px;
+  font-size: calc(14 * var(--u));
   line-height: 1.4;
   color: var(--text-muted);
 }
 
 .move-card strong {
   display: block;
-  font-size: 16px;
+  font-size: calc(16 * var(--u));
   color: var(--text);
 }
 
@@ -103,9 +103,9 @@
   display: grid;
   grid-auto-flow: column;
   /* خمسة أزرار بالضبط في عرض الشاشة */
-  grid-auto-columns: calc((100% - 32px) / 5);
-  gap: 8px;
-  margin: 10px var(--page-x) 0;
+  grid-auto-columns: calc((100% - 32 * var(--u)) / 5);
+  gap: calc(8 * var(--u));
+  margin: calc(10 * var(--u)) var(--page-x) 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -119,13 +119,13 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  height: 60px;
-  border: 2px solid var(--surface);
+  gap: calc(4 * var(--u));
+  height: calc(60 * var(--u));
+  border: calc(2 * var(--u)) solid var(--surface);
   border-radius: var(--radius-m);
   background: var(--surface);
   color: var(--text);
-  font-size: 14px;
+  font-size: calc(14 * var(--u));
   font-weight: 600;
 }
 
@@ -134,7 +134,7 @@
 }
 
 .review-waiting {
-  padding: 16px var(--page-x);
+  padding: calc(16 * var(--u)) var(--page-x);
 }
 
 .review-back {
@@ -144,7 +144,7 @@
 .review-actions {
   display: grid;
   grid-template-columns: 1fr 1.6fr 1fr;
-  gap: 10px;
+  gap: calc(10 * var(--u));
 }
 
 .review-count {
@@ -180,12 +180,12 @@
 
   .review-title {
     margin-inline-end: auto;
-    font-size: 20px;
+    font-size: calc(20 * var(--u));
     font-weight: 600;
   }
 
   .review-header .segments {
-    flex: 0 0 286px;
+    flex: 0 0 calc(286 * var(--u));
   }
 
   /* الزر أقصى اليسار ومحاذٍ لأعلى الشريط مثل الصورة */
@@ -196,23 +196,23 @@
 
   .verdict {
     grid-area: verdict;
-    gap: 14px;
+    gap: calc(14 * var(--u));
     padding: 0;
   }
 
   .verdict .badge {
-    --badge: 52px;
-    --icon: 30px;
-    font-size: 28px;
+    --badge: calc(52 * var(--u));
+    --icon: calc(30 * var(--u));
+    font-size: calc(28 * var(--u));
   }
 
   .verdict h2 {
-    font-size: 26px;
+    font-size: calc(26 * var(--u));
   }
 
   .verdict p {
-    margin-top: 4px;
-    font-size: 18px;
+    margin-top: calc(4 * var(--u));
+    font-size: calc(18 * var(--u));
     line-height: 1.55;
   }
 
@@ -223,31 +223,31 @@
 
   .move-cards {
     grid-area: cards;
-    padding: 16px 0 0;
+    padding: calc(16 * var(--u)) 0 0;
   }
 
   .move-card strong {
-    font-size: 18px;
+    font-size: calc(18 * var(--u));
   }
 
   .moments {
     grid-area: moments;
-    margin: 16px 0 0;
+    margin: calc(16 * var(--u)) 0 0;
   }
 
   /* مثل قائمة النقلات في play.css: لا يكبّر صفه ولا الصفحة، ويتمرر إذا قصرت النافذة */
   .review-scroll {
     grid-area: table;
     contain: size;
-    margin-top: 16px;
+    margin-top: calc(16 * var(--u));
     overflow-y: auto;
   }
 
   .review-actions {
-    padding-top: 16px;
+    padding-top: calc(16 * var(--u));
   }
 
   .review-actions .button {
-    min-height: 52px;
+    min-height: calc(52 * var(--u));
   }
 }

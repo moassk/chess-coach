@@ -60,17 +60,17 @@
     align-self: start;
     max-width: none;
     height: auto;
-    padding: 24px;
+    padding: calc(24 * var(--u));
     overflow: visible;
     container-type: normal;
   }
 
   .fit-body {
-    /* 660 كما في الصورة، وتصغر إذا كانت النافذة أقصر من 784 */
-    --desktop-board: clamp(420px, calc(100dvh - 124px), 660px);
+    /* 660 كما في الصورة، وتصغر إذا كانت النافذة أقصر من 784، وتكبر مع الوحدة --u */
+    --desktop-board: clamp(420px, 100dvh - 124 * var(--u), 660 * var(--u));
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--desktop-board);
-    column-gap: 32px;
+    column-gap: calc(32 * var(--u));
     max-width: var(--desktop-max);
     min-height: 0;
     margin-inline: auto;
@@ -78,7 +78,7 @@
 
   .fit-body > header {
     grid-area: top;
-    margin-bottom: 20px;
+    margin-bottom: calc(20 * var(--u));
   }
 
   .fit-body > .board {
@@ -89,5 +89,13 @@
     grid-area: actions;
     margin-top: 0;
     padding-inline: 0;
+  }
+}
+
+/* النافذة أطول من 800: المحتوى في وسطها. إلى 800 يبقى مكانه كما في الصور */
+@media (min-width: 1000px) and (min-height: 801px) {
+  .fit,
+  .page.result {
+    align-self: center;
   }
 }

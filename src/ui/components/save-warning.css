@@ -1,5 +1,5 @@
 .save-warning {
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   line-height: 1.5;
   font-weight: 500;
   color: var(--danger-text);

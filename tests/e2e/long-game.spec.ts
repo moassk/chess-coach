@@ -10,6 +10,9 @@ const WINDOWS = [
   { width: 1920, height: 1080 },
   { width: 1366, height: 650 },
   { width: 1536, height: 730 },
+  { width: 1920, height: 950 },
+  // نافذة المستخدم
+  { width: 2560, height: 1310 },
 ];
 /** عدد النقلات الكاملة (نقلة للأبيض ونقلة للأسود). */
 const LENGTHS = [0, 5, 31, 63];

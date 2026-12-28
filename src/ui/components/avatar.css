@@ -7,19 +7,19 @@
   border-radius: 50%;
   background: var(--accent);
   color: var(--text-on-light);
-  font-size: 22px;
+  font-size: calc(22 * var(--u));
   font-weight: 700;
 }
 
 .avatar--small {
-  --avatar: 44px;
-  font-size: 18px;
+  --avatar: calc(44 * var(--u));
+  font-size: calc(18 * var(--u));
 }
 
 .avatar--medium {
-  --avatar: 52px;
+  --avatar: calc(52 * var(--u));
 }
 
 .avatar--large {
-  --avatar: 60px;
+  --avatar: calc(60 * var(--u));
 }

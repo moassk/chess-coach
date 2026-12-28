@@ -2,11 +2,11 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px var(--page-x) 8px;
+  padding: calc(12 * var(--u)) var(--page-x) calc(8 * var(--u));
 }
 
 .topbar-title {
-  font-size: 16px;
+  font-size: calc(16 * var(--u));
   font-weight: 600;
 }
 
@@ -25,6 +25,11 @@
   color: var(--text);
 }
 
+.icon-button svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
 .icon-button-text {
   display: none;
 }
@@ -32,11 +37,11 @@
 /* «متأكد؟» بشكل زر المسح في الإعدادات */
 .icon-button--sure {
   width: auto;
-  padding: 0 14px;
+  padding: 0 calc(14 * var(--u));
   border: 1px solid var(--danger);
   background: transparent;
   color: var(--danger-text);
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   font-weight: 600;
 }
 
@@ -51,13 +56,13 @@
 /* شاشات اللعب على الكمبيوتر: العنوان يمين، والأزرار نص على اليسار */
 @media (min-width: 1000px) {
   .play .topbar {
-    gap: 10px;
+    gap: calc(10 * var(--u));
     padding: 0;
   }
 
   .play .topbar-title {
     margin-inline-end: auto;
-    font-size: 20px;
+    font-size: calc(20 * var(--u));
   }
 
   .play .topbar > :first-child {
@@ -67,8 +72,8 @@
   .play .icon-button,
   .play .topbar .small-button {
     width: auto;
-    padding: 0 18px;
-    font-size: 15px;
+    padding: 0 calc(18 * var(--u));
+    font-size: calc(15 * var(--u));
     font-weight: 600;
   }
 

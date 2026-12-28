@@ -2,9 +2,9 @@
 .analysis-status {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-height: 104px;
-  padding: 16px;
+  gap: calc(8 * var(--u));
+  min-height: calc(104 * var(--u));
+  padding: calc(16 * var(--u));
   border-radius: var(--radius-l);
   background: var(--surface);
 }
@@ -13,7 +13,7 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: calc(12 * var(--u));
 }
 
 .analysis-status .small-button {
@@ -21,12 +21,12 @@
 }
 
 .analysis-status-title {
-  font-size: 18px;
+  font-size: calc(18 * var(--u));
   line-height: 1.4;
   font-weight: 700;
 }
 
 .analysis-status-note {
-  font-size: 15px;
+  font-size: calc(15 * var(--u));
   color: var(--text-muted);
 }

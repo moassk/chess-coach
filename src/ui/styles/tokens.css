@@ -44,17 +44,23 @@
   --move-blunder: #f4707a;
   --move-ink: #101a18;
 
+  /*
+   * وحدة المقاسات في شاشات الرقعة والنهاية: 1px دائمًا، وتكبر على نافذة الكمبيوتر الكبيرة (تحت).
+   * الرقم في ملفات هذه الشاشات هو مقاس الصورة، مضروبًا في الوحدة: calc(16 * var(--u)).
+   */
+  --u: 1px;
+
   /* الخط والمقاسات */
   --font: 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --text-min: 14px;
-  --touch-min: 44px;
-  --button-height: 56px;
-  --radius-s: 12px;
-  --radius-m: 14px;
-  --radius-l: 20px;
-  --page-x: 16px;
+  --touch-min: calc(44 * var(--u));
+  --button-height: calc(56 * var(--u));
+  --radius-s: calc(12 * var(--u));
+  --radius-m: calc(14 * var(--u));
+  --radius-l: calc(20 * var(--u));
+  --page-x: calc(16 * var(--u));
   --column-max: 480px;
-  --desktop-max: 1140px;
+  --desktop-max: calc(1140 * var(--u));
   --disabled-opacity: 0.5;
 
   /* حواف الآيفون. كل الملفات تقرأ منها، ولا تستدعي env() مباشرة */
@@ -66,4 +72,14 @@
 
   /* الحركة */
   --move-duration: 200ms;
+}
+
+/*
+ * الكمبيوتر: كل شيء يكبر بالنسبة نفسها مع ارتفاع النافذة. إلى ارتفاع 800 كما في الصور،
+ * ثم إلى أن تصل الرقعة 1000 (660 في الصورة). والعرض لا يقل عن المحتوى: 1140 وحشوة 24 من كل جهة.
+ */
+@media (min-width: 1000px) {
+  :root:has(.fit, .result) {
+    --u: clamp(1px, min(100dvh / 800, 100vw / 1188), 1px * 1000 / 660);
+  }
 }
