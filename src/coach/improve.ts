@@ -54,7 +54,7 @@ function newlyProtected(before: Scene, after: Scene, piece: ScenePiece, to: stri
   return first ? { kind: 'protects', piece: first.target, alone: first.alone } : null;
 }
 
-function benefitsOf(before: Scene, after: Scene, piece: ScenePiece, to: string): Benefit[] {
+export function benefitsOf(before: Scene, after: Scene, piece: ScenePiece, to: string): Benefit[] {
   const idle = after.pass();
   if (!idle) return [];
   const [had, has] = [before.mobility(piece.square), idle.mobility(to)];

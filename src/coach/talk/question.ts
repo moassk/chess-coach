@@ -1,0 +1,209 @@
+import { Scene, type ScenePiece } from '../../engine/scene';
+import type { PositionLines } from '../../engine/stockfish/lines';
+import { abuSalehSays } from '../abuSaleh';
+import { judgeMove } from '../classify';
+import { findMistake } from '../explain';
+import type { Finding, MistakeReason } from '../findings';
+import { isLoss } from '../yourMove';
+import { by, mine, yourName, yours } from '../pieceText';
+import { threatenedPieces } from '../threats';
+import { moveBenefits } from './benefit';
+import { say, type Say, type TalkGame } from './game';
+import { findingAt, moveAt, threatsBefore } from './moveTalk';
+import { benefitPhrase, missedHint, rotate, VOICES } from './words';
+
+/** جوابك على «وش كان في بالك؟». skip: تخطّيت السؤال. */
+export type Intent = 'protect' | 'attack' | 'missed-threat' | 'unsure' | 'skip';
+export const INTENTS: readonly Intent[] = ['protect', 'attack', 'missed-threat', 'unsure', 'skip'];
+
+/** نص الأزرار، بترتيبها. */
+export const INTENT_TEXT: Record<Intent, string> = {
+  protect: 'أحمي قطعة',
+  attack: 'أهاجم',
+  'missed-threat': 'ما شفت تهديده',
+  unsure: 'ما أدري',
+  skip: 'تخطّى',
+};
+
+/** جواب محفوظ مع المباراة. */
+export interface ReviewAnswer {
+  /** رقم نقلتك */
+  n: number;
+  intent: Intent;
+}
+
+/** القطعة التي حمتها النقلة فعلًا: أنقذتها، أو صار لها حامٍ جديد. */
+export function protectedBy(before: Scene, after: Scene, uci: string): Say | null {
+  const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
+  for (const { piece: threatened, attacker } of threatenedPieces(before)) {
+    const piece = after.at(threatened.square === from ? to : threatened.square);
+    if (piece?.kind !== threatened.kind || after.exchange(piece.square) > 0) continue;
+    const was = by(piece, 'كان مهدد', 'كانت مهددة');
+    return say(`فعلًا، ${yourName(piece)} ${was} من ${mine(attacker)}، والحين ${by(piece, 'آمن', 'آمنة')}.`, [
+      piece.square,
+    ]);
+  }
+  const mover = after.at(to);
+  if (!mover) return null;
+  const color = before.turn;
+  // قطعة كان يهاجمها الخصم، وصار حاميها الجديد هو القطعة التي تحركت. إذا انكشفت لأنها هي تحركت فلا فضل لها
+  const [guarded] = after
+    .pieces(color)
+    .filter(({ kind, square }) => kind !== 'k' && square !== to)
+    .filter(({ square }) => before.attackers(square, after.turn).length > 0)
+    .filter(({ square }) => after.capturers(square).length > 0)
+    .filter(({ square }) => after.attackers(square, color).some((guard) => guard.square === to))
+    .filter(({ square }) => !before.attackers(square, color).some((guard) => guard.square === from));
+  if (!guarded) return null;
+  // حامٍ واحد قد لا يكفي: ما زال يكسب إذا بدأ الأكل
+  const enough = after.exchange(guarded.square) === 0;
+  const guards = `${yours(mover)} ${by(mover, 'صار يحمي', 'صارت تحمي')} ${yours(guarded)}`;
+  return say(enough ? `فعلًا، ${guards}.` : `${guards}، بس هذا ما يكفي.`, [guarded.square]);
+}
+
+/** ما هاجمته النقلة فعلًا: أكل، أو كش، أو قطعة تقدر تاخذها الآن ولم تكن تقدر. المربوطة لا تُحسب. */
+function attackedBy(before: Scene, after: Scene, uci: string): Say | null {
+  const to = uci.slice(2, 4);
+  const taken = before.captured(uci);
+  if (taken) return say(`فعلًا، أخذت ${mine(taken)}.`, [to]);
+  if (after.isCheck) return say('فعلًا، نقلتك كش على ملكي.', [to]);
+  const next = after.pass();
+  const mover = after.at(to);
+  if (!next || !mover) return null;
+  const takes = (scene: Scene, target: ScenePiece) =>
+    scene.capturers(target.square).some((taker) => taker.square === (scene === next ? to : uci.slice(0, 2)));
+  const [target] = next
+    .pieces(after.turn)
+    .filter(({ kind }) => kind !== 'k')
+    .filter((one) => takes(next, one) && !takes(before, one));
+  if (!target) return null;
+  return say(`فعلًا، ${yours(mover)} ${by(mover, 'يهاجم', 'تهاجم')} ${mine(target)}.`, [target.square]);
+}
+
+/** رد المدرب على جوابك، من الموقف وحده. لا يوافق على شيء غير صحيح. */
+function reaction(game: TalkGame, ply: number, intent: Intent, variant: number): Say {
+  const { fenBefore, uci } = moveAt(game, ply);
+  const before = new Scene(fenBefore);
+  const after = before.after(uci);
+  if (!after) throw new Error(`نقلة غير قانونية: ${uci}`);
+  const [threat] = threatsBefore(game, ply);
+  switch (intent) {
+    case 'protect': {
+      const found = protectedBy(before, after, uci);
+      if (found) return found;
+      if (!threat) return say('أفهمك، لكن ما لقيت قطعة لك احتاجت حماية هنا.');
+      const { piece } = threat;
+      return say(
+        `القطعة اللي احتاجت حماية هي ${yours(piece)}، ونقلتك ما ${by(piece, 'حمته', 'حمتها')}.`,
+        [piece.square],
+      );
+    }
+    case 'attack':
+      return (
+        attackedBy(before, after, uci) ??
+        say(
+          rotate(
+            ['الهجوم زين، بس هالنقلة ما هاجمت ولا قطعة لي.', 'النية زينة، لكن نقلتك ما هددت شي عندي.'],
+            variant,
+          ),
+        )
+      );
+    case 'missed-threat': {
+      if (threat) {
+        const { attacker, piece } = threat;
+        return say(
+          `تصير. ${mine(attacker)} ${by(attacker, 'كان يهدد', 'كانت تهدد')} ${yours(piece)}.`,
+          [piece.square],
+        );
+      }
+      const finding = findingAt(game, ply);
+      if (finding && isLoss(finding)) return say('ما كنت أهددك قبلها. المشكلة طلعت بعد نقلتك.');
+      if (finding && finding.kind !== 'reply') return say('ما كنت أهددك هنا. اللي فاتك فرصة لك.');
+      return say('ما لقيت تهديد أكيد عليك قبلها.');
+    }
+    case 'unsure':
+    case 'skip':
+      return say(rotate(VOICES[game.coachId].unsure, variant));
+  }
+}
+
+/** ما فاتك: السبب كما هو إذا كان خسارة، وتلميح بلا مربع إذا كان فرصة. */
+export function whatYouMissed(finding: Finding | null, variant: number): Say {
+  if (!finding || finding.kind === 'reply') {
+    return say('فيه أحسن منها، وما لقيت سبب واحد أكيد.');
+  }
+  const reason = finding as MistakeReason;
+  const hint = missedHint(reason);
+  return hint ? say(hint) : say(abuSalehSays(reason, variant), reason.focus);
+}
+
+/** السؤال قبل أن يكشف الجواب. */
+export const askAbout = (game: TalkGame, variant: number): Say =>
+  say(rotate(VOICES[game.coachId].ask, variant));
+
+/** «ورّني وش تلعب بدالها». */
+export const tryPrompt = (game: TalkGame, variant: number): Say =>
+  say(rotate(VOICES[game.coachId].tryIt, variant));
+
+/** بعد جوابك: رده، ثم ما فاتك، ثم «ورّني وش تلعب بدالها». */
+export function reply(game: TalkGame, ply: number, intent: Intent, variant: number): Say[] {
+  const finding = findingAt(game, ply);
+  const [threat] = intent === 'missed-threat' ? threatsBefore(game, ply) : [];
+  // رده سمّى التهديد نفسه، فلا نعيده
+  const isSaid =
+    finding?.kind === 'ignored-threat' && finding.lost.square === threat?.piece.square;
+  return [
+    reaction(game, ply, intent, variant),
+    isSaid
+      ? say(`وبعد نقلتك ${by(finding.lost, 'ما زال مهدد', 'ما زالت مهددة')}.`, finding.focus)
+      : whatYouMissed(finding, variant),
+    tryPrompt(game, variant),
+  ];
+}
+
+export type TryVerdict = 'best' | 'close' | 'wrong';
+
+export interface TryComment {
+  verdict: TryVerdict;
+  say: Say;
+}
+
+/**
+ * تعليقه على محاولتك. after تحليل الموقف بعدها، أو null إذا لا يجيب المحرك: الحكم من التحليل
+ * المحفوظ وحده، بلا سبب.
+ */
+export function commentOnTry(
+  game: TalkGame,
+  ply: number,
+  uci: string,
+  after: PositionLines | null,
+  variant: number,
+): TryComment {
+  const voice = VOICES[game.coachId];
+  const { fenBefore, uci: played, bestUci } = moveAt(game, ply);
+  const before = game.lines[ply] ?? [];
+  const scene = new Scene(fenBefore);
+  const next = scene.after(uci);
+  const line = before.find(({ pv }) => pv[0] === uci) ?? null;
+  const [benefit] = moveBenefits(scene, uci, line);
+  const mover = scene.at(uci.slice(0, 2));
+  const why =
+    benefit && mover ? ` ${benefitPhrase(benefit, { ...mover, square: uci.slice(2, 4) })}.` : '';
+  if (uci === bestUci || next?.isCheckmate) {
+    return { verdict: 'best', say: say(rotate(voice.solved, variant) + why) };
+  }
+  if (uci === played) return { verdict: 'wrong', say: say('هذي نفس نقلتك في المباراة. جرّب غيرها.') };
+  const isClose = after
+    ? judgeMove({ fenBefore, uci, before, after }).good
+    : game.review.mine.some(({ fenBefore: fen, alsoGood }) => fen === fenBefore && alsoGood === uci);
+  if (isClose) return { verdict: 'close', say: say(rotate(voice.close, variant) + why) };
+  const finding = after && findMistake({ fenBefore, uci, before, after });
+  if (finding && isLoss(finding)) {
+    return { verdict: 'wrong', say: say(abuSalehSays(finding as MistakeReason, variant), finding.focus) };
+  }
+  const hint = finding && finding.kind !== 'reply' ? missedHint(finding as MistakeReason) : null;
+  return {
+    verdict: 'wrong',
+    say: say(hint ?? rotate(['فيه أفضل منها. جرّب ثاني.', 'قربت، بس فيه أحسن. جرّب ثاني.'], variant)),
+  };
+}

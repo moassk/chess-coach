@@ -95,6 +95,14 @@ export class GameAnalyzer {
     void this.#run();
   }
 
+  /** مباراة منتهية تحليلها محفوظ: المدرب يطلب مواقف حولها بـ probe، بلا إعادة تحليلها. */
+  restore(id: string, moves: readonly string[], lines: readonly PositionLines[]): void {
+    if (!this.result(id)) this.#jobs.set(id, { moves, lines: [...lines] });
+    // طلب جديد بعد تعطل سابق: محاولة جديدة
+    this.#failures = 0;
+    this.follow(id, moves);
+  }
+
   /** اللاعب ترك المباراة، فلا نصرف البطارية عليها. ما انتهى يبقى. */
   leave(): void {
     this.#current = null;

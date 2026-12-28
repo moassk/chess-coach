@@ -297,4 +297,17 @@ describe('التراجع، وطلبات المدرب', () => {
     expect(await probe).toBeNull();
     expect(await analyzer.position(1)).toBeNull();
   });
+
+  it('مباراة محفوظ تحليلها: يجيب موقفًا حولها ولا يعيد تحليلها', async () => {
+    const { engine, analyzer } = await start([]);
+    await answerAll(engine);
+    const lines = MOVES.concat('').map((_, ply) => linesFor(MOVES.slice(0, ply)));
+    const before = engine.asked.length;
+    analyzer.restore('old', MOVES, lines);
+    const probe = analyzer.probe('fen');
+    await answerAll(engine);
+    expect(await probe).toEqual(linesFor(['fen']));
+    expect(engine.asked).toHaveLength(before);
+    expect(analyzer.result('old')).toEqual(lines);
+  });
 });

@@ -44,7 +44,8 @@ function tookFree(before: Scene, after: Scene, input: YourMoveInput): YourMove |
 }
 
 /** تبييت، وثلاثة بيادق في مكانها أمام الملك. */
-function castled(before: Scene, after: Scene, uci: string): YourMove | null {
+/** بيّت وثلاثة بيادق في مكانها قدام الملك. */
+export function castled(before: Scene, after: Scene, uci: string): YourMove | null {
   const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
   const file = to.charCodeAt(0);
   if (before.at(from)?.kind !== 'k' || Math.abs(file - from.charCodeAt(0)) !== 2) return null;

@@ -2,7 +2,7 @@ import type { PositionLines } from '../engine/stockfish/lines';
 import { classifyGame, hasMateInOne, LIMITS } from './classify';
 import { timesText } from './countText';
 import { explainMistake, isReason, type Explanation, type ReasonKind } from './explain';
-import type { LabeledMove, Side } from './moves';
+import type { AnalyzedMove, LabeledMove, Side } from './moves';
 import { summarizeSide, type SideSummary } from './summary';
 import { winChance } from './winChance';
 
@@ -25,6 +25,11 @@ export interface GameReview {
   summary: Record<Side, SideSummary>;
   /** null إذا لم يثبت سبب لأي خطأ */
   lesson: string | null;
+}
+
+/** مباراة حقيقية: كل نقلة ومعها فرصتها. مباراة المثال بلا فرص. */
+export interface RealReview extends GameReview {
+  moves: readonly AnalyzedMove[];
 }
 
 export const MOMENTS = 5;
@@ -53,22 +58,29 @@ function pickMoments(
   return [...mistakes, ...always].sort((a, b) => a.n - b.n);
 }
 
-/** جملة لكل نوع: كم مرة، ثم عادة تمنعه. */
-const LESSONS: Record<ReasonKind, (times: string) => string> = {
-  stalemated: () => 'قبل كل نقلة، تأكد إن ملكه يقدر يتحرك أو إنه في كش.',
-  'allowed-mate': (times) => `سمحت لخصمك بكش مات ${times}. قبل ما تلعب، شوف وش كشاته عليك.`,
-  'missed-mate': (times) => `فاتك كش مات ${times}. إذا ملكه مكشوف، جرّب كل كش بعينك أول.`,
-  'hung-piece': (times) => `تركت قطعة بلا حماية ${times}. قبل ما تلعب، شوف وش يقدر ياخذ خصمك.`,
-  'losing-trade': (times) => `دخلت تبادل خاسر ${times}. قبل ما تلعب، احسب وش تاخذ ووش تخسر.`,
-  'ignored-threat': (times) => `تركت قطعة مهددة ${times}. قبل ما تلعب، شوف وش يهدد خصمك.`,
-  'missed-capture': (times) => `فاتك أكل مجاني ${times}. كل نقلة، دوّر على قطعة له بلا حماية.`,
-  'missed-fork': (times) => `فاتتك شوكة ${times}. دوّر على نقلة تهاجم قطعتين مع بعض.`,
-  'missed-attack': (times) => `فاتك هجوم على قطعة أغلى ${times}. دوّر على قطعة غالية تقدر تهاجمها بأرخص منها.`,
-  'missed-gain': (times) => `فاتك مكسب ${times}. كل نقلة، احسب الكش والأكل نقلتين قدام.`,
+/** لكل نوع: كم مرة، ثم عادة تمنعه. شاشة النهاية تعرضهما معًا، والمدرب في الختام يفصلهما. */
+const LESSONS: Record<ReasonKind, [lesson: (times: string) => string, habit: string]> = {
+  stalemated: [() => '', 'قبل كل نقلة، تأكد إن ملكه يقدر يتحرك أو إنه في كش.'],
+  'allowed-mate': [(times) => `سمحت لخصمك بكش مات ${times}.`, 'قبل ما تلعب، شوف وش كشاته عليك.'],
+  'missed-mate': [(times) => `فاتك كش مات ${times}.`, 'إذا ملكه مكشوف، جرّب كل كش بعينك أول.'],
+  'hung-piece': [(times) => `تركت قطعة بلا حماية ${times}.`, 'قبل ما تلعب، شوف وش يقدر ياخذ خصمك.'],
+  'losing-trade': [(times) => `دخلت تبادل خاسر ${times}.`, 'قبل ما تلعب، احسب وش تاخذ ووش تخسر.'],
+  'ignored-threat': [(times) => `تركت قطعة مهددة ${times}.`, 'قبل ما تلعب، شوف وش يهدد خصمك.'],
+  'missed-capture': [(times) => `فاتك أكل مجاني ${times}.`, 'كل نقلة، دوّر على قطعة له بلا حماية.'],
+  'missed-fork': [(times) => `فاتتك شوكة ${times}.`, 'دوّر على نقلة تهاجم قطعتين مع بعض.'],
+  'missed-attack': [(times) => `فاتك هجوم على قطعة أغلى ${times}.`, 'دوّر على قطعة غالية تقدر تهاجمها بأرخص منها.'],
+  'missed-gain': [(times) => `فاتك مكسب ${times}.`, 'كل نقلة، احسب الكش والأكل نقلتين قدام.'],
 };
 
+export interface Lesson {
+  kind: ReasonKind;
+  /** فاضي للجمود: نتيجته تكفي */
+  lesson: string;
+  habit: string;
+}
+
 /** أكثر سبب مثبت تكرر في أخطاء اللاعب. إذا تساوى سببان، فالأكثر خسارة. والجمود أولًا: ضيّع الفوز كله. */
-export function lessonOf(mine: readonly ReviewedMove[]): string | null {
+export function findLesson(mine: readonly ReviewedMove[]): Lesson | null {
   const totals = new Map<ReasonKind, { times: number; loss: number }>();
   for (const move of mine.filter(isMistake)) {
     // «أقوى رد» معلومة، فلا نبني عليها درسًا
@@ -77,9 +89,22 @@ export function lessonOf(mine: readonly ReviewedMove[]): string | null {
     const { times, loss } = totals.get(kind) ?? { times: 0, loss: 0 };
     totals.set(kind, { times: times + 1, loss: loss + move.loss });
   }
-  if (totals.has('stalemated')) return LESSONS.stalemated('');
-  const [most] = [...totals].sort(([, a], [, b]) => b.times - a.times || b.loss - a.loss);
-  return most ? LESSONS[most[0]](timesText(most[1].times)) : null;
+  const [most] = [...totals].sort(
+    ([a, one], [b, two]) =>
+      Number(b === 'stalemated') - Number(a === 'stalemated') ||
+      two.times - one.times ||
+      two.loss - one.loss,
+  );
+  if (!most) return null;
+  const [kind, { times }] = most;
+  const [lesson, habit] = LESSONS[kind];
+  return { kind, lesson: lesson(timesText(times)), habit };
+}
+
+/** الدرس والعادة في جملة، لشاشة النهاية. */
+export function lessonOf(mine: readonly ReviewedMove[]): string | null {
+  const found = findLesson(mine);
+  return found && [found.lesson, found.habit].filter(Boolean).join(' ');
 }
 
 /** كل ما تعرضه شاشتا النهاية والتحليل عن مباراة حقيقية. strength قوة الخصم، لـ«مستوى الأداء». */
@@ -88,7 +113,7 @@ export function reviewGame(
   lines: readonly PositionLines[],
   player: Side,
   strength: number | null = null,
-): GameReview {
+): RealReview {
   const moves = classifyGame(uciMoves, lines);
   const gaps = new Map<number, number>();
   const missedMates: number[] = [];

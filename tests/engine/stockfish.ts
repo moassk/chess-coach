@@ -21,9 +21,12 @@ export async function loadStockfish(): Promise<UciEngine> {
   return engine;
 }
 
-/** كل مواقف المباراة بالترتيب، كما يحللها التطبيق. */
-export async function analyzeGame(moves: readonly string[]): Promise<PositionLines[]> {
-  const engine = await loadStockfish();
+/** كل مواقف المباراة بالترتيب، كما يحللها التطبيق. محركان معًا في Node يوقف أحدهما الآخر، فمن عنده محرك يمرره. */
+export async function analyzeGame(
+  moves: readonly string[],
+  given?: UciEngine,
+): Promise<PositionLines[]> {
+  const engine = given ?? (await loadStockfish());
   const lines: PositionLines[] = [];
   for (let ply = 0; ply <= moves.length; ply += 1) {
     const position = await engine.analyze(moves.slice(0, ply));
