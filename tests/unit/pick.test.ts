@@ -57,11 +57,11 @@ describe('اختيار نقلة الخصم', () => {
     expect([...picked]).toEqual(['e7e5']);
   });
 
-  it('نقلة 3% تُختار بنسبتها بعد استبعاد النادر', () => {
-    const rare = Array.from({ length: 10 }, (_, i) => ({ uci: `rare${i}`, probability: 0.01 }));
+  it('نقلة 6% تُختار بنسبتها بعد استبعاد النادر، ومنه 4%', () => {
+    const rare = Array.from({ length: 5 }, (_, i) => ({ uci: `rare${i}`, probability: 0.04 }));
     const moves = [
-      { uci: 'e7e5', probability: 0.87 },
-      { uci: 'b8c6', probability: 0.03 },
+      { uci: 'e7e5', probability: 0.74 },
+      { uci: 'b8c6', probability: 0.06 },
       ...rare,
     ];
     const random = seededRandom(3);
@@ -71,24 +71,24 @@ describe('اختيار نقلة الخصم', () => {
       counts[uci] = (counts[uci] ?? 0) + 1;
     }
     expect(Object.keys(counts).sort()).toEqual(['b8c6', 'e7e5']);
-    // 3 من 90 = 3.33%. الخطأ العشوائي المعتاد هنا 0.06%
-    expect(Math.abs((counts.b8c6 ?? 0) / 100_000 - 0.03 / 0.9)).toBeLessThan(0.003);
+    // 6 من 80 = 7.5%. الخطأ العشوائي المعتاد هنا 0.08%
+    expect(Math.abs((counts.b8c6 ?? 0) / 100_000 - 0.06 / 0.8)).toBeLessThan(0.003);
   });
 
-  it('الحد نفسه (2%) يبقى، وأقل منه بقليل يُستبعد', () => {
+  it('الحد نفسه (5%) يبقى، وأقل منه بقليل يُستبعد', () => {
     const at = (probability: number) => [
       { uci: 'e7e5', probability: 1 - probability },
       { uci: 'b8c6', probability },
     ];
-    expect(pickMove(at(0.02), () => 0.999999)).toBe('b8c6');
-    expect(pickMove(at(0.0199), () => 0.999999)).toBe('e7e5');
+    expect(pickMove(at(0.05), () => 0.999999)).toBe('b8c6');
+    expect(pickMove(at(0.0499), () => 0.999999)).toBe('e7e5');
   });
 
   it('إذا كانت كل النقلات تحت الحد تُلعب الأعلى دائمًا', () => {
     // الأعلى ليست الأولى ولا الأخيرة
     const moves = Array.from({ length: 100 }, (_, i) => ({
       uci: `move${i}`,
-      probability: i === 41 ? 0.0199 : 0.0099,
+      probability: i === 41 ? 0.0499 : 0.0095,
     }));
     for (const random of [() => 0, () => 0.5, () => 0.999999]) {
       expect(pickMove(moves, random)).toBe('move41');

@@ -19,7 +19,7 @@ export function seededRandom(seed: number): () => number {
  * نقلة احتمالها أقل من هذا لا يلعبها الخصم. بدونه تخرج أحيانًا نقلات شبه مستحيلة، مثل 1...h6 باحتمال 0.12%.
  * يرفع القوة الفعلية، وmaiaElo محسوبة عليه: إذا تغيّر يُعاد القياس (npm run measure).
  */
-export const MIN_PROBABILITY = 0.02;
+export const MIN_PROBABILITY = 0.05;
 
 /**
  * يختار نقلة عشوائيًا حسب احتمالها، لا الأعلى دائمًا. هكذا يلعب Maia مثل البشر.
