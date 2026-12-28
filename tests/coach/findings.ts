@@ -17,6 +17,7 @@ export function allFindings(): CoachFinding[] {
   );
   const single = KINDS.map((kind) => [piece(kind, 'd4', 'w'), piece(kind, 'e5', 'b')] as const);
   return [
+    { kind: 'stalemated', focus },
     ...[1, 2, 5].flatMap((mate): CoachFinding[] => [
       { kind: 'allowed-mate', mate, san: 'Nd4#', focus },
       { kind: 'missed-mate', mate, san: 'Rd8#', focus },

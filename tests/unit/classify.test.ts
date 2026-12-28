@@ -44,6 +44,7 @@ describe('الحدود', () => {
     gap: 0,
     plainCapture: false,
     escapesCheck: false,
+    missedMate: false,
   };
   const best = { isBest: true, gap: 10 };
   it.each<[string, Partial<MoveFacts>, MoveLabel]>([
@@ -68,6 +69,8 @@ describe('الحدود', () => {
     ['خسارتك أقل من 10', { theirLoss: 30, loss: 9.99, chanceAfter: 50 }, 'weak'],
     ['ما بقي لك 40', { theirLoss: 30, loss: 25, chanceAfter: 39.99 }, 'blunder'],
 
+    ['فاتك مات في نقلة، ولم تنقص فرصتك', { missedMate: true }, 'miss'],
+    ['فاتك مات في نقلة، وخسرت الكثير', { missedMate: true, loss: 45, chanceAfter: 20 }, 'miss'],
     ['المات أفضل نقلة حتى لو المحرك اختار غيره', { givesMate: true }, 'best'],
     ['المات ليس رائعًا', { ...best, givesMate: true, gap: 50 }, 'best'],
   ])('%s', (_, change, label) => {

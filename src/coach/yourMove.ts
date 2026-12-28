@@ -72,7 +72,13 @@ function isClean(before: Scene, after: Scene, { after: lines }: MoveLines): bool
   return gain === null || gain > -REAL_GAIN;
 }
 
-const LOSSES = new Set(['allowed-mate', 'hung-piece', 'losing-trade', 'ignored-threat']);
+const LOSSES = new Set([
+  'stalemated',
+  'allowed-mate',
+  'hung-piece',
+  'losing-trade',
+  'ignored-threat',
+]);
 /** سبب يخسّرك الآن، بخلاف فرصة فاتتك. */
 export const isLoss = ({ kind }: { kind: string }): boolean => LOSSES.has(kind);
 

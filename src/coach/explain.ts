@@ -1,10 +1,12 @@
 import { sanOf } from '../engine/replay';
 import { Scene, valueOf, type ScenePiece } from '../engine/scene';
 import type { EngineLine } from '../engine/stockfish/lines';
+import { LIMITS } from './classify';
 import { factsOf, lostMore, missedMore, PIECE, type MoveLines, type Facts } from './facts';
 import type { Finding, MistakeReason, ReasonKind } from './findings';
 import { ignoredThreat, losingTrade, missedGain, strongestReply } from './material';
 import { reportWords } from './reportWords';
+import { winChance } from './winChance';
 
 export type { ReasonKind } from './findings';
 
@@ -33,6 +35,13 @@ export function provenMate(start: Scene, line: EngineLine | null | undefined): n
 const kingOf = (scene: Scene, color: 'w' | 'b') =>
   scene.pieces(color).find(({ kind }) => kind === 'k')?.square ?? '';
 
+/** انتهت المباراة بالجمود وأنت متقدم. إذا كنت خسران فالتعادل مكسب لك. */
+function stalemated({ after, best }: Facts): MistakeReason | null {
+  const wasAhead = winChance(best.score) - winChance({ cp: 0 }) >= LIMITS.weak;
+  if (!after.isStalemate || !wasAhead) return null;
+  return { kind: 'stalemated', focus: [kingOf(after, after.turn)] };
+}
+
 function allowedMate({ after, best, reply }: Facts): MistakeReason | null {
   const mate = provenMate(after, reply);
   // إذا كان المات قادمًا مهما لعبت، فالنقلة ليست السبب
@@ -48,8 +57,9 @@ function allowedMate({ after, best, reply }: Facts): MistakeReason | null {
 
 function missedMate({ before, after, best, reply }: Facts): MistakeReason | null {
   const mate = provenMate(before, best);
-  // ما زال عندك مات بعد نقلتك، فما فاتك
-  const stillMating = reply !== null && 'mate' in reply.score && reply.score.mate < 0;
+  // ما زال عندك مات بعد نقلتك، فما فاتك. إلا مات في نقلة: كانت المباراة تنتهي هنا
+  const stillMating =
+    mate !== 1 && reply !== null && 'mate' in reply.score && reply.score.mate < 0;
   if (mate === null || stillMating || after.isCheckmate) return null;
   return {
     kind: 'missed-mate',
@@ -156,6 +166,7 @@ function missedAttack(facts: Facts): MistakeReason | null {
 
 /** بالأولوية: الأخطر أولًا، والأدق قبل الأعم. */
 const TEMPLATES = [
+  stalemated,
   allowedMate,
   missedMate,
   hungPiece,
@@ -169,7 +180,7 @@ const TEMPLATES = [
 
 /**
  * معلومة لكل خطأ: سببه إذا ثبت على الرقعة وفي خط المحرك، وإلا أقوى رد للخصم.
- * null فقط إذا انتهت المباراة بالنقلة نفسها، أو كانت هي أفضل نقلة.
+ * null فقط إذا انتهت المباراة بالنقلة نفسها بلا جمود يضيّع تقدمك، أو كانت هي أفضل نقلة.
  */
 export function findMistake(input: MoveLines): Finding | null {
   const facts = factsOf(input);

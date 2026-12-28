@@ -9,6 +9,8 @@ export type Finding = MistakeReason | StrongestReply;
 
 /** أسباب الخطأ التي نقدر نثبتها. */
 export type MistakeReason = { focus: string[] } & (
+  /** صاحب الدور بلا نقلة وليس في كش، وأنت كنت متقدمًا */
+  | { kind: 'stalemated' }
   | { kind: 'allowed-mate'; mate: number; san: string }
   | { kind: 'missed-mate'; mate: number; san: string }
   | { kind: 'hung-piece'; lost: ScenePiece; taker: ScenePiece }

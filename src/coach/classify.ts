@@ -33,11 +33,15 @@ export interface MoveFacts {
   plainCapture: boolean;
   /** رد على كش، وليست هي نفسها كشًا (isCheckEscape): الخيارات قليلة، فإيجادها ليس رائعًا */
   escapesCheck: boolean;
+  /** كان عندك كش مات في نقلة ولعبت غيره */
+  missedMate: boolean;
 }
 
 export function labelOf(facts: MoveFacts): MoveLabel {
   const { isBest, givesMate, loss, theirLoss, chanceBefore, chanceAfter, gap } = facts;
   if (givesMate) return 'best';
+  // حتى لو لم تنقص فرصتك: كانت المباراة تنتهي هنا
+  if (facts.missedMate) return 'miss';
   if (isBest) {
     const { gap: needed, below } = LIMITS.great;
     const forced = facts.plainCapture || facts.escapesCheck;
@@ -67,6 +71,13 @@ export function isPlainCapture(move: ReplayedMove, previous: ReplayedMove | unde
     previous.uci.slice(2, 4) === square &&
     new Scene(previous.fenBefore).captured(previous.uci) !== null;
   return answersCapture || new Scene(move.fenAfter).capturers(square).length === 0;
+}
+
+/** أفضل خط يعطي كش مات في نقلة، وهو مات فعلًا على الرقعة. */
+export function hasMateInOne(fen: string, [best]: PositionLines): boolean {
+  const uci = best?.pv[0];
+  if (!uci || !('mate' in best.score) || best.score.mate !== 1) return false;
+  return new Scene(fen).after(uci)?.isCheckmate ?? false;
 }
 
 /** رد على كش بلا كش مقابله. */
@@ -105,7 +116,12 @@ export function judgeMove(
   // بلا خطوط ولا مات: جمود
   const chanceAfter = after.length === 0 ? 50 : 100 - chanceOf(after);
   const loss = isBest ? 0 : Math.max(0, chanceOf(before) - chanceAfter);
-  return { loss, good: loss < LIMITS.weak, bad: loss >= LIMITS.mistake };
+  const missedMate = !played.isCheckmate && hasMateInOne(fenBefore, before);
+  return {
+    loss,
+    good: loss < LIMITS.weak && !missedMate,
+    bad: loss >= LIMITS.mistake || missedMate,
+  };
 }
 
 /**
@@ -140,6 +156,7 @@ export function classifyGame(
       gap: second ? chanceBefore - winChance(second.score) : null,
       plainCapture: isPlainCapture(move, played[i - 1]),
       escapesCheck: isCheckEscape(move),
+      missedMate: hasMateInOne(move.fenBefore, lines[i] as PositionLines) && !move.san.endsWith('#'),
     });
     theirLoss = loss;
     return {

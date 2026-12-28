@@ -19,6 +19,10 @@ const mateIn = ({ mate, san }: { mate: number; san: string }) =>
 
 const COMMENTS: Wordings = {
   // خطؤك، وسببه مثبت
+  stalemated: [
+    () => 'ما بقى لي ولا نقلة وأنا مو في كش. هذي جمود وتعادل.',
+    () => 'انتبه، هذي تحبس ملكي بلا كش: جمود وتعادل.',
+  ],
   'allowed-mate': [
     (m) => `هذي تسمح لي بكش مات في ${mateIn(m)}.`,
     (m) => `انتبه لملكك. عندي كش مات في ${mateIn(m)}.`,

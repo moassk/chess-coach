@@ -1,5 +1,5 @@
 import type { PositionLines } from '../engine/stockfish/lines';
-import { classifyGame, LIMITS } from './classify';
+import { classifyGame, hasMateInOne, LIMITS } from './classify';
 import { timesText } from './countText';
 import { explainMistake, isReason, type Explanation, type ReasonKind } from './explain';
 import type { LabeledMove, Side } from './moves';
@@ -32,20 +32,30 @@ export const MOMENTS = 5;
 const MISTAKES = new Set(['weak', 'miss', 'mistake', 'blunder']);
 export const isMistake = ({ label }: LabeledMove): boolean => MISTAKES.has(label);
 
-/** أكبر الأخطاء، ومعها أفضل «رائع» إن وُجدت. */
-function pickMoments(mine: readonly ReviewedMove[], gaps: ReadonlyMap<number, number>) {
+/**
+ * أكبر الأخطاء، ومعها أفضل «رائع» إن وُجدت، وأول مات في نقلة فاتك: قد لا ينقص فرصتك، فلا يظهر
+ * بحجم خسارته. البقية منه لا تدخل، حتى لا تمتلئ القائمة بالشيء نفسه. missedMates أرقام نقلاتها.
+ */
+function pickMoments(
+  mine: readonly ReviewedMove[],
+  gaps: ReadonlyMap<number, number>,
+  missedMates: readonly number[],
+) {
   const [great] = mine
     .filter(({ label }) => label === 'great')
     .sort((a, b) => (gaps.get(b.n) ?? 0) - (gaps.get(a.n) ?? 0));
+  const mate = mine.find(({ n }) => n === missedMates[0]);
+  const always = [great, mate].filter((move) => move !== undefined);
   const mistakes = mine
-    .filter(isMistake)
+    .filter((move) => isMistake(move) && !missedMates.includes(move.n))
     .sort((a, b) => b.loss - a.loss || a.n - b.n)
-    .slice(0, great ? MOMENTS - 1 : MOMENTS);
-  return [...mistakes, ...(great ? [great] : [])].sort((a, b) => a.n - b.n);
+    .slice(0, MOMENTS - always.length);
+  return [...mistakes, ...always].sort((a, b) => a.n - b.n);
 }
 
 /** جملة لكل نوع: كم مرة، ثم عادة تمنعه. */
 const LESSONS: Record<ReasonKind, (times: string) => string> = {
+  stalemated: () => 'قبل كل نقلة، تأكد إن ملكه يقدر يتحرك أو إنه في كش.',
   'allowed-mate': (times) => `سمحت لخصمك بكش مات ${times}. قبل ما تلعب، شوف وش كشاته عليك.`,
   'missed-mate': (times) => `فاتك كش مات ${times}. إذا ملكه مكشوف، جرّب كل كش بعينك أول.`,
   'hung-piece': (times) => `تركت قطعة بلا حماية ${times}. قبل ما تلعب، شوف وش يقدر ياخذ خصمك.`,
@@ -57,7 +67,7 @@ const LESSONS: Record<ReasonKind, (times: string) => string> = {
   'missed-gain': (times) => `فاتك مكسب ${times}. كل نقلة، احسب الكش والأكل نقلتين قدام.`,
 };
 
-/** أكثر سبب مثبت تكرر في أخطاء اللاعب. إذا تساوى سببان، فالأكثر خسارة. */
+/** أكثر سبب مثبت تكرر في أخطاء اللاعب. إذا تساوى سببان، فالأكثر خسارة. والجمود أولًا: ضيّع الفوز كله. */
 export function lessonOf(mine: readonly ReviewedMove[]): string | null {
   const totals = new Map<ReasonKind, { times: number; loss: number }>();
   for (const move of mine.filter(isMistake)) {
@@ -67,6 +77,7 @@ export function lessonOf(mine: readonly ReviewedMove[]): string | null {
     const { times, loss } = totals.get(kind) ?? { times: 0, loss: 0 };
     totals.set(kind, { times: times + 1, loss: loss + move.loss });
   }
+  if (totals.has('stalemated')) return LESSONS.stalemated('');
   const [most] = [...totals].sort(([, a], [, b]) => b.times - a.times || b.loss - a.loss);
   return most ? LESSONS[most[0]](timesText(most[1].times)) : null;
 }
@@ -79,6 +90,7 @@ export function reviewGame(
 ): GameReview {
   const moves = classifyGame(uciMoves, lines);
   const gaps = new Map<number, number>();
+  const missedMates: number[] = [];
   const mine = moves.flatMap((move, ply): ReviewedMove[] => {
     if (move.side !== player) return [];
     const [before, after] = [lines[ply] ?? [], lines[ply + 1] ?? []];
@@ -86,11 +98,15 @@ export function reviewGame(
     const gap = best && second ? winChance(best.score) - winChance(second.score) : null;
     gaps.set(move.n, gap ?? 0);
     const { fenBefore, uci } = move;
+    const explanation = isMistake(move) ? explainMistake({ fenBefore, uci, before, after }) : null;
+    if (explanation?.kind === 'missed-mate' && hasMateInOne(fenBefore, before)) {
+      missedMates.push(move.n);
+    }
     return [
       {
         ...move,
         fenBefore,
-        explanation: isMistake(move) ? explainMistake({ fenBefore, uci, before, after }) : null,
+        explanation,
         alsoGood: second && gap !== null && gap < LIMITS.weak ? (second.pv[0] ?? null) : null,
       },
     ];
@@ -98,7 +114,7 @@ export function reviewGame(
   return {
     moves,
     mine,
-    moments: pickMoments(mine, gaps),
+    moments: pickMoments(mine, gaps, missedMates),
     summary: { w: summarizeSide(moves, 'w'), b: summarizeSide(moves, 'b') },
     lesson: lessonOf(mine),
   };

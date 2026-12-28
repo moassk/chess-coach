@@ -5,7 +5,7 @@ import type { MoveLabel } from '../../src/coach/moves';
 import { momentsText } from '../../src/coach/review';
 import { PIECE_VALUES } from '../../src/engine/scene';
 import { analyzeGame } from '../engine/stockfish';
-import { DRAWN, linesOf, LOST, WON } from '../games';
+import { DRAWN, linesOf, LOST, USER_C, WON } from '../games';
 
 const review = (game: typeof WON) => reviewGame(game.moves, linesOf(game), game.playerColor);
 
@@ -46,6 +46,45 @@ describe('أهم اللحظات', () => {
       'أهم 3 لحظات',
       'أهم 5 لحظات',
     ]);
+  });
+});
+
+describe('المات الفائت والجمود، من مباراة المستخدم', () => {
+  const game = review(USER_C);
+  const at = (name: string) => game.mine.find(({ n, san }) => `${n}.${san}` === name);
+
+  it('30.Rc7 فرصة ضائعة بجملتها مع أن فرصته لم تنقص، والدقة كما كانت', () => {
+    expect(at('30.Rc7')).toMatchObject({
+      label: 'miss',
+      loss: 0,
+      explanation: { text: 'كان عندك كش مات في نقلة وحدة: القلعة إلى c8.' },
+    });
+    // الدقة من خسارة النقلة لا من تصنيفها
+    expect(game.summary.w.accuracy).toBe(79);
+  });
+
+  it('44.Kg3 جمود، ودرسه يسبق غيره', () => {
+    expect(at('44.Kg3')?.explanation?.kind).toBe('stalemated');
+    expect(game.lesson).toBe('قبل كل نقلة، تأكد إن ملكه يقدر يتحرك أو إنه في كش.');
+  });
+
+  it('الاثنتان من أهم اللحظات، والعدد لا يزيد', () => {
+    expect(game.moments).toHaveLength(MOMENTS);
+    expect(game.moments.map(({ n }) => n)).toEqual(expect.arrayContaining([30, 44]));
+  });
+
+  it('عدة مات فائت: أولها فقط من أهم اللحظات، وكلها فرصة ضائعة', () => {
+    // 3.Qxe5 مات في ثلاث نقلات متتالية، والأبيض يلعب بيادق
+    const moves = 'e2e4 e7e5 d1h5 e8e7 d2d3 a7a6 a2a3 b7b6 b2b3 c7c6'.split(' ');
+    const lines = Array.from({ length: moves.length + 1 }, (_, ply) => {
+      // المواقف 4 و6 و8 و10 للأبيض، وعنده المات. وغيرها النقلة الملعوبة نفسها
+      if (ply >= 4 && ply % 2 === 0) return [{ score: { mate: 1 }, pv: ['h5e5'] }];
+      return [{ score: ply > 4 ? { mate: -1 } : { cp: 0 }, pv: [moves[ply] ?? ''] }];
+    });
+    const many = reviewGame(moves, lines, 'w');
+    const missed = many.mine.filter(({ label }) => label === 'miss');
+    expect(missed.map(({ n }) => n)).toEqual([3, 4, 5]);
+    expect(many.moments.filter(({ label }) => label === 'miss').map(({ n }) => n)).toEqual([3]);
   });
 });
 

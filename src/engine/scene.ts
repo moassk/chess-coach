@@ -36,6 +36,10 @@ export class Scene {
     return this.#chess.isCheckmate();
   }
 
+  get isStalemate(): boolean {
+    return this.#chess.isStalemate();
+  }
+
   get isCheck(): boolean {
     return this.#chess.isCheck();
   }

@@ -273,6 +273,13 @@ describe('فاتك كش مات', () => {
     });
   });
 
+  it('مات في نقلة: يُذكر حتى لو ما زال عندك مات أبعد', () => {
+    const still: Line = [{ mate: -3 }, 'h7h6 a1a7 g8h7 a7a8'];
+    expect(explain(BACK_RANK, 'h2h3', [{ mate: 1 }, 'a1a8'], still)?.text).toBe(
+      'كان عندك كش مات في نقلة وحدة: القلعة إلى a8.',
+    );
+  });
+
   it.each<[string, string, string, Line, Line]>([
     [
       'ما زال عندك كش مات بعد نقلتك',
@@ -328,6 +335,31 @@ describe('سمحت بكش مات', () => {
     ['خط المحرك لا ينتهي بمات على الرقعة', HOLDS, [{ mate: 4 }, 'a2a8 h2h3 g8f8']],
   ])('لا يظهر: %s', (name, best, reply) => {
     expect(textOf(explain(GUARD, 'e5c7', best, reply))).toBe(INSTEAD[name]);
+  });
+});
+
+describe('جمود وأنت متقدم', () => {
+  const FEN = '7k/8/5K2/8/8/8/6Q1/8 w';
+  const TEXT = 'خصمك ما بقى له ولا نقلة وهو مو في كش، فصارت جمود وتعادل.';
+
+  it('يُذكر قبل أي سبب ثانٍ، حتى المات الذي فاتك، والمربع هو ملكه', () => {
+    expect(explain(FEN, 'g2g6', [cp(900), 'g2h1 h8g8 h1b7'], null)).toEqual({
+      kind: 'stalemated',
+      text: TEXT,
+      focus: ['h8'],
+    });
+    expect(explain(FEN, 'g2g6', [{ mate: 1 }, 'g2g7'], null)?.kind).toBe('stalemated');
+    const black = '8/6q1/8/8/8/5k2/8/7K b';
+    expect(explain(black, 'g7g3', [cp(900), 'g7h8 h1g1 h8b2'], null)?.text).toBe(TEXT);
+  });
+
+  it.each<[string, string, string, Line, Line | null]>([
+    ['كنت خسران: التعادل أنقذك', FEN, 'g2g6', [cp(-300), 'g2h1 h8g8 h1b7'], null],
+    ['الموقف متعادل أصلًا', FEN, 'g2g6', [cp(20), 'g2h1 h8g8 h1b7'], null],
+    ['في كش: مات وليس جمودًا', '7k/8/6K1/8/8/8/1Q6/8 w', 'b2b8', [cp(900), 'b2c3 h8g8 c3c8'], null],
+    ['بقيت له نقلة بيدق', '7k/p7/5K2/8/8/8/6Q1/8 w', 'g2g6', [cp(900), 'g2h1 h8g8 h1b7'], [cp(-900), 'a7a6 g6g7']],
+  ])('لا يظهر: %s', (_, fen, uci, best, reply) => {
+    expect(explain(fen, uci, best, reply)?.kind).not.toBe('stalemated');
   });
 });
 
@@ -891,10 +923,6 @@ describe('أقوى رد لخصمك', () => {
     expect(textOf(explain(fen, uci, bestLine, reply))).toBe(`أقوى رد لخصمك: ${text}`);
   });
 
-  it('جمود بالنقلة نفسها: لا رد ولا جملة', () => {
-    const fen = '7k/8/5K2/8/8/8/6Q1/8 w';
-    expect(explain(fen, 'g2g6', [cp(900), 'g2h1 h8g8 h1b7'], null)).toBeNull();
-  });
 });
 
 it('أفضل نقلة لا يُشرح لها خطأ، وخط غير قانوني لا يثبت شيئًا', () => {

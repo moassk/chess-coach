@@ -6,6 +6,8 @@ import { by, pieceName, theirs, withPiece, yourName, yours } from './pieceText';
 /** صياغة شاشة التحليل: تتكلم عن خصمك بضمير الغائب. */
 export function reportWords(finding: Finding): string {
   switch (finding.kind) {
+    case 'stalemated':
+      return 'خصمك ما بقى له ولا نقلة وهو مو في كش، فصارت جمود وتعادل.';
     case 'allowed-mate':
       return `سمحت لخصمك بكش مات في ${mateText(finding)}.`;
     case 'missed-mate':
