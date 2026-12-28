@@ -4,6 +4,7 @@ import { sampleGame } from '../src/data/sampleGame';
 import { otherColor, type Color } from '../src/engine/game';
 import { SPEED_GAME } from '../src/engine/speed';
 import { ANALYSIS_ENGINE, type PositionLines } from '../src/engine/stockfish/lines';
+import { USER_MOVES } from './userGames';
 import analyses from './fixtures/analyses.json' with { type: 'json' };
 
 const SAMPLE = sampleGame.moves.map((move) => move.uci);
@@ -80,6 +81,22 @@ export const TRADED = record(1, {
   moves: TRADE_MOVES,
   outcome: { winner: 'b', reason: 'resignation' },
 });
+/** مباريات المستخدم الثلاث. قوة الخصم غير معروفة، و700 هي قوته التلقائية عند نقاطه. */
+export const USER_A = record(1, {
+  playerColor: 'b',
+  moves: USER_MOVES.userA,
+  outcome: { winner: 'w', reason: 'resignation' },
+});
+export const USER_B = record(1, {
+  playerColor: 'w',
+  moves: USER_MOVES.userB,
+  outcome: { winner: 'b', reason: 'resignation' },
+});
+export const USER_C = record(1, {
+  playerColor: 'w',
+  moves: USER_MOVES.userC,
+  outcome: { winner: null, reason: 'stalemate' },
+});
 /** لم تنتهِ بعد، والدور للأبيض. */
 export const UNFINISHED = record(99, { moves: SAMPLE.slice(0, 20), outcome: null });
 
@@ -93,6 +110,7 @@ export const GAME_LINES = {
   longTextsWhite: LONG_TEXTS_WHITE,
   longTextsBlack: LONG_TEXTS_BLACK,
   trade: TRADE_MOVES,
+  ...USER_MOVES,
 };
 
 /** مباراة ناقصة فيها هذا العدد من النقلات الكاملة، والدور للأبيض. */
@@ -122,7 +140,7 @@ export function linesOf({ moves }: Pick<GameRecord, 'moves'>): PositionLines[] {
     (candidate) => GAME_LINES[candidate].join() === moves.join(),
   );
   if (!name) throw new Error('لا يوجد تحليل لهذه المباراة. راجع tests/fixtures/makeAnalyses.test.ts');
-  return analyses[name] as PositionLines[];
+  return (analyses as unknown as Record<string, PositionLines[]>)[name] as PositionLines[];
 }
 
 /** سجلات التحليل كما يحفظها التطبيق. */
