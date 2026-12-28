@@ -5,6 +5,7 @@ import { judgeMove } from '../classify';
 import { findMistake } from '../explain';
 import type { Finding, MistakeReason } from '../findings';
 import { describeMove } from '../moves';
+import { noteWords } from '../noteWords';
 import { isLoss } from '../yourMove';
 import { by, mine, yourName, yours } from '../pieceText';
 import { mateThreats, threatenedPieces, type Threatened } from '../threats';
@@ -158,6 +159,9 @@ function reaction(game: TalkGame, ply: number, intent: Intent, variant: number):
 
 /** ما فاتك: السبب كما هو إذا كان خسارة، وتلميح بلا مربع إذا كان فرصة. */
 export function whatYouMissed(finding: Finding | null, variant: number): Say {
+  if (finding?.kind === 'reply' && finding.note) {
+    return say(`فيه أحسن منها. ${noteWords(finding.note)}`, finding.focus);
+  }
   if (!finding || finding.kind === 'reply') {
     return say('فيه أحسن منها، وما لقيت سبب واحد أكيد.');
   }

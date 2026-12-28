@@ -15,6 +15,8 @@ import {
   type Facts,
 } from './facts';
 import type { MissedGain, MistakeReason, StrongestReply } from './findings';
+import { noteOf } from './notes';
+import { noteFocus } from './noteWords';
 import { threatenedPieces } from './threats';
 import { winChance } from './winChance';
 
@@ -112,18 +114,21 @@ export function missedGain(facts: Facts): MistakeReason | null {
  * ليست سببًا: أقوى رد من خط المحرك، وهل هو كش أو أكل. لكل خطأ لم يثبت له سبب.
  * «وتقدر ترد»: تقدر تاخذ القطعة التي أكلت بدون أن تخسر أكثر، فلا يُفهم أن قطعتك راحت مجانًا.
  */
-export function strongestReply({ after, reply }: Facts): StrongestReply | null {
+export function strongestReply(facts: Facts): StrongestReply | null {
+  const { after, reply } = facts;
   const uci = reply?.pv[0];
   const next = uci && after.after(uci);
   if (!uci || !next) return null;
   const lost = after.captured(uci);
   const taker = after.at(uci.slice(0, 2));
+  const note = noteOf(facts);
   const canRetake = lost !== null && next.retaker(uci.slice(2, 4)) !== null;
   return {
     kind: 'reply',
     san: sanOf(after.fen, uci),
     check: next.isCheckmate ? 'mate' : next.isCheck ? 'check' : null,
     capture: lost && taker ? { taker, lost, canRetake } : null,
-    focus: [],
+    note,
+    focus: note ? noteFocus(note) : [],
   };
 }

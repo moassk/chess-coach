@@ -5,6 +5,7 @@ import type { Finding, MistakeReason } from '../findings';
 import { isMistake } from '../gameReview';
 import { confirmedThreats, readHisMove } from '../hisMove';
 import { describeMove, type AnalyzedMove } from '../moves';
+import { noteWords } from '../noteWords';
 import { mine, yours, by } from '../pieceText';
 import { isThreat } from '../stops';
 import { mateThreats, type Mate, type Threatened } from '../threats';
@@ -116,7 +117,9 @@ const namesBest = ({ kind }: Finding) => kind.startsWith('missed-') && kind !== 
 function yourMistake(game: TalkGame, ply: number, variant: number): Say[] {
   const finding = findingAt(game, ply);
   const sayings: Say[] = [];
-  if (finding?.kind === 'reply') {
+  if (finding?.kind === 'reply' && finding.note) {
+    sayings.push(say(noteWords(finding.note), finding.focus));
+  } else if (finding?.kind === 'reply') {
     const threat = threatOfReply(game, ply);
     const target = threat && threat.target !== 'mate' ? [threat.target.square] : [];
     const focus = [...finding.focus, ...target];

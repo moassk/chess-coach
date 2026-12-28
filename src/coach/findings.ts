@@ -62,8 +62,24 @@ export interface StrongestReply {
   check: 'mate' | 'check' | null;
   /** ما يأكله الرد، وهل تقدر ترد بدون أن تخسر أكثر */
   capture: { taker: ScenePiece; lost: ScenePiece; canRetake: boolean } | null;
+  /** ما تغيّر بنقلتك والقطع نفسها. ليست سببًا */
+  note: Note | null;
   focus: string[];
 }
+
+/** شيء غيّرته نقلتك على الرقعة، والأفضل لا يغيّره. ملاحظة، ولا نقول إنها السبب. */
+export type Note =
+  | { kind: 'no-castling' }
+  /** walked: الملك هو الذي مشى إلى العمود */
+  | { kind: 'open-file'; king: string; walked: boolean }
+  /** من أين تحرّك البيدق */
+  | { kind: 'shield'; from: string }
+  /** waiting: كم حصان وفيل لك في مكانه الأول */
+  | { kind: 'same-piece'; piece: ScenePiece; waiting: number }
+  /** نقلة عنده تهاجم وزيرك بقطعة أرخص */
+  | { kind: 'early-queen'; queen: ScenePiece; san: string }
+  | { kind: 'lonely-pawn'; pawn: ScenePiece }
+  | { kind: 'fewer-moves'; piece: ScenePiece; before: number; after: number };
 
 export type ReasonKind = MistakeReason['kind'];
 

@@ -175,5 +175,13 @@ export function isStillThere({ before, after }: Facts, { square, kind, color }: 
   return before.at(square)?.kind === kind && now?.kind === kind && now.color === color;
 }
 
+/** القطع نفسها في الخطين بعد أن يهدآ، ولا كش مات في الحساب: الفرق في الموقف وحده. */
+export const isPassive = ({ best, reply, bestGain, playedGain }: Facts): boolean =>
+  bestGain !== null &&
+  bestGain === playedGain &&
+  !('mate' in best.score) &&
+  reply !== null &&
+  !('mate' in reply.score);
+
 export const mostValuable = (pieces: readonly ScenePiece[]): ScenePiece | null =>
   [...pieces].sort((a, b) => valueOf(b) - valueOf(a))[0] ?? null;

@@ -1,5 +1,6 @@
 import { movesText } from './countText';
 import type { Finding, MissedGain, StrongestReply } from './findings';
+import { noteWords } from './noteWords';
 import { describeMove } from './moves';
 import { by, pawnsText, pieceName, theirs, withPiece, yourName, yours } from './pieceText';
 
@@ -69,7 +70,8 @@ export function reportWords(finding: Finding): string {
     case 'missed-gain':
       return `فاتك مكسب: ${gainText(finding)}.`;
     case 'reply':
-      return replyText(finding);
+      // القطع نفسها: ما تغيّر بنقلتك أوضح من أقوى رد
+      return finding.note ? noteWords(finding.note, 'report') : replyText(finding);
   }
 }
 

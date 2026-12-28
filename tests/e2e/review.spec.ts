@@ -5,6 +5,7 @@ import { moveAt, talkAbout } from '../../src/coach/talk/moveTalk';
 import { askAbout, INTENT_TEXT, INTENTS, reply } from '../../src/coach/talk/question';
 import type { GameRecord } from '../../src/data/records';
 import { analysesOf, linesOf, LONG_BLACK, LONG_WHITE, LOST, TRADED, USER_A, WON } from '../games';
+import { noteSpeeches } from '../coach/notes';
 import { talkGameWithout } from '../coach/talkGame';
 import { readDatabase } from './database';
 import { expect, savedState, setOpponent, test } from './fixtures';
@@ -303,6 +304,19 @@ const textFit = (page: Page) =>
     };
   });
 
+/** الجمل التي لا يكفيها مكان الكلام: أكثر من سطرين أو مقصوصة. */
+async function tooLong(page: Page, texts: Iterable<string>): Promise<string[]> {
+  await openScreen(page, '/review');
+  await expect(says(page)).not.toBeEmpty();
+  const bad: string[] = [];
+  for (const text of texts) {
+    await says(page).evaluate((p, value) => void (p.textContent = value), text);
+    const { lines, cutX, cutY } = await textFit(page);
+    if (lines > 2 || cutX || cutY) bad.push(`${lines}: ${text}`);
+  }
+  return bad;
+}
+
 /** كل ما يقوله في مباراتين فيهما أطول الجمل: كل جملة في سطرين أو أقل، بلا قص. */
 for (const [name, game] of [
   ['الأبيض', LONG_WHITE],
@@ -324,16 +338,16 @@ for (const [name, game] of [
           for (const { text } of reply(talk, ply, intent, 0)) texts.add(text);
         }
       }
-      await openScreen(page, '/review');
-      await expect(says(page)).not.toBeEmpty();
-      const bad: string[] = [];
-      for (const text of texts) {
-        await says(page).evaluate((p, value) => void (p.textContent = value), text);
-        const { lines, cutX, cutY } = await textFit(page);
-        if (lines > 2 || cutX || cutY) bad.push(`${lines}: ${text}`);
-      }
       expect(texts.size).toBeGreaterThan(40);
-      expect(bad).toEqual([]);
+      expect(await tooLong(page, texts)).toEqual([]);
     });
   });
 }
+
+test.describe('الملاحظات وأسباب البيدق', () => {
+  test.use({ storageState: saved(USER_A) });
+
+  test('كلها سطران أو أقل، وحدها وفي الرد على جوابك', async ({ page }) => {
+    expect(await tooLong(page, noteSpeeches())).toEqual([]);
+  });
+});
