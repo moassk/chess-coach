@@ -1,3 +1,4 @@
+import { analysesOf } from '../games';
 import { expect, savedState, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
 import { SCREENS, siteOf } from './screens';
@@ -9,7 +10,7 @@ const SAFE = { top: 59, bottom: 34 };
 for (const screen of SCREENS) {
   const { name, path, fits, firstVisit, games } = screen;
   test.describe(name, () => {
-    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }, games) });
+    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }, games, analysesOf(games)) });
     test('داخل الحواف', async ({ page, viewport }, info) => {
     if (!viewport) throw new Error('بدون مقاس');
     await openScreen(page, path, siteOf(screen));

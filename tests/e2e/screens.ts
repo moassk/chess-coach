@@ -24,9 +24,9 @@ export const SCREENS: ScreenCase[] = [
   { name: '03-free-play', path: '/play/free', disabled: [], fits: true },
   { name: '03-rated', path: '/play/rated', devOnly: true, disabled: ['استسلام'], fits: true },
   { name: '04-sample-result', path: '/dev/result', devOnly: true, disabled: [] },
-  { name: '04-won', path: '/result', games: [WON], disabled: ['حلّل المباراة'] },
-  { name: '04-lost', path: '/result', games: [LOST], disabled: ['حلّل المباراة'] },
-  { name: '04-draw', path: '/result', games: [DRAWN], disabled: ['حلّل المباراة'] },
+  { name: '04-won', path: '/result', games: [WON], disabled: [] },
+  { name: '04-lost', path: '/result', games: [LOST], disabled: [] },
+  { name: '04-draw', path: '/result', games: [DRAWN], disabled: [] },
   { name: '05-review', path: '/review', devOnly: true, disabled: ['جرّبها بنفسك'], fits: true },
   {
     name: '05-review-no-text',

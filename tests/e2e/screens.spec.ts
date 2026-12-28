@@ -1,3 +1,4 @@
+import { analysesOf } from '../games';
 import { expect, savedState, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
 import { SCREENS, siteOf } from './screens';
@@ -5,7 +6,7 @@ import { SCREENS, siteOf } from './screens';
 for (const screen of SCREENS) {
   const { name, path, disabled, firstVisit, games } = screen;
   test.describe(name, () => {
-    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }, games) });
+    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }, games, analysesOf(games)) });
     test('سليمة', async ({ page }, info) => {
     const errors = watchErrors(page);
     await openScreen(page, path, siteOf(screen));
@@ -44,11 +45,11 @@ test('الخط العربي محلي ومحمّل بأوزانه الأربعة'
   expect(loaded).toEqual([true, true, true, true]);
 });
 
-/** إلى أن تُبنى: التحليل خطوة 4، والمزامنة خطوة 5، والمهارات والهدف 7 و8. */
+/** إلى أن تُبنى: المزامنة خطوة 5، والمهارات والهدف 7 و8. */
 test('الشاشات ما توعد بشي لم يُبنَ', async ({ page }) => {
   for (const path of ['/', '/play/free', '/settings']) {
     await openScreen(page, path);
-    await expect(page.getByText(/تحليل|المزامنة|هدفك|رؤية التهديد/)).toHaveCount(0);
+    await expect(page.getByText(/المزامنة|هدفك|رؤية التهديد/)).toHaveCount(0);
   }
   await openScreen(page, '/');
   await expect(page.getByText('باقي 10 مباريات مصنفة ويثبت رقمك')).toBeVisible();

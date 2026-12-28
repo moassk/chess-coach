@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Coach } from '../../coach/coaches';
-import { LABEL_ORDER, MOVE_LABELS, type AnalyzedMove } from '../../coach/moves';
-import { PHASE_ORDER, PHASES, summarizeSide, weakestPhase } from '../../coach/summary';
+import { LABEL_ORDER, MOVE_LABELS } from '../../coach/moves';
+import { PHASE_ORDER, PHASES, weakestPhase, type SideSummary } from '../../coach/summary';
 import { MoveBadge } from '../components/MoveBadge';
 import { percent } from '../format';
 
@@ -35,10 +35,14 @@ function PlayerCell({ letter, name, me = false }: { letter: string; name: string
   );
 }
 
+interface ResultTableProps {
+  mine: SideSummary;
+  theirs: SideSummary;
+  opponent: Coach;
+}
+
 /** مقارنة نقلاتك ونقلات خصمك. كل الأرقام من summarizeSide. */
-export function ResultTable({ moves, opponent }: { moves: AnalyzedMove[]; opponent: Coach }) {
-  const mine = summarizeSide(moves, 'w');
-  const theirs = summarizeSide(moves, 'b');
+export function ResultTable({ mine, theirs, opponent }: ResultTableProps) {
   const weakest = weakestPhase(mine);
   return (
     <div role="table" aria-label={`مقارنة نقلاتك ونقلات ${opponent.name}`} className="result-table">

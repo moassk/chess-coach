@@ -1,0 +1,71 @@
+import type { ReactNode } from 'react';
+import type { Coach } from '../../coach/coaches';
+import type { GameReview } from '../../coach/gameReview';
+import type { Side } from '../../coach/moves';
+import { otherColor } from '../../engine/game';
+import { Button } from '../components/Button';
+import { SaveWarning } from '../components/SaveWarning';
+import { navigate } from '../router';
+import { ResultHeader } from './ResultHeader';
+import { ResultTable } from './ResultTable';
+import { useCopyGame } from './useCopyGame';
+import './result.css';
+
+interface ResultViewProps {
+  title: string;
+  /** عدد النقلات والوضع */
+  note: string;
+  pgn: string;
+  coach: Coach;
+  player: Side;
+  /** null إلى أن يكتمل التحليل، ومكان الجدول يعرض waiting */
+  review: GameReview | null;
+  waiting?: ReactNode;
+  /** الموقف الأخير، على الكمبيوتر فقط */
+  board: ReactNode;
+  reviewPath: string;
+  onNewGame: () => void;
+}
+
+/** شاشة النهاية كما في الصورتين 04 و13، للمباراة الحقيقية ومباراة المثال. */
+export function ResultView(props: ResultViewProps) {
+  const { title, note, pgn, coach, player, review, waiting, board, reviewPath, onNewGame } = props;
+  const { copy, text } = useCopyGame(pgn);
+  return (
+    <main className="page result">
+      <ResultHeader title={title} note={note} copy={copy} copyText={text} />
+      <div className="result-main">
+        {review ? (
+          <ResultTable
+            mine={review.summary[player]}
+            theirs={review.summary[otherColor(player)]}
+            opponent={coach}
+          />
+        ) : (
+          waiting
+        )}
+      </div>
+      <div className="result-board">{board}</div>
+      {review?.lesson && (
+        <p className="result-lesson">
+          <strong>درسك:</strong> {review.lesson}
+        </p>
+      )}
+      <SaveWarning />
+      <div className="page-end result-actions">
+        <Button
+          look="primary"
+          // مباراة انتهت قبل أول نقلة لك لا يوجد فيها ما يُراجع
+          disabled={!review || review.mine.length === 0}
+          onClick={() => navigate(reviewPath)}
+        >
+          حلّل المباراة
+        </Button>
+        <Button onClick={onNewGame}>لعبة جديدة</Button>
+        <Button className="result-copy-desktop" onClick={copy} aria-live="polite">
+          {text}
+        </Button>
+      </div>
+    </main>
+  );
+}

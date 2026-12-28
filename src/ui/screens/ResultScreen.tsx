@@ -5,18 +5,14 @@ import { MODES } from '../../data/modes';
 import type { GameRecord } from '../../data/records';
 import { Game } from '../../engine/game';
 import { toPgn } from '../../engine/pgn';
-import { Avatar } from '../components/Avatar';
-import { Button } from '../components/Button';
+import { useGameAnalysis } from '../analyses';
+import { AnalysisStatus } from '../components/AnalysisStatus';
 import { GameBoard } from '../components/GameBoard';
-import { SaveWarning } from '../components/SaveWarning';
 import { useSavedData } from '../data';
 import { useMatchStore } from '../play/MatchProvider';
 import { navigate } from '../router';
 import { useAppState } from '../state';
-import { CoachName } from './PlayParts';
-import { ResultHeader } from './ResultHeader';
-import { useCopyGame } from './useCopyGame';
-import './result.css';
+import { ResultView } from './ResultView';
 
 /** نهاية آخر مباراة مكتملة. بدونها يرجع App للرئيسية. */
 export function ResultScreen() {
@@ -24,65 +20,49 @@ export function ResultScreen() {
   return lastFinished && <FinishedGame key={lastFinished.id} game={lastFinished} />;
 }
 
-/** إلى الخطوة 4: النتيجة والموقف الأخير فقط، بدون دقة ولا تصنيفات ولا درس. */
+/** النتيجة ظاهرة دائمًا، والجدول والدرس يظهران لما يكتمل التحليل. */
 function FinishedGame({ game }: { game: GameRecord }) {
   const { store } = useMatchStore();
   const { coachId, strengthOf } = useAppState();
-  const { moves, playerColor, strength, outcome } = game;
+  const { state, review, retry } = useGameAnalysis(game);
+  const { moves, playerColor, outcome } = game;
   const coach = COACHES[game.coachId];
   const position = useMemo(() => new Game(moves).position, [moves]);
   const title = outcome ? outcomeText(outcome, playerColor) : '';
   const mode = MODES[game.mode].name;
   const names = playerColor === 'w' ? ['أنت', coach.name] : [coach.name, 'أنت'];
-  const { copy, text } = useCopyGame(
-    toPgn({
-      event: mode,
-      date: new Date(game.startedAt),
-      white: names[0] ?? '',
-      black: names[1] ?? '',
-      outcome: outcome ?? { winner: null, reason: 'resignation' },
-      ending: title,
-      sans: position.sans,
-    }),
-  );
   const [lastStep] = position.lastSteps;
 
   return (
-    <main className="page result result--plain">
-      <ResultHeader
-        title={title}
-        note={`${moveCountText(moves.length)}، ${mode}`}
-        copy={copy}
-        copyText={text}
-      />
-      <section className="result-coach">
-        <Avatar coach={coach} size="medium" />
-        <CoachName coach={coach} strength={strength} />
-      </section>
-      <div className="result-board">
+    <ResultView
+      title={title}
+      note={`${moveCountText(moves.length)}، ${mode}`}
+      pgn={toPgn({
+        event: mode,
+        date: new Date(game.startedAt),
+        white: names[0] ?? '',
+        black: names[1] ?? '',
+        outcome: outcome ?? { winner: null, reason: 'resignation' },
+        ending: title,
+        sans: position.sans,
+      })}
+      coach={coach}
+      player={playerColor}
+      review={review}
+      waiting={<AnalysisStatus state={state} retry={retry} />}
+      board={
         <GameBoard
           fen={position.fen}
           last={lastStep && [lastStep.from, lastStep.to]}
           check={position.checkedKing}
           flipped={playerColor === 'b'}
         />
-      </div>
-      <SaveWarning />
-      <div className="page-end result-actions">
-        <Button disabled>حلّل المباراة</Button>
-        <Button
-          look="primary"
-          onClick={() => {
-            store.startNew({ coachId, strength: strengthOf(coachId).value });
-            navigate('/play/free');
-          }}
-        >
-          لعبة جديدة
-        </Button>
-        <Button className="result-copy-desktop" onClick={copy} aria-live="polite">
-          {text}
-        </Button>
-      </div>
-    </main>
+      }
+      reviewPath="/review"
+      onNewGame={() => {
+        store.startNew({ coachId, strength: strengthOf(coachId).value });
+        navigate('/play/free');
+      }}
+    />
   );
 }

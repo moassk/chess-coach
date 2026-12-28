@@ -1,6 +1,9 @@
 import type { Page } from '@playwright/test';
 import type { Outcome } from '../../src/engine/game';
-import { DRAWN, LOST, UNFINISHED, WON } from '../games';
+import { reviewGame } from '../../src/coach/gameReview';
+import { LABEL_ORDER, MOVE_LABELS } from '../../src/coach/moves';
+import { PHASE_ORDER, PHASES } from '../../src/coach/summary';
+import { analysesOf, DRAWN, linesOf, LOST, UNFINISHED, WON } from '../games';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
 import { screenPath } from './urls';
@@ -9,41 +12,65 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const expectPath = (page: Page, path: string) =>
   expect.poll(() => screenPath(page.url())).toBe(path);
 
-for (const [name, game, title, coach, strength, corner] of [
-  ['فوز بالأبيض', WON, 'فزت بكش مات', 'أبو صالح', '900', 'a1'],
-  ['خسارة بالأسود', LOST, 'خسرت بكش مات', 'نورة', '1300', 'h8'],
-  ['تعادل', DRAWN, 'تعادل بالجمود', 'أبو صالح', '700', 'a1'],
+const rows = (page: Page) =>
+  page.locator('.result-row').evaluateAll((all) =>
+    all.map((row) => [...row.querySelectorAll('[role]')].map((cell) => cell.textContent)),
+  );
+
+for (const [name, game, title, count, coach, corner] of [
+  ['فوز بالأبيض', WON, 'فزت بكش مات', '39 نقلة، لعب حر', 'أبو صالح', 'a1'],
+  ['خسارة بالأسود', LOST, 'خسرت بكش مات', '39 نقلة، لعب حر', 'نورة', 'h8'],
+  ['تعادل', DRAWN, 'تعادل بالجمود', '10 نقلات، لعب حر', 'أبو صالح', 'a1'],
 ] as const) {
   test.describe(name, () => {
-    test.use({ storageState: savedState({ welcomed: true }, [game]) });
+    test.use({ storageState: savedState({ welcomed: true }, [game], analysesOf([game])) });
 
-    test('النتيجة والمدرب وقوته والموقف الأخير من جهة اللاعب، بدون تحليل', async ({ page }) => {
+    test('النتيجة، والجدول من تحليل هذه المباراة، وعمودك للونك', async ({ page, viewport }) => {
       await openScreen(page, '/result');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
-      await expect(page.getByText('، لعب حر')).toContainText(
-        game === DRAWN ? '10 نقلات' : '39 نقلة',
-      );
-      await expect(page.locator('.result-coach')).toContainText(coach);
-      await expect(page.locator('.result-coach')).toContainText(strength);
+      await expect(page.getByText(count)).toBeVisible();
 
+      // نفس حساب التطبيق على نفس التحليل، والعمود الأول للاعب
+      const review = reviewGame(game.moves, linesOf(game), game.playerColor);
+      const mine = review.summary[game.playerColor];
+      const theirs = review.summary[game.playerColor === 'w' ? 'b' : 'w'];
+      const shown = await rows(page);
+      const percent = (value: number | null) => (value === null ? '-' : `${value}%`);
+      expect(shown[0]?.slice(1)).toEqual([expect.stringMatching(/أنت$/), expect.stringMatching(`${coach}$`)]);
+      expect(shown[1]).toEqual(['الدقة', percent(mine.accuracy), percent(theirs.accuracy)]);
+      expect(shown.slice(2, 9)).toEqual(
+        LABEL_ORDER.map((label) => [
+          MOVE_LABELS[label],
+          String(mine.counts[label]),
+          String(theirs.counts[label]),
+        ]),
+      );
+      expect(shown.slice(9)).toEqual(
+        PHASE_ORDER.map((phase) => [
+          PHASES[phase].name,
+          percent(mine.phases[phase]),
+          percent(theirs.phases[phase]),
+        ]),
+      );
+      if (review.lesson) await expect(page.locator('.result-lesson')).toContainText(review.lesson);
+      else await expect(page.locator('.result-lesson')).toHaveCount(0);
+      await expect(button(page, 'حلّل المباراة')).toHaveClass(/button--primary/);
+
+      // الموقف الأخير على الكمبيوتر، من جهة اللاعب
       const board = page.locator('.board');
+      await expect(board).toBeVisible({ visible: (viewport?.width ?? 0) >= 1000 });
       const frame = await board.boundingBox();
       const square = await page.locator(`[data-square="${corner}"]`).boundingBox();
-      if (!frame || !square) throw new Error('الرقعة غير ظاهرة');
+      if (!frame || !square) return;
       expect(square.x).toBeCloseTo(frame.x, 0);
       expect(square.y + square.height).toBeCloseTo(frame.y + frame.height, 0);
       await expect(page.locator('.square--check')).toHaveCount(game === DRAWN ? 0 : 1);
-
-      // لا جدول ولا نسب ولا درس، ولا أرقام مباراة المثال
-      await expect(page.getByRole('table')).toHaveCount(0);
-      await expect(page.getByText(/%|درسك|الدقة|الافتتاح/)).toHaveCount(0);
-      await expect(button(page, 'حلّل المباراة')).toBeDisabled();
     });
   });
 }
 
 test.describe('الأزرار', () => {
-  test.use({ storageState: savedState({ welcomed: true }, [WON]) });
+  test.use({ storageState: savedState({ welcomed: true }, [WON], analysesOf([WON])) });
 
   test('نسخ المباراة: PGN للمباراة الحقيقية', async ({ page }) => {
     await page.addInitScript(() => {
@@ -88,7 +115,7 @@ const OUTCOMES: Outcome[] = [
 
 for (const outcome of OUTCOMES) {
   test.describe(`خروج، ${outcome.winner ?? 'تعادل'} ${outcome.reason}`, () => {
-    test.use({ storageState: savedState({ welcomed: true }, [{ ...WON, outcome }]) });
+    test.use({ storageState: savedState({ welcomed: true }, [{ ...WON, outcome }], analysesOf([WON])) });
 
     test('يرجع للرئيسية، والعنوان الطويل لا يسبب تمريرًا', async ({ page }, info) => {
       await openScreen(page, '/result');

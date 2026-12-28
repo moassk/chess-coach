@@ -1,0 +1,32 @@
+/* بطاقة مكان الجدول، بلون بطاقته */
+.analysis-status {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 104px;
+  padding: 16px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.analysis-status--failed {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.analysis-status .small-button {
+  flex: none;
+}
+
+.analysis-status-title {
+  font-size: 18px;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.analysis-status-note {
+  font-size: 15px;
+  color: var(--text-muted);
+}
