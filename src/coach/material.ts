@@ -1,7 +1,9 @@
 import { sanOf } from '../engine/replay';
 import { afterEveryReply } from '../engine/replies';
 import { valueOf, type ScenePiece } from '../engine/scene';
+import { LIMITS } from './classify';
 import {
+  follow,
   lostMore,
   missedMore,
   mostValuable,
@@ -11,6 +13,8 @@ import {
   type LineStory,
 } from './facts';
 import type { MissedGain, MistakeReason, StrongestReply } from './findings';
+import { threatenedPieces } from './threats';
+import { winChance } from './winChance';
 
 /**
  * تبادل خاسر: خصمك ياخذ قطعة، وعندك رد قانوني، لكن الحساب بعد أن يهدأ التبادل عليك.
@@ -30,6 +34,35 @@ export function losingTrade(facts: Facts): MistakeReason | null {
   const grabbed = after.balance(lost.color) - before.balance(lost.color);
   if (grabbed - valueOf(lost) + taken.exchange(square) > -REAL_GAIN) return null;
   return { kind: 'losing-trade', lost, taker, focus: [lost.square] };
+}
+
+/**
+ * تركت التهديد: خصمك يهدد قطعة لك قبل نقلتك، وبعدها ما زالت مهددة مكانها، والأفضل ينقذها،
+ * وخط من خطَّي المحرك يأخذها ويثبت الخسارة بعد أن يهدأ.
+ * الخط الثاني يُقبل فقط إذا بدأ بأخذ القطعة نفسها، وكان قريبًا من الأفضل لخصمك.
+ */
+export function ignoredThreat(facts: Facts): MistakeReason | null {
+  const { before, after, replies, bestGain, bestStory } = facts;
+  const color = before.turn;
+  const [strongest] = replies;
+  if (!strongest || bestGain === null) return null;
+  for (const { piece: lost, attacker } of threatenedPieces(before)) {
+    const { square } = lost;
+    if (after.at(square)?.kind !== lost.kind || after.exchange(square) < REAL_GAIN) continue;
+    if (bestStory.lost.some((piece) => piece.square === square)) continue;
+    const proves = replies.some(({ score, pv }) => {
+      const story = follow(after, pv, color, before.balance(color));
+      const near = winChance(strongest.score) - winChance(score) < LIMITS.weak;
+      const direct = pv[0]?.slice(2, 4) === square;
+      return (
+        (pv === strongest.pv || (near && direct)) &&
+        story.lost.some((piece) => piece.square === square) &&
+        lostMore({ bestGain, playedGain: story.gain })
+      );
+    });
+    if (proves) return { kind: 'ignored-threat', lost, attacker, focus: [square] };
+  }
+  return null;
 }
 
 /** أبعد نقلة في خط المحرك نصدّق فيها اسم القطعة: ثالث نقلة لك. بعدها للخصم طرق كثيرة. */

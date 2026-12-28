@@ -35,6 +35,12 @@ const COMMENTS: Wordings = {
     ({ lost, taker }) =>
       `${mine(taker)} ${by(taker, 'ياخذ', 'تاخذ')} ${yours(lost)}. حتى لو رديت، الحساب عليك.`,
   ],
+  'ignored-threat': [
+    ({ lost, attacker }) =>
+      `${yours(lost)} ${by(lost, 'كان مهدد', 'كانت مهددة')} من ${mine(attacker)}، وما ${by(lost, 'عالجته', 'عالجتها')}.`,
+    ({ lost, attacker }) =>
+      `${mine(attacker)} ${by(attacker, 'كان يهدد', 'كانت تهدد')} ${yours(lost)} من قبل، ${by(attacker, 'وما زال', 'وما زالت')}.`,
+  ],
   // فرصة راحت: الكلام عن الماضي
   'missed-mate': [
     (m) => `كان عندك كش مات في ${mateIn(m)}.`,

@@ -40,6 +40,8 @@ export interface Facts {
   bestAfter: Scene;
   /** أفضل رد للخصم على النقلة الملعوبة. null إذا انتهت المباراة */
   reply: EngineLine | null;
+  /** ردوده في المحرك، الأفضل أولًا */
+  replies: PositionLines;
   bestStory: LineStory;
   /** اختصار: كم يتغير ميزان قطعي بعد أن يهدأ خط الأفضل، وخط النقلة الملعوبة */
   bestGain: number | null;
@@ -124,6 +126,7 @@ export function factsOf({ fenBefore, uci, before, after }: MoveLines): Facts | n
     best,
     bestAfter,
     reply,
+    replies: after,
     bestStory,
     bestGain: bestStory.gain,
     playedGain: playedStory.gain,
@@ -131,7 +134,10 @@ export function factsOf({ fenBefore, uci, before, after }: MoveLines): Facts | n
 }
 
 /** نقلتك خسّرتك قطعًا كان الأفضل يحفظها، وهذه الخسارة أكبر من أي مكسب فاتك. */
-export const lostMore = ({ bestGain, playedGain }: Facts): boolean =>
+export const lostMore = ({
+  bestGain,
+  playedGain,
+}: Pick<Facts, 'bestGain' | 'playedGain'>): boolean =>
   bestGain !== null &&
   playedGain !== null &&
   playedGain <= -REAL_GAIN &&

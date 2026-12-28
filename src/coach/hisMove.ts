@@ -3,6 +3,7 @@ import type { PositionLines } from '../engine/stockfish/lines';
 import { LIMITS } from './classify';
 import { follow, PIECE, REAL_GAIN } from './facts';
 import type { HisMove, Threat, ThreatCost } from './findings';
+import { threatenedPieces } from './threats';
 import { winChance } from './winChance';
 
 /** نقلة الخصم، والموقف بعدها والدور لك. */
@@ -35,17 +36,10 @@ function scenesOf({ fenBefore, uci }: Pick<HisMoveInput, 'fenBefore' | 'uci'>): 
 }
 
 /** قطعك التي صار يقدر يكسبها بنقلته، على الرقعة وحدها. المحرك يؤكد بعدها. */
-function newlyThreatened({ was, now, idle }: Scenes): ScenePiece[] {
-  if (!idle) return [];
-  return now
-    .pieces(now.turn)
-    .filter(
-      (piece) =>
-        piece.kind !== 'k' &&
-        valueOf(piece) >= PIECE &&
-        idle.exchange(piece.square) >= REAL_GAIN &&
-        was.exchange(piece.square) < REAL_GAIN,
-    );
+function newlyThreatened({ was, now }: Pick<Scenes, 'was' | 'now'>): ScenePiece[] {
+  return threatenedPieces(now)
+    .map(({ piece }) => piece)
+    .filter(({ square }) => was.exchange(square) < REAL_GAIN);
 }
 
 /**

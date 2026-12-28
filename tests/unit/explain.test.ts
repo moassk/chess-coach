@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { explainMistake } from '../../src/coach/explain';
+import { reviewGame } from '../../src/coach/gameReview';
 import { Scene } from '../../src/engine/scene';
 import type { EngineLine, Score } from '../../src/engine/stockfish/lines';
+import { linesOf as savedLines, USER_A, USER_B } from '../games';
 
 type Line = [score: Score, pv: string];
 const lineOf = ([score, pv]: Line): EngineLine => ({ score, pv: pv.split(' ') });
@@ -479,7 +481,7 @@ describe('تبادل خاسر', () => {
       'd7e6',
       [cp(0), 'f4g2 e1f2 g2h4 b1c3 d7e6 d1d8 e8d8 c1f4 d8e8 c3b5'],
       [cp(500), 'd1d8 e8d8 c1f4 d8e8 b1c3 a7a6 e1c1 b7b5 c4d3'],
-      'أقوى رد لخصمك: الوزير إلى d8، كش وياخذ وزيرك، وتقدر ترد.',
+      'حصانك على f4 كان مهدد من فيله على c1، وما عالجته.',
     ],
     [
       'تبادل متكافئ، والخسارة حصلت بعده في الخط',
@@ -522,6 +524,103 @@ describe('تبادل خاسر', () => {
       'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك، وتقدر ترد.',
     ],
     ['خط المحرك مقطوع في نص التبادل', DEFENDED, 'h2h3', SAVES, [cp(300), 'f6d4 e3d4'], 'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك، وتقدر ترد.'],
+  ])('مواقف تشبهه: %s', (_, fen, uci, best, reply, text) => {
+    expect(textOf(explain(fen, uci, best, reply))).toBe(text);
+  });
+});
+
+describe('تركت التهديد', () => {
+  /** البيدق على e5 يهدد الحصان f6 المحمي بالفيل، ونقلتك تعطيه بيدقًا قبلها. */
+  const FEN = '6k1/p3bp1p/5n2/4P1p1/8/5N2/5PPP/6K1 b';
+  const SAVES: Line = [cp(50), 'f6h5 g2g3 h5g7'];
+  const TAKES: Line = [cp(400), 'f3g5 h7h6 e5f6 e7f6 g5e4 f6g7'];
+
+  it('المحرك ياخذها بعد نقلة، وتثبت الخسارة بعد أن يهدأ الخط', () => {
+    expect(explain(FEN, 'a7a6', SAVES, TAKES)).toEqual({
+      kind: 'ignored-threat',
+      text: 'حصانك على f6 كان مهدد من بيدقه على e5، وما عالجته.',
+      focus: ['f6'],
+    });
+  });
+
+  it('من مباراتي المستخدم: 8...g5 و24.Qb3', () => {
+    const textAt = (game: typeof USER_A, name: string) =>
+      reviewGame(game.moves, savedLines(game), game.playerColor).mine.find(
+        ({ n, san }) => `${n}.${san}` === name,
+      )?.explanation?.text;
+    expect(textAt(USER_A, '8.g5')).toBe('حصانك على f6 كان مهدد من بيدقه على e5، وما عالجته.');
+    // أقوى رد له 24...Qxf6، وثاني خط قريب منه ياخذ القلعة ويثبت الخسارة
+    expect(textAt(USER_B, '24.Qb3')).toBe('قلعتك على d1 كانت مهددة من فيله على g4، وما عالجتها.');
+  });
+
+  /** فيله على g4 يهدد القلعة d1. أفضل رد غيره، وأخذها ثاني خط. */
+  const secondLine = (second: Line) => {
+    const fenBefore = '3r2k1/5ppp/8/8/6b1/3P4/P4PPP/3R2K1 w - - 0 1';
+    const uci = 'a2a3';
+    const best: Line = [cp(0), 'f2f3 g4f5 d3d4'];
+    const strongest: Line = [cp(300), 'g7g6 a3a4 g8g7'];
+    play(fenBefore, best[1]);
+    const after = play(fenBefore, uci);
+    for (const [, pv] of [strongest, second]) play(after.fen, pv);
+    const [before, lines] = [[lineOf(best)], [lineOf(strongest), lineOf(second)]];
+    return explainMistake({ fenBefore, uci, before, after: lines });
+  };
+  it('ثاني خط للمحرك: يُقبل فقط إذا كان قريبًا من الأفضل، ويبدأ بأخذ القطعة', () => {
+    const taking = 'g4d1 g1f1 d1c2 f1e2';
+    expect(secondLine([cp(290), taking])?.kind).toBe('ignored-threat');
+    expect(secondLine([cp(100), taking])?.kind).toBe('reply');
+    expect(secondLine([cp(290), 'h7h6 a3a4 g4d1 g1f1 d1c2 f1e2'])?.kind).toBe('reply');
+  });
+
+  it.each<[string, string, string, Line, Line, string]>([
+    [
+      'نقلتك هي التي كشفتها، وما كان فيه تهديد',
+      '6k1/5pp1/4b2p/8/8/8/5PPP/4R1K1 b',
+      'f7f5',
+      [cp(0), 'g8f8 g1f1 f8e7'],
+      [cp(300), 'e1e6 g8f7 e6e1 g7g5'],
+      'فيلك على e6 مكشوف. قلعته على e1 تقدر تاخذه، وما عندك قطعة ترد.',
+    ],
+    [
+      'أفضل نقلة تخسرها أيضًا',
+      FEN,
+      'a7a6',
+      [cp(-400), 'e7d8 e5f6 d8f6 f3e1'],
+      TAKES,
+      'أقوى رد لخصمك: الحصان إلى g5، وياخذ بيدقك.',
+    ],
+    [
+      'خط المحرك لا ياخذها، فالخسارة لم تثبت',
+      FEN,
+      'a7a6',
+      SAVES,
+      [cp(400), 'f3g5 h7h6 g5f3 f6e4'],
+      'أقوى رد لخصمك: الحصان إلى g5، وياخذ بيدقك.',
+    ],
+    [
+      'ياخذها وترجع مثلها بعدها',
+      '3r2k1/p3bp1p/5n2/4P1p1/8/5N2/5PPP/3R2K1 b',
+      'a7a6',
+      SAVES,
+      [cp(100), 'd1d8 e7d8 e5f6 d8f6 f3g5 f6g5 g2g3 g5f6'],
+      'أقوى رد لخصمك: القلعة إلى d8، كش وتاخذ قلعتك، وتقدر ترد.',
+    ],
+    [
+      'حميتها بنقلتك',
+      '6k1/5ppp/8/2b5/3N4/8/4PPPP/6K1 w',
+      'e2e3',
+      [cp(200), 'd4f3 g8f8 g1f1'],
+      [cp(0), 'c5d4 e3d4 g8f8'],
+      'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك، وتقدر ترد.',
+    ],
+    [
+      'التهديد تبادل متكافئ',
+      '6k1/5ppp/5b2/8/3N4/4P3/5PPP/6K1 w',
+      'h2h3',
+      [cp(200), 'd4f3 g8f8 g1f1'],
+      [cp(0), 'f6d4 e3d4 g8f8'],
+      'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك، وتقدر ترد.',
+    ],
   ])('مواقف تشبهه: %s', (_, fen, uci, best, reply, text) => {
     expect(textOf(explain(fen, uci, best, reply))).toBe(text);
   });

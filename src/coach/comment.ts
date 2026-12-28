@@ -21,6 +21,7 @@ const CALM: ReadonlySet<CoachFinding['kind']> = new Set([
   'allowed-mate',
   'hung-piece',
   'losing-trade',
+  'ignored-threat',
   'missed-mate',
   'missed-capture',
   'missed-fork',

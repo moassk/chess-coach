@@ -5,6 +5,7 @@ import { findMistake, provenMate } from './explain';
 import { follow, PIECE, REAL_GAIN, type MoveLines } from './facts';
 import type { MistakeReason, YourMove } from './findings';
 import { isFirstMove } from './hisMove';
+import { threatenedPieces } from './threats';
 
 /** نقلتك وتحليلها. */
 export interface YourMoveInput extends MoveLines {
@@ -14,12 +15,8 @@ export interface YourMoveInput extends MoveLines {
 
 /** قطعة كانت تُؤكل بخسارة، ولا أحد يكسب منها شيئًا الآن. الأغلى أولًا. */
 function saved(before: Scene, after: Scene, uci: string): YourMove | null {
-  const idle = before.pass();
-  if (!idle) return null;
   const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
-  for (const threatened of before.pieces(before.turn)) {
-    if (threatened.kind === 'k' || valueOf(threatened) < PIECE) continue;
-    if (idle.exchange(threatened.square) < REAL_GAIN) continue;
+  for (const { piece: threatened } of threatenedPieces(before)) {
     const piece = after.at(threatened.square === from ? to : threatened.square);
     if (piece?.kind !== threatened.kind || after.exchange(piece.square) > 0) continue;
     const moved = piece.square !== threatened.square;
@@ -75,7 +72,7 @@ function isClean(before: Scene, after: Scene, { after: lines }: MoveLines): bool
   return gain === null || gain > -REAL_GAIN;
 }
 
-const LOSSES = new Set(['allowed-mate', 'hung-piece', 'losing-trade']);
+const LOSSES = new Set(['allowed-mate', 'hung-piece', 'losing-trade', 'ignored-threat']);
 /** سبب يخسّرك الآن، بخلاف فرصة فاتتك. */
 export const isLoss = ({ kind }: { kind: string }): boolean => LOSSES.has(kind);
 
@@ -118,6 +115,10 @@ export function stillTrue(finding: MistakeReason | YourMove, now: Scene): boolea
       const answered = idle.after(takes)?.capturers(lost.square).length !== 0;
       const loses = idle.exchange(lost.square) >= REAL_GAIN;
       return finding.kind === 'hung-piece' ? !answered && loses : answered && loses;
+    }
+    case 'ignored-threat': {
+      const threat = threatenedPieces(now).find(({ piece }) => piece.square === finding.lost.square);
+      return same(finding.lost) && threat?.attacker.square === finding.attacker.square;
     }
     // رده لم يكن المات، والتهديد قد يكون تغيّر
     case 'allowed-mate':

@@ -13,6 +13,8 @@ export type MistakeReason = { focus: string[] } & (
   | { kind: 'missed-mate'; mate: number; san: string }
   | { kind: 'hung-piece'; lost: ScenePiece; taker: ScenePiece }
   | { kind: 'losing-trade'; lost: ScenePiece; taker: ScenePiece }
+  /** lost كانت مهددة قبل نقلتك، وبقيت مكانها مهددة */
+  | { kind: 'ignored-threat'; lost: ScenePiece; attacker: ScenePiece }
   | { kind: 'missed-capture'; target: ScenePiece; taker: ScenePiece }
   /** piece في مكانها بعد النقلة التي فاتت */
   | { kind: 'missed-fork'; piece: ScenePiece; targets: [ScenePiece, ScenePiece] }

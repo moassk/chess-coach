@@ -3,7 +3,7 @@ import { Scene, valueOf, type ScenePiece } from '../engine/scene';
 import type { EngineLine } from '../engine/stockfish/lines';
 import { factsOf, lostMore, missedMore, PIECE, type MoveLines, type Facts } from './facts';
 import type { Finding, MistakeReason, ReasonKind } from './findings';
-import { losingTrade, missedGain, strongestReply } from './material';
+import { ignoredThreat, losingTrade, missedGain, strongestReply } from './material';
 import { reportWords } from './reportWords';
 
 export type { ReasonKind } from './findings';
@@ -160,6 +160,7 @@ const TEMPLATES = [
   missedMate,
   hungPiece,
   losingTrade,
+  ignoredThreat,
   missedCapture,
   missedFork,
   missedAttack,

@@ -20,6 +20,11 @@ export function reportWords(finding: Finding): string {
       const take = by(taker, 'ياخذ', 'تاخذ') + by(lost, 'ه', 'ها');
       return `${yours(lost)} ${take} ${theirs(taker)}. تقدر ترد، لكنك تخسر أكثر مما تاخذ.`;
     }
+    case 'ignored-threat': {
+      const { lost, attacker } = finding;
+      const was = by(lost, 'كان مهدد', 'كانت مهددة');
+      return `${yours(lost)} ${was} من ${theirs(attacker)}، وما ${by(lost, 'عالجته', 'عالجتها')}.`;
+    }
     case 'missed-capture': {
       const { target, taker } = finding;
       return `${theirs(target)} ${by(target, 'كان', 'كانت')} بلا حماية، وتقدر ${by(target, 'تاخذه', 'تاخذها')} ${withPiece(taker)}.`;

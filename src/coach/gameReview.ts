@@ -50,6 +50,7 @@ const LESSONS: Record<ReasonKind, (times: string) => string> = {
   'missed-mate': (times) => `فاتك كش مات ${times}. إذا ملكه مكشوف، جرّب كل كش بعينك أول.`,
   'hung-piece': (times) => `تركت قطعة بلا حماية ${times}. قبل ما تلعب، شوف وش يقدر ياخذ خصمك.`,
   'losing-trade': (times) => `دخلت تبادل خاسر ${times}. قبل ما تلعب، احسب وش تاخذ ووش تخسر.`,
+  'ignored-threat': (times) => `تركت قطعة مهددة ${times}. قبل ما تلعب، شوف وش يهدد خصمك.`,
   'missed-capture': (times) => `فاتك أكل مجاني ${times}. كل نقلة، دوّر على قطعة له بلا حماية.`,
   'missed-fork': (times) => `فاتتك شوكة ${times}. دوّر على نقلة تهاجم قطعتين مع بعض.`,
   'missed-attack': (times) => `فاتك هجوم على قطعة أغلى ${times}. دوّر على قطعة غالية تقدر تهاجمها بأرخص منها.`,

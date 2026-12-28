@@ -24,6 +24,7 @@ export function allFindings(): CoachFinding[] {
     ...pairs.flatMap(([yours, his]): CoachFinding[] => [
       { kind: 'hung-piece', lost: yours, taker: his, focus },
       { kind: 'losing-trade', lost: yours, taker: his, focus },
+      { kind: 'ignored-threat', lost: yours, attacker: his, focus },
       { kind: 'missed-capture', target: his, taker: yours, focus },
       { kind: 'missed-fork', piece: yours, targets: [his, piece('q', 'h8', 'b')], focus },
       { kind: 'missed-attack', piece: yours, target: his, wins: false, focus },
