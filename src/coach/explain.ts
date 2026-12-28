@@ -1,22 +1,12 @@
 import { sanOf } from '../engine/replay';
 import { Scene, valueOf, type ScenePiece } from '../engine/scene';
 import type { EngineLine } from '../engine/stockfish/lines';
-import { movesText } from './countText';
 import { factsOf, lostMore, missedMore, PIECE, type ExplainInput, type Facts } from './facts';
+import type { Finding, MistakeReason, ReasonKind } from './findings';
 import { losingTrade, missedGain, strongestReply } from './material';
-import { describeMove } from './moves';
-import { by, pieceName, theirs, withPiece, yours } from './pieceText';
+import { reportWords } from './reportWords';
 
-/** أسباب الخطأ التي نقدر نثبتها. */
-export type ReasonKind =
-  | 'allowed-mate'
-  | 'missed-mate'
-  | 'hung-piece'
-  | 'losing-trade'
-  | 'missed-capture'
-  | 'missed-fork'
-  | 'missed-attack'
-  | 'missed-gain';
+export type { ReasonKind } from './findings';
 
 export interface Explanation {
   /** reply معلومة وليست سببًا: أقوى رد للخصم، لما لا يثبت سبب. لا تدخل في «درسك» */
@@ -43,39 +33,33 @@ function provenMate(start: Scene, line: EngineLine | null | undefined): number |
 const kingOf = (scene: Scene, color: 'w' | 'b') =>
   scene.pieces(color).find(({ kind }) => kind === 'k')?.square ?? '';
 
-function allowedMate({ after, best, reply }: Facts): Explanation | null {
+function allowedMate({ after, best, reply }: Facts): MistakeReason | null {
   const mate = provenMate(after, reply);
   // إذا كان المات قادمًا مهما لعبت، فالنقلة ليست السبب
   const wasLost = 'mate' in best.score && best.score.mate < 0;
   if (mate === null || wasLost || !reply) return null;
-  const first = describeMove(sanOf(after.fen, reply.pv[0] as string));
   return {
     kind: 'allowed-mate',
-    text:
-      mate === 1
-        ? `سمحت لخصمك بكش مات في ${movesText(1)}: ${first}.`
-        : `سمحت لخصمك بكش مات في ${movesText(mate)}، وأولها ${first}.`,
+    mate,
+    san: sanOf(after.fen, reply.pv[0] as string),
     focus: [kingOf(after, after.turn === 'w' ? 'b' : 'w')],
   };
 }
 
-function missedMate({ before, after, best, reply }: Facts): Explanation | null {
+function missedMate({ before, after, best, reply }: Facts): MistakeReason | null {
   const mate = provenMate(before, best);
   // ما زال عندك مات بعد نقلتك، فما فاتك
   const stillMating = reply !== null && 'mate' in reply.score && reply.score.mate < 0;
   if (mate === null || stillMating || after.isCheckmate) return null;
-  const first = describeMove(sanOf(before.fen, best.pv[0] as string));
   return {
     kind: 'missed-mate',
-    text:
-      mate === 1
-        ? `كان عندك كش مات في ${movesText(1)}: ${first}.`
-        : `كان عندك كش مات في ${movesText(mate)}، وأولها ${first}.`,
+    mate,
+    san: sanOf(before.fen, best.pv[0] as string),
     focus: [kingOf(after, after.turn)],
   };
 }
 
-function hungPiece(facts: Facts): Explanation | null {
+function hungPiece(facts: Facts): MistakeReason | null {
   const { after, reply } = facts;
   const capture = reply?.pv[0];
   // خسارتها حقيقية: ما رجعت في خط المحرك، والأفضل كان ينقذها
@@ -85,15 +69,10 @@ function hungPiece(facts: Facts): Explanation | null {
   const taken = after.after(capture);
   if (!lost || !taker || !taken || valueOf(lost) < PIECE) return null;
   if (taken.capturers(capture.slice(2, 4)).length > 0) return null;
-  const take = by(taker, 'يقدر ياخذ', 'تقدر تاخذ') + by(lost, 'ه', 'ها');
-  return {
-    kind: 'hung-piece',
-    text: `${yours(lost)} ${by(lost, 'مكشوف', 'مكشوفة')}. ${theirs(taker)} ${take}، وما عندك قطعة ترد.`,
-    focus: [lost.square],
-  };
+  return { kind: 'hung-piece', lost, taker, focus: [lost.square] };
 }
 
-function missedCapture(facts: Facts): Explanation | null {
+function missedCapture(facts: Facts): MistakeReason | null {
   const { before, after, best, bestAfter, uci, bestGain } = facts;
   const capture = best.pv[0] as string;
   const target = before.captured(capture);
@@ -105,11 +84,7 @@ function missedCapture(facts: Facts): Explanation | null {
   // أخذتها بقطعة ثانية، أو راحت من مكانها
   if (uci.slice(2, 4) === target.square || !after.at(target.square)) return null;
   if (bestGain < valueOf(target) - 1 || !missedMore(facts)) return null;
-  return {
-    kind: 'missed-capture',
-    text: `${theirs(target)} ${by(target, 'كان', 'كانت')} بلا حماية، وتقدر ${by(target, 'تاخذه', 'تاخذها')} ${withPiece(taker)}.`,
-    focus: [target.square],
-  };
+  return { kind: 'missed-capture', target, taker, focus: [target.square] };
 }
 
 /** القطعة بعد أفضل نقلة، وهل تقدر تبقى مكانها بدون ما تنخسر. */
@@ -131,7 +106,7 @@ function newTargets({ before, bestAfter, best }: Facts, piece: ScenePiece): Scen
     .filter((target) => hits(bestAfter, target, piece.square) && !hits(before, target, from));
 }
 
-function missedFork(facts: Facts): Explanation | null {
+function missedFork(facts: Facts): MistakeReason | null {
   const { best, bestAfter, after } = facts;
   const landed = landing(facts);
   if (!landed?.safe || landed.piece.kind === 'k') return null;
@@ -153,14 +128,10 @@ function missedFork(facts: Facts): Explanation | null {
   if (!collects || !missedMore(facts)) return null;
   const focus = [first.square, second.square];
   if (!focus.every((square) => after.at(square)?.color === first.color)) return null;
-  return {
-    kind: 'missed-fork',
-    text: `فاتتك شوكة: ${pieceName(piece)} إلى ${piece.square} ${by(piece, 'يهاجم', 'تهاجم')} ${theirs(first)} و${theirs(second)}.`,
-    focus,
-  };
+  return { kind: 'missed-fork', piece, targets: [first, second], focus };
 }
 
-function missedAttack(facts: Facts): Explanation | null {
+function missedAttack(facts: Facts): MistakeReason | null {
   const { before, best, after, playedGain } = facts;
   const landed = landing(facts);
   // إذا خسّرتك نقلتك قطعًا فالسبب أكبر من هجوم فاتك
@@ -180,15 +151,7 @@ function missedAttack(facts: Facts): Explanation | null {
   const runs = best.pv[1]?.slice(0, 2) === target.square;
   const wins = !runs && best.pv[2] === `${piece.square}${target.square}`;
   if (!runs && !wins) return null;
-  const attack = `تهجم ${by(target, 'عليه', 'عليها')}`;
-  const end = runs
-    ? by(target, 'ويضطر يهرب', 'وتضطر تهرب')
-    : `وتكسب${by(target, 'ه', 'ها')}`;
-  return {
-    kind: 'missed-attack',
-    text: `${theirs(target)}. لو نقلت ${pieceName(piece)} إلى ${piece.square}، ${attack} ${end}.`,
-    focus: [target.square],
-  };
+  return { kind: 'missed-attack', piece, target, wins, focus: [target.square] };
 }
 
 /** بالأولوية: الأخطر أولًا، والأدق قبل الأعم. */
@@ -204,15 +167,21 @@ const TEMPLATES = [
 ];
 
 /**
- * جملة لكل خطأ: سببه إذا ثبت على الرقعة وفي خط المحرك، وإلا أقوى رد للخصم.
+ * معلومة لكل خطأ: سببه إذا ثبت على الرقعة وفي خط المحرك، وإلا أقوى رد للخصم.
  * null فقط إذا انتهت المباراة بالنقلة نفسها، أو كانت هي أفضل نقلة.
  */
-export function explainMistake(input: ExplainInput): Explanation | null {
+export function findMistake(input: ExplainInput): Finding | null {
   const facts = factsOf(input);
   if (!facts) return null;
   for (const template of TEMPLATES) {
-    const explanation = template(facts);
-    if (explanation) return explanation;
+    const reason = template(facts);
+    if (reason) return reason;
   }
   return strongestReply(facts);
+}
+
+/** المعلومة نفسها جملة، بصياغة شاشة التحليل. */
+export function explainMistake(input: ExplainInput): Explanation | null {
+  const finding = findMistake(input);
+  return finding && { kind: finding.kind, text: reportWords(finding), focus: finding.focus };
 }

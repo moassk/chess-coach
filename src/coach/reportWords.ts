@@ -1,0 +1,73 @@
+import { movesText } from './countText';
+import type { Finding, MissedGain, StrongestReply } from './findings';
+import { describeMove } from './moves';
+import { by, pieceName, theirs, withPiece, yourName, yours } from './pieceText';
+
+/** صياغة شاشة التحليل: تتكلم عن خصمك بضمير الغائب. */
+export function reportWords(finding: Finding): string {
+  switch (finding.kind) {
+    case 'allowed-mate':
+      return `سمحت لخصمك بكش مات في ${mateText(finding)}.`;
+    case 'missed-mate':
+      return `كان عندك كش مات في ${mateText(finding)}.`;
+    case 'hung-piece': {
+      const { lost, taker } = finding;
+      const take = by(taker, 'يقدر ياخذ', 'تقدر تاخذ') + by(lost, 'ه', 'ها');
+      return `${yours(lost)} ${by(lost, 'مكشوف', 'مكشوفة')}. ${theirs(taker)} ${take}، وما عندك قطعة ترد.`;
+    }
+    case 'losing-trade': {
+      const { lost, taker } = finding;
+      const take = by(taker, 'ياخذ', 'تاخذ') + by(lost, 'ه', 'ها');
+      return `${yours(lost)} ${take} ${theirs(taker)}. تقدر ترد، لكنك تخسر أكثر مما تاخذ.`;
+    }
+    case 'missed-capture': {
+      const { target, taker } = finding;
+      return `${theirs(target)} ${by(target, 'كان', 'كانت')} بلا حماية، وتقدر ${by(target, 'تاخذه', 'تاخذها')} ${withPiece(taker)}.`;
+    }
+    case 'missed-fork': {
+      const { piece, targets } = finding;
+      return `فاتتك شوكة: ${pieceName(piece)} إلى ${piece.square} ${by(piece, 'يهاجم', 'تهاجم')} ${theirs(targets[0])} و${theirs(targets[1])}.`;
+    }
+    case 'missed-attack': {
+      const { piece, target, wins } = finding;
+      const end = wins
+        ? `وتكسب${by(target, 'ه', 'ها')}`
+        : by(target, 'ويضطر يهرب', 'وتضطر تهرب');
+      return `${theirs(target)}. لو نقلت ${pieceName(piece)} إلى ${piece.square}، تهجم ${by(target, 'عليه', 'عليها')} ${end}.`;
+    }
+    case 'missed-gain':
+      return `فاتك مكسب: ${gainText(finding)}.`;
+    case 'reply':
+      return replyText(finding);
+  }
+}
+
+/** «نقلة وحدة: الوزير إلى f7»، و«نقلتين، وأولها القلعة إلى b2». */
+function mateText({ mate, san }: { mate: number; san: string }): string {
+  return `${movesText(mate)}${mate === 1 ? ':' : '، وأولها'} ${describeMove(san)}`;
+}
+
+function gainText(gain: MissedGain): string {
+  switch (gain.how) {
+    case 'promotion':
+      return `يترقى ${yours(gain.pawn)}`;
+    case 'always': {
+      const { san, target, free } = gain;
+      const take = free ? 'تكسب' : 'تاخذ';
+      return `${describeMove(san)}، وبعدها ${take} ${theirs(target)}${moreThanLost(free)}`;
+    }
+    case 'capture':
+      return `تاخذ ${theirs(gain.target)} ${withPiece(gain.taker)}${moreThanLost(gain.free)}`;
+    case 'best-reply':
+      return `${describeMove(gain.san)}، وأفضل رد له يخسّره ${theirs(gain.target)}`;
+  }
+}
+
+const moreThanLost = (free: boolean) => (free ? '' : '، وتكسب أكثر مما تخسر');
+
+function replyText({ san, check, capture }: StrongestReply): string {
+  const takes = capture && `${by(capture.taker, 'وياخذ', 'وتاخذ')} ${yourName(capture.lost)}`;
+  const checks = check && { mate: 'كش مات', check: 'كش' }[check];
+  const notes = [checks, takes].filter(Boolean).join(' ') + (capture?.canRetake ? '، وتقدر ترد' : '');
+  return `أقوى رد لخصمك: ${describeMove(san)}${notes && `، ${notes}`}.`;
+}
