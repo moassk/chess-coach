@@ -4,7 +4,8 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   publicDir: false,
   build: {
-    ssr: 'tools/strength/main.ts',
+    ssr: true,
+    rollupOptions: { input: ['tools/strength/main.ts', 'tools/strength/curve.ts'] },
     outDir: 'node_modules/.strength',
     target: 'node22',
     emptyOutDir: true,

@@ -41,7 +41,10 @@ export function useGameAnalysis(game: GameRecord): GameAnalysis {
   const state = useSyncExternalStore(analyses.subscribe, () => analyses.state(game.id));
   useEffect(() => void analyses.open(game), [analyses, game]);
   const review = useMemo(
-    () => (state.status === 'ready' ? reviewGame(game.moves, state.lines, game.playerColor) : null),
+    () =>
+      state.status === 'ready'
+        ? reviewGame(game.moves, state.lines, game.playerColor, game.strength)
+        : null,
     [state, game],
   );
   return { state, review, retry: () => analyses.retry(game) };

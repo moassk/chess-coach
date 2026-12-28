@@ -17,6 +17,12 @@ const LEAST_ACCURACY = 1;
 
 /** نقلات فرصتها قبلها خارج هذا المدى لا تُحسب في المراحل: المباراة محسومة، وأي نقلة تطلع 100%. */
 const DECIDED = { below: 3, above: 97 };
+/** الموقف ليس محسومًا لأحد. المكان الوحيد لهذا الحد. */
+export const isOpen = (chance: number): boolean =>
+  chance >= DECIDED.below && chance <= DECIDED.above;
+/** المباراة لم تكن محسومة قبل هذه النقلة. */
+export const isUndecided = ({ chanceBefore }: Pick<AnalyzedMove, 'chanceBefore'>): boolean =>
+  isOpen(chanceBefore);
 /** أقل من هذا العدد لا يكفي لنسبة مرحلة. */
 const LEAST_MOVES = 3;
 
@@ -84,9 +90,4 @@ export const gameAccuracy = (moves: readonly AnalyzedMove[], side: Side): number
 
 /** دقة مرحلة: الحساب نفسه على نقلاتها، بدون النقلات التي كانت فيها المباراة محسومة. */
 export const phaseAccuracy = (moves: readonly AnalyzedMove[], side: Side): number | null =>
-  accuracyOf(
-    moves,
-    side,
-    ({ chanceBefore }) => chanceBefore >= DECIDED.below && chanceBefore <= DECIDED.above,
-    LEAST_MOVES,
-  );
+  accuracyOf(moves, side, isUndecided, LEAST_MOVES);

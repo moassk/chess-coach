@@ -31,21 +31,28 @@ for (const [name, game, title, count, coach, corner] of [
       await expect(page.getByText(count)).toBeVisible();
 
       // نفس حساب التطبيق على نفس التحليل، والعمود الأول للاعب
-      const review = reviewGame(game.moves, linesOf(game), game.playerColor);
+      const review = reviewGame(game.moves, linesOf(game), game.playerColor, game.strength);
       const mine = review.summary[game.playerColor];
       const theirs = review.summary[game.playerColor === 'w' ? 'b' : 'w'];
       const shown = await rows(page);
       const percent = (value: number | null) => (value === null ? '-' : `${value}%`);
       expect(shown[0]?.slice(1)).toEqual([expect.stringMatching(/أنت$/), expect.stringMatching(`${coach}$`)]);
       expect(shown[1]).toEqual(['الدقة', percent(mine.accuracy), percent(theirs.accuracy)]);
-      expect(shown.slice(2, 9)).toEqual(
+      const level = (value: number | null) => String(value ?? '-');
+      expect(shown[2]).toEqual([
+        'مستوى الأداء',
+        level(mine.performance),
+        level(theirs.performance),
+      ]);
+      await expect(page.getByText('تقدير من مباراة وحدة، وما يغيّر نقاطك')).toBeVisible();
+      expect(shown.slice(3, 10)).toEqual(
         LABEL_ORDER.map((label) => [
           MOVE_LABELS[label],
           String(mine.counts[label]),
           String(theirs.counts[label]),
         ]),
       );
-      expect(shown.slice(9)).toEqual(
+      expect(shown.slice(10)).toEqual(
         PHASE_ORDER.map((phase) => [
           PHASES[phase].name,
           percent(mine.phases[phase]),

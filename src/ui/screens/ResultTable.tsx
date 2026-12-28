@@ -11,15 +11,18 @@ interface RowProps {
   badge?: ReactNode;
   theirs: ReactNode;
   className?: string;
+  /** سطر أصغر تحت الصف كله */
+  note?: string;
 }
 
-function Row({ title, mine, badge, theirs, className = '' }: RowProps) {
+function Row({ title, mine, badge, theirs, className = '', note }: RowProps) {
   return (
     <div role="row" className={`result-row ${className}`}>
       <span role="rowheader">{title}</span>
       <span role="cell">{mine}</span>
       <span className="result-badge">{badge}</span>
       <span role="cell">{theirs}</span>
+      {note && <span className="result-note">{note}</span>}
     </div>
   );
 }
@@ -56,6 +59,13 @@ export function ResultTable({ mine, theirs, opponent }: ResultTableProps) {
         title="الدقة"
         mine={<strong dir="ltr">{percent(mine.accuracy)}</strong>}
         theirs={<strong dir="ltr">{percent(theirs.accuracy)}</strong>}
+      />
+      <Row
+        className="result-row--performance"
+        title="مستوى الأداء"
+        mine={<strong dir="ltr">{mine.performance ?? '-'}</strong>}
+        theirs={<strong dir="ltr">{theirs.performance ?? '-'}</strong>}
+        note="تقدير من مباراة وحدة، وما يغيّر نقاطك"
       />
       <div className="result-group" role="rowgroup">
         {LABEL_ORDER.map((label) => (

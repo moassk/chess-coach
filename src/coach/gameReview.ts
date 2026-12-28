@@ -82,11 +82,12 @@ export function lessonOf(mine: readonly ReviewedMove[]): string | null {
   return most ? LESSONS[most[0]](timesText(most[1].times)) : null;
 }
 
-/** كل ما تعرضه شاشتا النهاية والتحليل عن مباراة حقيقية. */
+/** كل ما تعرضه شاشتا النهاية والتحليل عن مباراة حقيقية. strength قوة الخصم، لـ«مستوى الأداء». */
 export function reviewGame(
   uciMoves: readonly string[],
   lines: readonly PositionLines[],
   player: Side,
+  strength: number | null = null,
 ): GameReview {
   const moves = classifyGame(uciMoves, lines);
   const gaps = new Map<number, number>();
@@ -115,7 +116,7 @@ export function reviewGame(
     moves,
     mine,
     moments: pickMoments(mine, gaps, missedMates),
-    summary: { w: summarizeSide(moves, 'w'), b: summarizeSide(moves, 'b') },
+    summary: { w: summarizeSide(moves, 'w', strength), b: summarizeSide(moves, 'b', strength) },
     lesson: lessonOf(mine),
   };
 }

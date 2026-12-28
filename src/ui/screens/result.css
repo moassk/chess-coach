@@ -2,7 +2,7 @@
   --page-top: 14px;
   --page-bottom: max(18px, var(--safe-bottom));
   /* 33 كما في الصورة. في الشاشة الأقصر تصغر الصفوف العشرة، عشان الأزرار تبقى ظاهرة بدون تمرير */
-  --result-rest: 445px;
+  --result-rest: 505px;
   --result-row: clamp(
     25px,
     (100dvh - var(--safe-top) - var(--page-bottom) - var(--result-rest)) / 10,
@@ -109,6 +109,22 @@
   color: var(--text-on-light);
 }
 
+.result-row--performance {
+  font-weight: 700;
+}
+
+.result-row--performance strong {
+  font-size: 19px;
+}
+
+.result-note {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 .result-group {
   padding-top: 10px;
   border-top: 1px solid var(--surface-2);
@@ -161,21 +177,22 @@
 @media (max-width: 999.98px) and (max-height: 700px) {
   .result {
     --page-top: 8px;
-    gap: 8px;
+    gap: 6px;
   }
 
   .result-table {
-    gap: 6px;
-    padding-block: 8px;
+    gap: 5px;
+    padding-block: 7px;
   }
 
   .result-group {
-    padding-top: 6px;
+    padding-top: 5px;
   }
 
   .result-letter {
-    width: 44px;
-    height: 44px;
+    width: 36px;
+    height: 36px;
+    font-size: 19px;
     border-radius: var(--radius-s);
   }
 
@@ -184,7 +201,11 @@
   }
 
   .result-row--accuracy strong {
-    height: 34px;
+    height: 30px;
+  }
+
+  .result-note {
+    line-height: 1.25;
   }
 
   .result-badge .badge {
@@ -200,8 +221,8 @@
 @media (min-width: 1000px) {
   .result {
     --page-top: 32px;
-    /* 39 كما في الصورة، وتصغر مع الرقعة في النافذة الأقصر من 740 */
-    --result-row: clamp(28px, (100dvh - 350px) / 10, 39px);
+    /* 39 كما في الصورة، وتصغر مع الرقعة في النافذة الأقصر من 800 */
+    --result-row: clamp(24px, (100dvh - 410px) / 10, 39px);
     display: grid;
     grid-template:
       'header board' auto
@@ -258,6 +279,11 @@
     grid-area: lesson;
     font-size: 18px;
     line-height: 1.55;
+  }
+
+  /* لا تتلامس الدوائر إذا قصرت الصفوف */
+  .result-badge .badge {
+    --badge: min(26px, var(--result-row) - 2px);
   }
 
   .result-actions {

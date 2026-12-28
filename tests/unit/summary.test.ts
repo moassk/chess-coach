@@ -13,7 +13,11 @@ describe('أرقام نهاية المباراة', () => {
     const of = (side: 'w' | 'b') => countLabels(sampleGame.moves.filter((move) => move.side === side));
     expect(of('w')).toEqual(source.expected.white.counts);
     expect(of('b')).toEqual(source.expected.black.counts);
-    expect(sampleReview.summary).toEqual({ w: source.expected.white, b: source.expected.black });
+    // «مستوى الأداء» ليس في ملف المثال
+    expect(sampleReview.summary).toEqual({
+      w: { ...source.expected.white, performance: null },
+      b: { ...source.expected.black, performance: null },
+    });
   });
 
   it('الملخص يقرّب أرقام accuracy.ts، ويعدّ نقلات اللون وحده', () => {

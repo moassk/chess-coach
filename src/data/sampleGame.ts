@@ -45,8 +45,9 @@ export const sampleReview: GameReview = {
   mine,
   moments: keyMoments.map(({ move }) => closestMove(mine, move)),
   summary: {
-    w: source.expected.white satisfies SideSummary,
-    b: source.expected.black satisfies SideSummary,
+    // «مستوى الأداء» أضيف بعد المثال، وليس في ملفه
+    w: { ...source.expected.white, performance: null } satisfies SideSummary,
+    b: { ...source.expected.black, performance: null } satisfies SideSummary,
   },
   lesson: source.lesson,
 };
