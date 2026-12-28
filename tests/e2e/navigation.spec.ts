@@ -75,7 +75,7 @@ test('نهاية مباراة المثال تفتح التحليل ولعبة ج
   await expectPath(page, '/play/free');
   await page.goBack();
   await press(page, 'حلّل المباراة');
-  await expectPath(page, '/review');
+  await expectPath(page, '/dev/review');
   await press(page, 'خروج');
   await expectPath(page, '/');
 
@@ -145,7 +145,7 @@ test('الإعدادات: المفاتيح وعدد التوقفات، والأ�
 });
 
 test('التحليل: التبديل بين «أهم 5 لحظات» و«كل النقلات» يحفظ مكانك', async ({ page }) => {
-  await openScreen(page, '/review', DEV_SITE);
+  await openScreen(page, '/dev/review', DEV_SITE);
   await expect(page.getByRole('heading', { name: 'فرصة ضائعة' })).toBeVisible();
   await expect(page.locator('.arrow')).toHaveCount(2);
 
@@ -163,10 +163,10 @@ test('التحليل: التبديل بين «أهم 5 لحظات» و«كل ا�
 });
 
 test('أول نقلة وآخر نقلة: السابق والتالي يتوقفون', async ({ page }) => {
-  await openScreen(page, '/review?view=all&move=1', DEV_SITE);
+  await openScreen(page, '/dev/review?view=all&move=1', DEV_SITE);
   await expect(page.getByRole('button', { name: 'السابق' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'التالي' })).toBeEnabled();
-  await openScreen(page, '/review?view=all&move=39', DEV_SITE);
+  await openScreen(page, '/dev/review?view=all&move=39', DEV_SITE);
   await expect(page.getByRole('button', { name: 'التالي' })).toBeDisabled();
   await expect(page.getByRole('heading', { name: 'أفضل نقلة' })).toBeVisible();
   // النقلة الملعوبة هي الأفضل، فالسهم واحد

@@ -14,7 +14,7 @@ export interface ScreenCase {
   firstVisit?: boolean;
   /** شاشة ببيانات تجريبية: غير منشورة، وتُفحص على خادم التطوير */
   devOnly?: boolean;
-  /** المباريات المحفوظة قبل فتحها */
+  /** المباريات المحفوظة قبل فتحها، ومعها تحليلها */
   games?: GameRecord[];
 }
 
@@ -27,15 +27,24 @@ export const SCREENS: ScreenCase[] = [
   { name: '04-won', path: '/result', games: [WON], disabled: [] },
   { name: '04-lost', path: '/result', games: [LOST], disabled: [] },
   { name: '04-draw', path: '/result', games: [DRAWN], disabled: [] },
-  { name: '05-review', path: '/review', devOnly: true, disabled: ['جرّبها بنفسك'], fits: true },
+  { name: '05-real-white', path: '/review', games: [WON], disabled: ['السابق'], fits: true },
+  { name: '05-real-black', path: '/review', games: [LOST], disabled: ['السابق'], fits: true },
   {
-    name: '05-review-no-text',
-    path: '/review?move=15',
-    devOnly: true,
-    disabled: ['جرّبها بنفسك'],
+    name: '05-real-all',
+    path: '/review?view=all&move=20',
+    games: [WON],
+    disabled: [],
     fits: true,
   },
-  { name: '05-review-all', path: '/review?view=all', devOnly: true, disabled: ['جرّبها بنفسك'], fits: true },
+  { name: '05-review', path: '/dev/review', devOnly: true, disabled: [], fits: true },
+  {
+    name: '05-review-no-text',
+    path: '/dev/review?move=15',
+    devOnly: true,
+    disabled: [],
+    fits: true,
+  },
+  { name: '05-review-all', path: '/dev/review?view=all', devOnly: true, disabled: [], fits: true },
   { name: '06-welcome', path: '/', disabled: ['اعرف مستواي'], firstVisit: true },
   { name: '07-placement', path: '/test', devOnly: true, disabled: ['ما أدري، التالي'] },
   { name: '08-home', path: '/', disabled: ['تدريب', 'مصنفة'] },

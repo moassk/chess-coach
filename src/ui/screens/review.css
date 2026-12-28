@@ -133,6 +133,14 @@
   border-color: var(--accent);
 }
 
+.review-waiting {
+  padding: 16px var(--page-x);
+}
+
+.review-back {
+  width: 100%;
+}
+
 .review-actions {
   display: grid;
   grid-template-columns: 1fr 1.6fr 1fr;
@@ -206,6 +214,11 @@
     margin-top: 4px;
     font-size: 18px;
     line-height: 1.55;
+  }
+
+  .review-waiting {
+    grid-area: verdict;
+    padding: 0;
   }
 
   .move-cards {

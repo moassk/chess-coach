@@ -7,8 +7,9 @@ import { toPgn } from '../../engine/pgn';
 import { GameBoard } from '../components/GameBoard';
 import { navigate } from '../router';
 import { ResultView } from './ResultView';
+import { ReviewView } from './ReviewView';
 
-/** شاشة النهاية بمباراة المثال، للمقارنة بالصورتين 04 و13. في وضع التطوير فقط. */
+/** شاشتا النهاية والتحليل بمباراة المثال، للمقارنة بالصور المرجعية. في وضع التطوير فقط. */
 
 const OPPONENT = COACHES[sampleGame.opponent];
 const LAST_MOVE = sampleGame.moves[sampleGame.moves.length - 1] as AnalyzedMove;
@@ -32,8 +33,10 @@ export function SampleResultScreen() {
       player="w"
       review={sampleReview}
       board={<GameBoard fen={LAST_MOVE.fenAfter} last={uciSquares(LAST_MOVE.uci)} />}
-      reviewPath="/review"
+      reviewPath="/dev/review"
       onNewGame={() => navigate(MODE.path)}
     />
   );
 }
+
+export const SampleReviewScreen = () => <ReviewView review={sampleReview} player="w" />;

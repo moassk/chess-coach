@@ -1,11 +1,11 @@
 import { expect, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
-import { WON } from '../games';
+import { analysesOf, WON } from '../games';
 import { savedState } from './fixtures';
 import { ROUTES } from '../../src/ui/routes';
 import { DEV_SITE, SITE } from './urls';
 
-test.use({ storageState: savedState({ welcomed: true }, [WON]) });
+test.use({ storageState: savedState({ welcomed: true }, [WON], analysesOf([WON])) });
 
 test('/dev في وضع التطوير: كل رابط يفتح شاشته', async ({ page }) => {
   const errors = watchErrors(page);

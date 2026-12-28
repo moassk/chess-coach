@@ -33,6 +33,20 @@ function Notice({ title, note, children }: { title: string; note: string; childr
   );
 }
 
+/** القطع الأربع للترقية، مكان الأزرار تحت الرقعة. */
+export function PromotionChoices({ move, color }: { move: PlayerMove; color: Color }) {
+  return (
+    <div className="page-end play-slot play-slot--promotion" role="group" aria-label="رقّ البيدق إلى">
+      {PROMOTION_PIECES.map((piece) => (
+        <Button key={piece} aria-label={PIECE_NAMES[piece]} onClick={() => move.promote(piece)}>
+          <Piece kind={piece} white={color === 'w'} />
+        </Button>
+      ))}
+      <Button onClick={move.takeBack}>رجّعها</Button>
+    </div>
+  );
+}
+
 /**
  * المكان الواحد تحت الرقعة: النتيجة، أو الترقية، أو التأكيد، أو فشل الخصم، أو التحميل،
  * أو تنبيه الحفظ، أو الجملة العادية. لا يظهر شيء منها فوق الرقعة، والرقعة لا تتحرك بينها.
@@ -52,16 +66,7 @@ export function PlaySlot({ view, move, playerColor, onRetry, onSeeResult }: Play
     );
   }
   if (move.pending?.promotion) {
-    return (
-      <div className="page-end play-slot play-slot--promotion" role="group" aria-label="رقّ البيدق إلى">
-        {PROMOTION_PIECES.map((piece) => (
-          <Button key={piece} aria-label={PIECE_NAMES[piece]} onClick={() => move.promote(piece)}>
-            <Piece kind={piece} white={playerColor === 'w'} />
-          </Button>
-        ))}
-        <Button onClick={move.takeBack}>رجّعها</Button>
-      </div>
-    );
+    return <PromotionChoices move={move} color={playerColor} />;
   }
   if (move.pending) {
     return (

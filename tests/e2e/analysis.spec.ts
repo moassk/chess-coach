@@ -97,6 +97,10 @@ test.describe('مباراة منتهية بدون تحليل محفوظ', () => 
     await expect(button(page, 'لعبة جديدة')).toBeEnabled();
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
     await page.screenshot({ path: `screenshots/${info.project.name}/analysis-progress.png` });
+
+    await openScreen(page, '/review');
+    await expect(page.getByText('34 من 78 موقف')).toBeVisible();
+    expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
   });
 
   test('الفشل: رسالة وزر، والنتيجة باقية، والإعادة تكمل', async ({ page }, info) => {

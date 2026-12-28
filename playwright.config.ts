@@ -23,6 +23,7 @@ const EVERYWHERE = [
   'result.spec.ts',
   'backup.spec.ts',
   'analysis.spec.ts',
+  'review.spec.ts',
 ];
 
 export default defineConfig({

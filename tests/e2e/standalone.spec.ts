@@ -67,7 +67,7 @@ test('حوالي 760 متاح: الفراغات تصغر ولا يختفي شي'
   await addInsets();
   await expect(page.locator('.recent-moves')).toBeVisible();
 
-  await openScreen(page, '/review', DEV_SITE);
+  await openScreen(page, '/dev/review', DEV_SITE);
   await addInsets();
   await expect(page.locator('.moment:visible')).toHaveCount(5);
   await expect(page.locator('.review-count')).toBeHidden();

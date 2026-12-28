@@ -1,15 +1,19 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { ROUTES } from '../../src/ui/routes';
-import { WON } from '../games';
+import { analysesOf, WON } from '../games';
 import { savedState } from './fixtures';
 import { watchErrors } from './inspect';
-import { DEV_SITE, screenPath, SITE } from './urls';
+import { screenPath, SITE } from './urls';
 
-const fontsLoaded = (page: Page) => page.evaluate(() => document.fonts.ready.then(() => true));
+/** الشاشة كاملة: التحليل المحفوظ انقرأ وظهر، وكل خطوطها وصلت. */
+async function fontsLoaded(page: Page) {
+  await expect(page.locator('.analysis-status')).toHaveCount(0);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+}
 
 /** الخادم هنا يقلّد GitHub Pages: ما عنده تحويل تلقائي للمسارات. */
-test.use({ storageState: savedState({ welcomed: true }, [WON]) });
+test.use({ storageState: savedState({ welcomed: true }, [WON], analysesOf([WON])) });
 
 test('كل شاشة منشورة تنفتح برابطها المباشر، وبعد التحديث', async ({ page }) => {
   const errors = watchErrors(page);
@@ -36,7 +40,15 @@ test('كل شاشة منشورة تنفتح برابطها المباشر، وب
 });
 
 test('الشاشات التجريبية غير منشورة: روابطها ترجع للرئيسية', async ({ page }) => {
-  const hidden = ['/review', '/play/training', '/play/rated', '/test', '/dev', '/dev/result', '/maia'];
+  const hidden = [
+    '/play/training',
+    '/play/rated',
+    '/test',
+    '/dev',
+    '/dev/result',
+    '/dev/review',
+    '/maia',
+  ];
   for (const path of hidden) {
     const response = await page.goto(`${SITE}${path}`);
     expect(response?.status(), path).toBe(404);
@@ -48,7 +60,7 @@ test('الشاشات التجريبية غير منشورة: روابطها تر
 });
 
 test('الحالة في الرابط تبقى بعد التحديث', async ({ page }) => {
-  await page.goto(`${DEV_SITE}/review?view=all&move=22`);
+  await page.goto(`${SITE}/review?view=all&move=22`);
   await page.reload();
   await expect(page.getByText('الحصان إلى f5')).toBeVisible();
   await expect(page.getByRole('button', { name: 'كل النقلات 39' })).toHaveAttribute(

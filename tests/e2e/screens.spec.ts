@@ -45,6 +45,23 @@ test('الخط العربي محلي ومحمّل بأوزانه الأربعة'
   expect(loaded).toEqual([true, true, true, true]);
 });
 
+test('وعد التحليل في اللعب الحر وأول دخول والرئيسية', async ({ page }) => {
+  await openScreen(page, '/');
+  await expect(page.getByText('المدرب ساكت، والتحليل بعد المباراة')).toBeVisible();
+  await openScreen(page, '/play/free');
+  await expect(
+    page.getByText('المدرب ساكت ونقاطك ما تتغير. التحليل يجيك بعد المباراة.'),
+  ).toBeVisible();
+});
+
+test.describe('أول دخول', () => {
+  test.use({ storageState: savedState(null) });
+  test('يعد بالتحليل', async ({ page }) => {
+    await openScreen(page, '/');
+    await expect(page.getByText('بدون اختبار، وبعدها تحليل كامل')).toBeVisible();
+  });
+});
+
 /** إلى أن تُبنى: المزامنة خطوة 5، والمهارات والهدف 7 و8. */
 test('الشاشات ما توعد بشي لم يُبنَ', async ({ page }) => {
   for (const path of ['/', '/play/free', '/settings']) {

@@ -5,7 +5,7 @@ import { DEV_SITE, SITE } from './urls';
 const WITH_BOARD = [
   ['/play/free', SITE],
   ['/play/training', DEV_SITE],
-  ['/review', DEV_SITE],
+  ['/dev/review', DEV_SITE],
   ['/test', DEV_SITE],
 ] as const;
 

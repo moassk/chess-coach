@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import type { PromotionPiece } from '../../engine/game';
-import type { Match, MatchView } from '../../engine/match';
+import type { Color, Outcome, Position, PromotionPiece, Step } from '../../engine/game';
 import type { BoardProps, BoardTarget } from '../board/Board';
 
 /** نقلة على الرقعة لم تُلعب بعد: تنتظر التأكيد أو اختيار قطعة الترقية. */
@@ -10,6 +9,13 @@ interface PendingMove {
   promotion: boolean;
   /** بالضغط تنزلق القطعة، وبالسحب هي وصلت مع الإصبع */
   slides: boolean;
+}
+
+/** ما تُلعب عليه النقلة: مباراة ضد الخصم، أو موقف «جرّبها بنفسك». */
+export interface Playable {
+  readonly playerColor: Color;
+  play(uci: string): void;
+  preview(from: string, to: string): { fen: string; steps: readonly Step[] };
 }
 
 export interface PlayerMove {
@@ -23,7 +29,11 @@ export interface PlayerMove {
 }
 
 /** يحوّل الضغط والسحب إلى نقلات، ويعرض النقلة قبل تأكيدها. */
-export function usePlayerMove(match: Match, view: MatchView, confirmFirst: boolean): PlayerMove {
+export function usePlayerMove(
+  match: Playable,
+  view: { position: Position; outcome: Outcome | null },
+  confirmFirst: boolean,
+): PlayerMove {
   const { position, outcome } = view;
   const [selected, setSelected] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingMove | null>(null);

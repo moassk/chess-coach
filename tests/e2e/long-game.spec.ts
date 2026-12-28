@@ -118,7 +118,7 @@ for (const viewport of WINDOWS) {
     test('التحليل: الجدول لا يمدّد الصفحة، والنقلة الحالية ظاهرة فيه', async ({ page }) => {
       const current = page.locator('.review-table-move[aria-current]');
       for (const move of [1, 15, 20, 39]) {
-        await openScreen(page, `/review?view=all&move=${move}`, DEV_SITE);
+        await openScreen(page, `/dev/review?view=all&move=${move}`, DEV_SITE);
         await expectFits(page, ['.verdict', '.moments']);
         await expectInsideList(page, current);
       }
@@ -150,7 +150,7 @@ test.describe('الخط يصل بعد فتح الشاشة بنص ثانية', ()
   });
 
   test('آخر نقلة في التحليل تبقى ظاهرة', async ({ page }) => {
-    await openScreen(page, '/review?view=all&move=39', DEV_SITE);
+    await openScreen(page, '/dev/review?view=all&move=39', DEV_SITE);
     await expectInsideList(page, page.locator('.review-table-move[aria-current]'));
   });
 });

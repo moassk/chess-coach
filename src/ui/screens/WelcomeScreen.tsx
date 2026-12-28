@@ -17,7 +17,7 @@ export function WelcomeScreen() {
         <ChoiceButton
           primary
           title="العب حر الآن"
-          note="بدون اختبار"
+          note="بدون اختبار، وبعدها تحليل كامل"
           onClick={() => {
             navigate('/play/free');
             data.changeChoices({ welcomed: true });

@@ -10,6 +10,7 @@ import { CoachesScreen } from './screens/CoachesScreen';
 import { FreePlayScreen } from './screens/FreePlayScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { ResultScreen } from './screens/ResultScreen';
+import { ReviewScreen } from './screens/ReviewScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 // بعد الشاشات، لأنها تعدّل فراغاتها
@@ -20,6 +21,7 @@ const SCREENS: Record<Route, ReactNode> = {
   '/welcome': <WelcomeScreen />,
   '/play/free': <FreePlayScreen />,
   '/result': <ResultScreen />,
+  '/review': <ReviewScreen />,
   '/coaches': <CoachesScreen />,
   '/settings': <SettingsScreen />,
 };
@@ -37,7 +39,7 @@ const isFirstVisit = ({ choices, games }: DataSnapshot) => !choices.welcomed && 
 /** المسار المعروض فعلًا. أي شيء غير متاح الآن يرجع للرئيسية. */
 function availablePath(path: string, saved: DataSnapshot): string {
   if (path === '/welcome' && !isFirstVisit(saved) && !import.meta.env.DEV) return '/';
-  if (path === '/result' && !saved.lastFinished) return '/';
+  if ((path === '/result' || path === '/review') && !saved.lastFinished) return '/';
   if (!isRoute(path) && !DevRoutes) return '/';
   return path;
 }

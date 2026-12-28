@@ -6,22 +6,21 @@ import { summarizeSide } from '../coach/summary';
 import { START_FEN } from '../engine/fen';
 import source from '../../design/sample-game.json' with { type: 'json' };
 
-export interface KeyMoment {
+interface KeyMoment {
   move: number;
   text?: string;
   focus?: string[];
 }
 
 /** المباراة التجريبية المحللة. اللاعب أبيض. */
-const keyMoments = source.keyMoments as KeyMoment[];
-
 export const sampleGame = {
   opponent: 'abu-saleh' as CoachId,
   mode: 'free' as const,
   headline: 'فزت بكش مات',
   moves: source.moves as AnalyzedMove[],
-  keyMoments,
 };
+
+const keyMoments = source.keyMoments as KeyMoment[];
 
 /** الموقف قبل كل نقلة هو الموقف بعد التي قبلها. الملف يحفظ القطع فقط، فالباقي تقديري ولا يؤثر على الرسم. */
 const mine = sampleGame.moves.flatMap((move, ply): ReviewedMove[] => {

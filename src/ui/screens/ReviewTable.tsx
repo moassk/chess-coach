@@ -42,6 +42,7 @@ export function ReviewTable({ game, current }: ReviewTableProps) {
   const [first, last] = tableWindow(current.n, total);
   const find = (n: number, side: Side) =>
     game.find((move) => move.n === n && move.side === side);
+  const isCurrent = (n: number, side: Side) => current.n === n && current.side === side;
   const numbers = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   return (
     <div className="review-scroll" ref={box}>
@@ -50,8 +51,8 @@ export function ReviewTable({ game, current }: ReviewTableProps) {
           {numbers.map((n) => (
             <tr key={n}>
               <td className="review-table-number">{n}</td>
-              <MoveCell move={find(n, 'w')} isCurrent={find(n, 'w') === current} />
-              <MoveCell move={find(n, 'b')} isCurrent={find(n, 'b') === current} />
+              <MoveCell move={find(n, 'w')} isCurrent={isCurrent(n, 'w')} />
+              <MoveCell move={find(n, 'b')} isCurrent={isCurrent(n, 'b')} />
             </tr>
           ))}
         </tbody>

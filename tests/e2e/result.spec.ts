@@ -72,6 +72,15 @@ for (const [name, game, title, count, coach, corner] of [
 test.describe('الأزرار', () => {
   test.use({ storageState: savedState({ welcomed: true }, [WON], analysesOf([WON])) });
 
+  test('حلّل المباراة يفتح تحليلها، و«خروج» يرجع للرئيسية', async ({ page }) => {
+    await openScreen(page, '/result');
+    await button(page, 'حلّل المباراة').click();
+    await expectPath(page, '/review');
+    await expect(page.getByRole('button', { name: 'كل النقلات 39' })).toBeVisible();
+    await button(page, 'خروج').click();
+    await expectPath(page, '/');
+  });
+
   test('نسخ المباراة: PGN للمباراة الحقيقية', async ({ page }) => {
     await page.addInitScript(() => {
       Object.defineProperty(navigator, 'clipboard', { value: undefined });
