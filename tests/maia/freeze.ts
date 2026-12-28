@@ -7,9 +7,15 @@ function descendants(pid: number): number[] {
   return children.flatMap((child) => [Number(child), ...descendants(Number(child))]);
 }
 
-/** يقتل المتصفح كله فجأة، مثل ما يفعل iOS إذا احتاج الذاكرة. لا وقت للحفظ الأخير. */
-export function killBrowser(): void {
-  for (const pid of descendants(process.pid)) {
+/** العمليات المفتوحة الآن. تُؤخذ قبل فتح المتصفح الذي سيُقتل. */
+export const openProcesses = (): ReadonlySet<number> => new Set(descendants(process.pid));
+
+/**
+ * يقتل المتصفح كله فجأة، مثل ما يفعل iOS إذا احتاج الذاكرة. لا وقت للحفظ الأخير.
+ * others كانت مفتوحة قبله: متصفح بقية الاختبارات في العامل نفسه، ولو قُتل لفشل الاختبار التالي.
+ */
+export function killBrowser(others: ReadonlySet<number>): void {
+  for (const pid of descendants(process.pid).filter((one) => !others.has(one))) {
     try {
       process.kill(pid, 'SIGKILL');
     } catch {

@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 import { readDatabase } from '../e2e/database';
 import { setOpponent } from '../e2e/fixtures';
 import { openScreen } from '../e2e/inspect';
-import { killBrowser } from './freeze';
+import { killBrowser, openProcesses } from './freeze';
 import { test } from './persistent';
 
 const GAMES = 50;
@@ -65,6 +65,7 @@ test('50 مباراة ومباراة ناقصة، ثم إغلاق المتصفح
 });
 
 test('قتل المتصفح فجأة بعد رد الخصم: ترجع لنفس الموقف', async ({ openBrowser }) => {
+  const others = openProcesses();
   const page = await openBrowser();
   await setOpponent(page, { replies: ['e7e5', 'b8c6'] });
   await firstRun(page);
@@ -73,7 +74,7 @@ test('قتل المتصفح فجأة بعد رد الخصم: ترجع لنفس �
     await expect(page.getByText('دورك')).toBeVisible();
   }
   const fen = await fenOf(page);
-  killBrowser();
+  killBrowser(others);
 
   const reopened = await openBrowser();
   await setOpponent(reopened, {});
