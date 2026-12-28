@@ -1,0 +1,43 @@
+/* النتيجة كلها على شاشة 390×664 بدون تمرير، عشان صورة وحدة تكفي */
+.speed {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px var(--page-x) 12px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.speed h2 {
+  margin-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.speed dl {
+  margin: 0;
+  padding: 4px 16px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+}
+
+.speed dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+}
+
+.speed dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.speed-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding-inline: var(--page-x);
+  gap: 10px;
+}

@@ -13,6 +13,7 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
       ['تحليل آخر مباراة', '/review'],
       ['المدربين', '/coaches'],
       ['الإعدادات', '/settings'],
+      ['قياس السرعة', '/speed'],
     ],
   },
   {
