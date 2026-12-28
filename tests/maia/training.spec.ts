@@ -9,7 +9,13 @@ import { legalMoves } from '../../src/engine/rules';
 import { Scene } from '../../src/engine/scene';
 import { readDatabase } from '../e2e/database';
 import { savedState } from '../e2e/fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from '../e2e/inspect';
+import {
+  inspectLayout,
+  NO_PROBLEMS,
+  openScreen,
+  reloadScreen,
+  watchErrors,
+} from '../e2e/inspect';
 import { loadStockfish } from '../engine/stockfish';
 import { WON } from '../games';
 import { trainingGame } from '../training';
@@ -203,7 +209,7 @@ for (const [name, player, before] of [
           // أول سؤال: يغلق الصفحة وهو مفتوح
           if (bot.times('سؤال') === 0) {
             await expect.poll(async () => (await current()).training?.stops.length).toBeGreaterThan(0);
-            await page.reload();
+            await reloadScreen(page);
             await expect(page.locator('.speech-text')).toHaveText(/وش أهدد الحين/, { timeout: 15_000 });
             bot.did.push('إغلاق وسط سؤال');
           }
@@ -266,7 +272,7 @@ for (const [name, player, before] of [
           expect(isRepeat, 'أرجع نقلة مكررة').toBe(false);
           // أول عقاب: يغلق الصفحة وهو معروض
           if (bot.times('نقلة رجعت') === 0) {
-            await page.reload();
+            await reloadScreen(page);
             bot.did.push('إغلاق وسط العقاب');
           }
           await expect.poll(() => fenOf(page), { timeout: 5000 }).toBe(fen);

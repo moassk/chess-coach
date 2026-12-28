@@ -121,6 +121,12 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** تحديث الصفحة بعد أن يكتمل خطها. قبله يلغي المتصفح تحميله، ويحسبه watchErrors طلبًا فاشلًا. */
+export async function reloadScreen(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await page.reload();
+}
+
 /** يفتح شاشة بمسارها («/result») على نسخة البناء، أو على موقع ثاني. */
 export async function openScreen(page: Page, path: string, site = SITE): Promise<void> {
   await page.goto(`${site}${path}`);

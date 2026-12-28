@@ -3,7 +3,7 @@ import type { GameRecord } from '../../src/data/records';
 import { readDatabase } from './database';
 import { longGame } from '../games';
 import { expect, maiaRequests, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from './inspect';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const square = (page: Page, name: string) => page.locator(`[data-square="${name}"]`);
@@ -98,7 +98,7 @@ test.describe('المباراة', () => {
     expect(record?.id).toMatch(/^[0-9a-f-]{32,36}$/);
 
     const fen = await fenOf(page);
-    await page.reload();
+    await reloadScreen(page);
     await myTurn(page);
     expect(await fenOf(page)).toBe(fen);
     // آخر نقلة معلّمة، والمعرّف نفسه بعد الإكمال

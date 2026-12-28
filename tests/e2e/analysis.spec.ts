@@ -4,7 +4,7 @@ import { ANALYSIS_ENGINE } from '../../src/engine/stockfish/lines';
 import { analysesOf, DRAWN, linesOf, manyGames, UNFINISHED, WON } from '../games';
 import { readDatabase } from './database';
 import { analyzedPositions, expect, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from './inspect';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const myTurn = (page: Page) => expect(page.getByText('دورك')).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('أثناء اللعب', () => {
 
     await button(page, 'شوف النتيجة').click();
     await expect(page.getByRole('table')).toBeVisible();
-    await page.reload();
+    await reloadScreen(page);
     await expect(page.getByRole('table')).toBeVisible();
     expect(await analyzedPositions(page)).toEqual([]);
     expect(errors).toEqual([]);
