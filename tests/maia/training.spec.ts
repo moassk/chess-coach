@@ -5,6 +5,7 @@ import { ANSWER_AFTER_MS } from '../../src/coach/trainer';
 import type { GameRecord } from '../../src/data/records';
 import { parseFen } from '../../src/engine/fen';
 import { seededRandom } from '../../src/engine/pick';
+import { replay } from '../../src/engine/replay';
 import { legalMoves } from '../../src/engine/rules';
 import { Scene } from '../../src/engine/scene';
 import { readDatabase } from '../e2e/database';
@@ -81,8 +82,17 @@ class Player {
   /** كل مباراة تبدأ بطريقة، فتُجرَّب الطرق كلها حتى إذا قلّت التوقفات */
   readonly #firstWay: number;
 
-  constructor(page: Page, side: Side, seed: number) {
+  readonly #current: () => Promise<GameRecord | undefined>;
+
+  constructor(
+    page: Page,
+    side: Side,
+    seed: number,
+    /** سجل المباراة على الجهاز */
+    current: () => Promise<GameRecord | undefined>,
+  ) {
     this.#page = page;
+    this.#current = current;
     this.#side = side;
     this.#random = seededRandom(seed);
     this.#firstWay = seed;
@@ -92,16 +102,21 @@ class Player {
   pick = <T>(items: readonly T[]): T => items[Math.floor(this.#random() * items.length)] as T;
   times = (what: string): number => this.did.filter((one) => one === what).length;
 
-  /** ما على الشاشة الآن: كل «قطعتي على مربع» موجودة على الرقعة، والشاشة سليمة. */
+  /**
+   * ما على الشاشة الآن: كل «قطعتك على مربع» كانت في مكانها بلونها في واحد من المواقف التي تتكلم عنها
+   * الجملة: الآن، أو قبل نقلته، أو قبل نقلتك.
+   */
   async listen(): Promise<string> {
     const text = await said(this.#page);
     this.heard.push(text);
-    // «أخذت حصانك على f3» و«جرّب غيرها» عن موقف مضى
-    const isPast = /كان|كنت|أخذت|فاتك|صار عندي|هربت|رديت|انتبهت/.test(text);
-    // «قلعتك على d8 تمسك عمود مفتوح»: مكانها الذي يقترحه في «وش أسوي؟»
+    // «قلعتك على d8 تمسك عمود مفتوح»: مكان يقترحه في «وش أسوي؟»، و«جرّب غيرها» عن نقلة رجعت
     const isPlan = /تمسك عمود مفتوح/.test(text);
     const isBack = (await this.#page.locator('.speech-more').textContent()) === 'جرّب غيرها.';
-    if (!isPast && !isPlan && !isBack) this.wrong.push(...wrongPieces(text, await fenOf(this.#page), this.#side));
+    if (isPlan || isBack) return text;
+    const played = replay((await this.#current())?.moves ?? []);
+    const fens = [await fenOf(this.#page), ...played.slice(-2).map(({ fenBefore }) => fenBefore)];
+    const mistakes = fens.map((fen) => wrongPieces(text, fen, this.#side));
+    if (mistakes.every((found) => found.length > 0)) this.wrong.push(`${text} | ${fens[0]}`);
     return text;
   }
 
@@ -193,9 +208,10 @@ for (const [name, player, before] of [
       const errors = watchErrors(page);
       const engine = await loadStockfish();
       const isPhone = info.project.name === 'webkit';
-      const bot = new Player(page, player, (player === 'w' ? 21 : 22) + (isPhone ? 10 : 0) + info.repeatEachIndex * 100);
+      const seed = (player === 'w' ? 21 : 22) + (isPhone ? 10 : 0) + info.repeatEachIndex * 100;
       const current = async () =>
         (await readDatabase(page)).find(({ id }) => id !== before[0]?.id) as GameRecord;
+      const bot = new Player(page, player, seed, current);
       await openScreen(page, '/play/training');
       let slowest = 0;
       /** النقلة التي رجعت للتو. أول مرة تُكرر، وبعدها يلعب الأفضل */
