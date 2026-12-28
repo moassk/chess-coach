@@ -94,6 +94,13 @@ describe('ملف النسخة', () => {
     expect(readBackup(fileOf([TRAINED]))).toEqual({ games: [TRAINED], choices });
   });
 
+  it('أجوبة المراجعة مع مباراتها، وجواب غير معروف يُرفض', () => {
+    const answered: GameRecord = { ...WON, answers: [{ n: 20, intent: 'missed-threat' }] };
+    expect(readBackup(fileOf([answered]))).toEqual({ games: [answered], choices });
+    const broken = tamper((file) => (file.games[0].answers[0].intent = 'x'), [answered]);
+    expect(problemOf(broken)).toBe('damaged');
+  });
+
   it.each([
     ['بلا سجل', (game: any) => delete game.training],
     ['نوع توقف غير معروف', (game: any) => (game.training.stops[0].kind = 'x')],
@@ -143,6 +150,30 @@ describe('الاسترجاع', () => {
     // نفس المعرّف بنقلات مختلفة: يبقى الموجود
     const other = { ...UNFINISHED, moves: DRAWN.moves, outcome: DRAWN.outcome };
     expect(behind.restore({ games: [other], choices })).toEqual({ added: 0, kept: 1 });
+  });
+
+  it('أجوبة المراجعة من الملف تنضاف للمباراة نفسها، والموجود منها يبقى', async () => {
+    const mine: GameRecord = { ...WON, answers: [{ n: 20, intent: 'attack' }] };
+    const theirs: GameRecord = {
+      ...WON,
+      answers: [
+        { n: 13, intent: 'unsure' },
+        { n: 20, intent: 'protect' },
+      ],
+    };
+    const data = await deviceWith([mine]);
+    expect(data.restore({ games: [theirs], choices })).toEqual({ added: 1, kept: 0 });
+    expect(data.snapshot.games[0]?.answers).toEqual([
+      { n: 13, intent: 'unsure' },
+      { n: 20, intent: 'attack' },
+    ]);
+    expect(data.restore({ games: [theirs], choices })).toEqual({ added: 0, kept: 1 });
+    // مباراة ثانية بالمعرّف نفسه لا تعطي أجوبتها
+    const other = { ...theirs, moves: DRAWN.moves, outcome: DRAWN.outcome };
+    expect((await deviceWith([WON])).restore({ games: [other], choices })).toEqual({
+      added: 0,
+      kept: 1,
+    });
   });
 
   it('الملف لا يرجّع أول دخول لمن تجاوزها', async () => {

@@ -1,4 +1,8 @@
+import { classifyGame } from '../coach/classify';
+import { summarizeSide } from '../coach/summary';
+import { passNeededAfter, type Passes } from '../coach/talk/game';
 import type { GameAnalyzer } from '../engine/analyzer';
+import { replay } from '../engine/replay';
 import {
   ANALYSIS_ENGINE,
   type PositionLines,
@@ -14,6 +18,7 @@ export type AnalysisState =
   | { status: 'ready'; lines: readonly PositionLines[] };
 
 type Finished = Pick<GameRecord, 'id' | 'moves'>;
+type Reviewed = Pick<GameRecord, 'id' | 'moves' | 'playerColor'>;
 
 const LOADING: AnalysisState = { status: 'loading' };
 
@@ -31,6 +36,8 @@ export class Analyses {
   readonly #finished = new Map<string, Finished>();
   readonly #states = new Map<string, AnalysisState>();
   readonly #listeners = new Set<() => void>();
+  readonly #passes = new Map<string, Promise<Passes | null>>();
+  #extending: Promise<void> = Promise.resolve();
 
   /** isSaved: هل المباراة ما زالت محفوظة؟ «امسح التقدم» قد يسبق نهاية التحليل */
   constructor(
@@ -74,6 +81,42 @@ export class Analyses {
     if (!this.#finished.has(id)) this.#analyzer.leave();
   }
 
+  /**
+   * تحليل «لو مرّرت دورك» لمباراة جاهزة: من المحفوظ، وإلا من المحرك ثم يُحفظ.
+   * null إذا انشغل المحرك بمباراة ثانية أو تعطل. الطلب التالي يعيد المحاولة.
+   */
+  passes(game: Reviewed, lines: readonly PositionLines[]): Promise<Passes | null> {
+    const known = this.#passes.get(game.id);
+    if (known) return known;
+    const reading = this.#readPasses(game, lines).then((passes) => {
+      if (!passes) this.#passes.delete(game.id);
+      return passes;
+    });
+    this.#passes.set(game.id, reading);
+    return reading;
+  }
+
+  /** موقف واحد حول مباراة منتهية: محاولتك في «جرّبها بنفسك». null إذا تعطل المحرك. */
+  study(
+    { id, moves }: Finished,
+    lines: readonly PositionLines[],
+    fen: string,
+  ): Promise<PositionLines | null> {
+    this.#analyzer.restore(id, moves, lines);
+    return this.#analyzer.probe(fen);
+  }
+
+  /** دقة اللاعب إذا كان تحليل المباراة محفوظًا. undefined: لم تُحلل بعد. */
+  async accuracy(game: Reviewed): Promise<number | null | undefined> {
+    const saved = await this.#database.readAnalysis(game.id).catch(() => null);
+    if (!belongsTo(saved, game)) return undefined;
+    if (saved.accuracy !== undefined) return saved.accuracy;
+    const moves = classifyGame(game.moves, saved.lines);
+    const { accuracy } = summarizeSide(moves, game.playerColor);
+    await this.#extend(game.id, { accuracy });
+    return accuracy;
+  }
+
   /** شاشة تعرض مباراة منتهية: تقرأ المحفوظ، وإذا لا يوجد تحلله. */
   async open(game: Finished): Promise<void> {
     if (this.state(game.id).status === 'ready') return;
@@ -102,6 +145,37 @@ export class Analyses {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
   };
+
+  async #readPasses(game: Reviewed, lines: readonly PositionLines[]): Promise<Passes | null> {
+    const saved = await this.#database.readAnalysis(game.id).catch(() => null);
+    if (belongsTo(saved, game) && saved.passes) return saved.passes;
+    this.#analyzer.restore(game.id, game.moves, lines);
+    const passes: Record<number, PositionLines> = {};
+    const played = replay(game.moves);
+    for (const [i, move] of played.entries()) {
+      if (move.color === game.playerColor) continue;
+      const fen = passNeededAfter(move, played[i - 1] ?? null);
+      const answer = fen && (await this.#analyzer.probe(fen));
+      if (fen && !answer) return null;
+      if (answer) passes[i + 1] = answer;
+      // نقلة نقلة، حتى لا تتجمد الشاشة وهي تُحسب
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    await this.#extend(game.id, { passes });
+    return passes;
+  }
+
+  /** يضيف إلى تحليل محفوظ. الإضافات بالدور، حتى لا تمسح واحدة الثانية. */
+  #extend(id: string, change: Partial<AnalysisRecord>): Promise<void> {
+    this.#extending = this.#extending.then(async () => {
+      if (!this.#isSaved(id)) return;
+      const saved = await this.#database.readAnalysis(id);
+      if (saved) await this.#database.writeAnalysis({ ...saved, ...change });
+    });
+    // لم تُحفظ: تُحسب من جديد في المرة القادمة
+    this.#extending = this.#extending.catch(() => undefined);
+    return this.#extending;
+  }
 
   #update(): void {
     for (const { id } of this.#finished.values()) {

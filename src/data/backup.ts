@@ -2,6 +2,7 @@ import { COACHES, type CoachId } from '../coach/coaches';
 import { STRENGTH } from '../coach/strength';
 import type { Question, TrainingLog } from '../coach/trainer';
 import type { Stop } from '../coach/stops';
+import { INTENTS, type Intent, type ReviewAnswer } from '../coach/talk/question';
 import { Game, otherColor, type EndReason, type Outcome } from '../engine/game';
 import {
   DEFAULT_CHOICES,
@@ -116,6 +117,15 @@ function readTraining(value: unknown): TrainingLog {
   };
 }
 
+function readAnswers(value: unknown): ReviewAnswer[] {
+  check(Array.isArray(value), 'أجوبة المراجعة');
+  return value.map((answer: unknown): ReviewAnswer => {
+    check(isObject(answer) && isCount(answer.n), 'جواب المراجعة');
+    check(INTENTS.includes(answer.intent as Intent), 'جواب المراجعة');
+    return { n: answer.n as number, intent: answer.intent as Intent };
+  });
+}
+
 function readGame(value: unknown): GameRecord {
   check(isObject(value), 'المباراة');
   const { id, startedAt, savedAt, mode, coachId, strength, playerColor, moves } = value;
@@ -129,7 +139,15 @@ function readGame(value: unknown): GameRecord {
   const outcome = readOutcome(value.outcome);
   const base = { id, startedAt, savedAt, coachId, strength, playerColor } as const;
   const training = mode === 'training' ? { training: readTraining(value.training) } : {};
-  const game: GameRecord = { ...base, mode: mode as PlayMode, moves, outcome, ...training };
+  const answers = value.answers === undefined ? {} : { answers: readAnswers(value.answers) };
+  const game: GameRecord = {
+    ...base,
+    mode: mode as PlayMode,
+    moves,
+    outcome,
+    ...training,
+    ...answers,
+  };
   checkPlayed(game);
   return game;
 }
@@ -187,4 +205,13 @@ export function continues(fromFile: GameRecord, existing: GameRecord): boolean {
   if (existing.outcome) return false;
   const longer = fromFile.moves.length > existing.moves.length || fromFile.outcome !== null;
   return longer && existing.moves.every((move, i) => fromFile.moves[i] === move);
+}
+
+/** المباراة الموجودة ومعها أجوبة الملف الناقصة عنها. null إذا لا جديد، أو ليست المباراة نفسها. */
+export function withAnswers(existing: GameRecord, fromFile: GameRecord): GameRecord | null {
+  if (existing.moves.join() !== fromFile.moves.join()) return null;
+  const mine = existing.answers ?? [];
+  const missing = (fromFile.answers ?? []).filter(({ n }) => !mine.some((one) => one.n === n));
+  if (missing.length === 0) return null;
+  return { ...existing, answers: [...mine, ...missing].sort((a, b) => a.n - b.n) };
 }

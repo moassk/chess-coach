@@ -112,6 +112,23 @@ describe('أول تشغيل والقراءة', () => {
 });
 
 describe('الحفظ', () => {
+  it('جواب المراجعة يُحفظ مع مباراته بترتيب النقلات، والجديد يحل محل القديم', async () => {
+    const { data, database } = await open();
+    data.saveGame(game('1', { outcome: lost }));
+    data.saveAnswer('1', { n: 9, intent: 'attack' });
+    data.saveAnswer('1', { n: 4, intent: 'unsure' });
+    data.saveAnswer('1', { n: 9, intent: 'missed-threat' });
+    data.saveAnswer('غير موجودة', { n: 1, intent: 'skip' });
+    await data.settled();
+    const saved = database.games.get('1');
+    expect(saved?.answers).toEqual([
+      { n: 4, intent: 'unsure' },
+      { n: 9, intent: 'missed-threat' },
+    ]);
+    expect(saved).toMatchObject({ moves: ['e2e4'], outcome: lost, mode: 'free' });
+    expect(database.games.size).toBe(1);
+  });
+
   it('كل نقلة تنكتب، وآخر نسخة هي اللي تبقى', async () => {
     const { data, database } = await open();
     data.saveGame(game('1'));

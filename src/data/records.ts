@@ -1,5 +1,7 @@
 import type { CoachId } from '../coach/coaches';
 import type { Chattiness } from '../coach/comment';
+import type { Passes } from '../coach/talk/game';
+import type { ReviewAnswer } from '../coach/talk/question';
 import type { TrainingLog } from '../coach/trainer';
 import type { Color, Outcome } from '../engine/game';
 import type { PositionLines } from '../engine/stockfish/lines';
@@ -25,6 +27,8 @@ export interface GameRecord {
   outcome: Outcome | null;
   /** في التدريب فقط: توقفات المدرب، وكل سؤال وجوابه */
   training?: TrainingLog;
+  /** أجوبتك على «وش كان في بالك؟» في المراجعة، بترتيب النقلات */
+  answers?: readonly ReviewAnswer[];
 }
 
 /**
@@ -37,6 +41,10 @@ export interface AnalysisRecord {
   engine: string;
   /** لكل موقف: قبل أول نقلة، ثم بعد كل نقلة */
   lines: readonly PositionLines[];
+  /** تحليل «لو مرّرت دورك»، لكلام المدرب في المراجعة. يُحسب أول مرة */
+  passes?: Passes;
+  /** دقة اللاعب، لقائمة «مبارياتي». null: لا نقلات تكفي */
+  accuracy?: number | null;
 }
 
 export interface Settings {

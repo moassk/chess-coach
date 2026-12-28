@@ -1,5 +1,6 @@
+import type { ReviewAnswer } from '../coach/talk/question';
 import { Game, otherColor, type Color } from '../engine/game';
-import { continues, type Backup } from './backup';
+import { continues, withAnswers, type Backup } from './backup';
 import type { Database, SavedData } from './database';
 import { DEFAULT_CHOICES, type Choices, type GameRecord, type PlayMode } from './records';
 
@@ -106,14 +107,26 @@ export class LocalData {
     }
   }
 
+  /** جواب في المراجعة. جواب جديد على النقلة نفسها يحل محل القديم. */
+  saveAnswer(id: string, answer: ReviewAnswer): void {
+    const game = this.#games.get(id);
+    if (!game) return;
+    const others = (game.answers ?? []).filter(({ n }) => n !== answer.n);
+    const answers = [...others, answer].sort((a, b) => a.n - b.n);
+    this.saveGame({ ...game, savedAt: new Date().toISOString(), answers });
+  }
+
   /**
    * يضيف المباريات الناقصة من ملف مفحوص، ولا يحذف الموجود. الاختيارات تؤخذ من الملف.
    * added: الجديدة، والموجودة التي أكملها الملف. kept: الموجودة كما هي.
    */
   restore({ games, choices }: Backup): { added: number; kept: number } {
-    const incoming = games.filter((game) => {
+    const incoming = games.flatMap((game) => {
       const existing = this.#games.get(game.id);
-      return !existing || continues(game, existing);
+      if (!existing || continues(game, existing)) return [game];
+      // المباراة نفسها، وفي الملف أجوبة ليست هنا
+      const merged = withAnswers(existing, game);
+      return merged ? [merged] : [];
     });
     for (const game of incoming) {
       this.#games.set(game.id, game);
