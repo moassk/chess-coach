@@ -121,19 +121,27 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
+/** كل خط طلبته الشاشة وصل. المتصفح يطلبه بعد أول رسم، فننتظر إطارين قبل أن نسأل. */
+export async function fontsReady(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    await document.fonts.ready;
+  });
+}
+
 /** تحديث الصفحة، وخطها كامل قبله وبعده. بدونه يلغي المتصفح تحميله، ويحسبه watchErrors طلبًا فاشلًا. */
 export async function reloadScreen(page: Page): Promise<void> {
-  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await fontsReady(page);
   await page.reload();
   await page.locator('main').waitFor();
-  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await fontsReady(page);
 }
 
 /** يفتح شاشة بمسارها («/result») على نسخة البناء، أو على موقع ثاني. */
 export async function openScreen(page: Page, path: string, site = SITE): Promise<void> {
   // خط الشاشة السابقة: تركها قبل أن يكتمل يلغي تحميله
-  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await fontsReady(page);
   await page.goto(`${site}${path}`);
   await page.locator('main').waitFor();
-  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await fontsReady(page);
 }

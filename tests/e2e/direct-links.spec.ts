@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 import { ROUTES } from '../../src/ui/routes';
 import { analysesOf, WON } from '../games';
 import { savedState } from './fixtures';
-import { watchErrors } from './inspect';
+import { fontsReady, watchErrors } from './inspect';
 import { screenPath, SITE } from './urls';
 
 /** الشاشة كاملة: التحليل المحفوظ انقرأ وظهر، وكل خطوطها وصلت. */
@@ -13,7 +13,7 @@ async function fontsLoaded(page: Page) {
   if (screenPath(page.url()) === '/games') {
     await expect(page.locator('.games-accuracy')).toBeVisible();
   }
-  await page.evaluate(() => document.fonts.ready.then(() => true));
+  await fontsReady(page);
 }
 
 /** الخادم هنا يقلّد GitHub Pages: ما عنده تحويل تلقائي للمسارات. */
