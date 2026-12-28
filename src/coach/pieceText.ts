@@ -30,8 +30,14 @@ export const by = (piece: { kind: PieceCode }, masculine: string, feminine: stri
 /** «الحصان». */
 export const pieceName = ({ kind }: { kind: PieceCode }): string => WORDS[kind].name;
 
+/** «حصانك». */
+export const yourName = ({ kind }: { kind: PieceCode }): string => `${WORDS[kind].stem}ك`;
+
 /** «حصانك على f3». */
-export const yours = ({ kind, square }: Placed): string => `${WORDS[kind].stem}ك على ${square}`;
+export const yours = (piece: Placed): string => `${yourName(piece)} على ${piece.square}`;
+
+/** «بحصانك على d5». */
+export const withPiece = (piece: Placed): string => `ب${yours(piece)}`;
 
 /** «وزيره على b6». */
 export const theirs = ({ kind, square }: Placed): string => `${WORDS[kind].stem}ه على ${square}`;

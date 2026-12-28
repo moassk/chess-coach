@@ -1,12 +1,12 @@
 import type { PositionLines } from '../engine/stockfish/lines';
 import { classifyGame, LIMITS } from './classify';
 import { timesText } from './countText';
-import { explainMistake, type Explanation, type ReasonKind } from './explain';
+import { explainMistake, isReason, type Explanation, type ReasonKind } from './explain';
 import type { AnalyzedMove, Side } from './moves';
 import { summarizeSide, type SideSummary } from './summary';
 import { winChance } from './winChance';
 
-/** نقلة للاعب في شاشة التحليل، ومعها سببها إذا ثبت. */
+/** نقلة للاعب في شاشة التحليل. لكل خطأ جملة: سببه إذا ثبت، وإلا أقوى رد. */
 export interface ReviewedMove extends AnalyzedMove {
   explanation: Explanation | null;
   /** الموقف قبلها، لـ«جرّبها بنفسك» */
@@ -49,16 +49,19 @@ const LESSONS: Record<ReasonKind, (times: string) => string> = {
   'allowed-mate': (times) => `سمحت لخصمك بكش مات ${times}. قبل ما تلعب، شوف وش كشاته عليك.`,
   'missed-mate': (times) => `فاتك كش مات ${times}. إذا ملكه مكشوف، جرّب كل كش بعينك أول.`,
   'hung-piece': (times) => `تركت قطعة بلا حماية ${times}. قبل ما تلعب، شوف وش يقدر ياخذ خصمك.`,
+  'losing-trade': (times) => `دخلت تبادل خاسر ${times}. قبل ما تلعب، احسب وش تاخذ ووش تخسر.`,
   'missed-capture': (times) => `فاتك أكل مجاني ${times}. كل نقلة، دوّر على قطعة له بلا حماية.`,
   'missed-fork': (times) => `فاتتك شوكة ${times}. دوّر على نقلة تهاجم قطعتين مع بعض.`,
   'missed-attack': (times) => `فاتك هجوم على قطعة أغلى ${times}. دوّر على قطعة غالية تقدر تهاجمها بأرخص منها.`,
+  'missed-gain': (times) => `فاتك مكسب ${times}. كل نقلة، احسب الكش والأكل نقلتين قدام.`,
 };
 
 /** أكثر سبب مثبت تكرر في أخطاء اللاعب. إذا تساوى سببان، فالأكثر خسارة. */
 export function lessonOf(mine: readonly ReviewedMove[]): string | null {
   const totals = new Map<ReasonKind, { times: number; loss: number }>();
   for (const move of mine.filter(isMistake)) {
-    if (!move.explanation) continue;
+    // «أقوى رد» معلومة، فلا نبني عليها درسًا
+    if (!isReason(move.explanation)) continue;
     const { kind } = move.explanation;
     const { times, loss } = totals.get(kind) ?? { times: 0, loss: 0 };
     totals.set(kind, { times: times + 1, loss: loss + move.loss });

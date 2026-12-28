@@ -19,7 +19,8 @@ function play(fen: string, moves: string): Scene {
 
 /** موقف قبل النقلة، والنقلة الملعوبة، وخط الأفضل، وخط رد الخصم. */
 function explain(position: string, uci: string, best: Line, reply: Line | null) {
-  const fenBefore = `${position} - - 0 1`;
+  // «... w k» فيه حق التبييت
+  const fenBefore = position.split(' ').length > 2 ? `${position} - 0 1` : `${position} - - 0 1`;
   play(fenBefore, best[1]);
   const after = play(fenBefore, uci);
   if (reply) play(after.fen, reply[1]);
@@ -31,6 +32,75 @@ function explain(position: string, uci: string, best: Line, reply: Line | null) 
   });
 }
 const cp = (value: number): Score => ({ cp: value });
+
+/**
+ * ما يظهر بدل القالب في كل موقف يشبهه ولا يصح أن يظهر فيه: سبب آخر صحيح، أو أقوى رد.
+ * null: انتهت المباراة بالنقلة.
+ */
+const INSTEAD: Record<string, string | null> = {
+  'محمية، والتبادل متكافئ': 
+    'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.',
+  'يهاجمها بيدق وهي محمية: خسارة، لكنها ليست بلا حماية': 
+    'حصانك على d4 ياخذه بيدقه على c5. تقدر ترد، لكنك تخسر أكثر مما تاخذ.',
+  'ترجع أكثر منها في نفس الخط': 
+    'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.',
+  'ضايعة حتى مع أفضل نقلة': 
+    'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.',
+  'أخذت مثلها قبلها: تبادل': 
+    'أقوى رد لخصمك: البيدق إلى d5، وياخذ حصانك.',
+  'بيدق فقط': 
+    'أقوى رد لخصمك: الفيل إلى d4، وياخذ بيدقك.',
+  'فاتك مكسب أكبر منها (تضحية تكسب الوزير)، فهو السبب لا الفيل': 
+    'فاتك مكسب: الفيل إلى h7، وبعدها تاخذ وزيره على d8، وتكسب أكثر مما تخسر.',
+  'خط المحرك مقطوع في نص التبادل': 
+    'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.',
+  'انتهت المباراة بعدها': null,
+  'محمية ببيدق، حتى لو الأكل كاسب': 
+    'فاتك مكسب: تاخذ وزيره على b6 بحصانك على d5، وتكسب أكثر مما تخسر.',
+  'محمية بقطعة مربوطة: ما نقول «بلا حماية» وفيه قطعة جنبها': 
+    'فاتك مكسب: تاخذ حصانه على d6 بفيلك على a3.',
+  'خط المحرك مقطوع': 
+    'أقوى رد لخصمك: الوزير إلى d8.',
+  'أخذتها بقطعة ثانية': 
+    'أقوى رد لخصمك: الملك إلى f8.',
+  'بعدها ياخذ منك مثلها': 
+    'أقوى رد لخصمك: القلعة إلى d1، كش وتاخذ وزيرك.',
+  'نقلتك خسّرتك وزيرًا محميًا، وهو أكبر من الحصان الذي فاتك': 
+    'وزيرك على d4 ياخذه بيدقه على c5. تقدر ترد، لكنك تخسر أكثر مما تاخذ.',
+  'بيدق مجاني فقط': 
+    'أقوى رد لخصمك: البيدق إلى b5.',
+  'ما زال عندك كش مات بعد نقلتك': 
+    'أقوى رد لخصمك: الملك إلى f2.',
+  'خط المحرك لا يصل للمات، فلا نثبته': 
+    'أقوى رد لخصمك: الملك إلى f2.',
+  'تقييم عالٍ بدون مات': 
+    'أقوى رد لخصمك: البيدق إلى h6.',
+  'كان قادمًا مهما لعبت': 
+    'أقوى رد لخصمك: القلعة إلى a1، كش مات.',
+  'خط المحرك لا ينتهي بمات على الرقعة': 
+    'أقوى رد لخصمك: القلعة إلى a8.',
+  'المربع محروس، والحصان ينوكل': 
+    'أقوى رد لخصمك: الوزير إلى d5، وياخذ حصانك.',
+  'قطعة وحدة فقط': 
+    'أقوى رد لخصمك: الملك إلى d7.',
+  'المحرك ما يكسب منها شيئًا': 
+    'أقوى رد لخصمك: الملك إلى d7.',
+  'كانت تهاجم الاثنين قبل النقلة، فهي ليست جديدة': 
+    'أقوى رد لخصمك: الملك إلى d7.',
+  'خصمك يتجاهله بدون خسارة': 
+    'أقوى رد لخصمك: الوزير إلى b2.',
+  'المربع محروس': 
+    'أقوى رد لخصمك: الوزير إلى b2.',
+  'فيلك يهاجمه من قبل': 
+    'أقوى رد لخصمك: الوزير إلى b1، كش.',
+  'قطعة بنفس القيمة': 
+    'أقوى رد لخصمك: الحصان إلى c8.',
+  'نقلتك خسّرتك بيدقًا، فالسبب غيره': 
+    'أقوى رد لخصمك: الوزير إلى b3، وياخذ بيدقك.',
+  'نقلتك هاجمته بحصان ثانٍ': 
+    'أقوى رد لخصمك: الوزير إلى b8.',
+};
+const textOf = (found: ReturnType<typeof explain>) => found?.text ?? null;
 
 describe('تركت قطعة بلا حماية', () => {
   const KNIGHT = '6k1/5ppp/5b2/8/3N4/8/5PPP/6K1 w';
@@ -108,8 +178,8 @@ describe('تركت قطعة بلا حماية', () => {
     ],
     ['خط المحرك مقطوع في نص التبادل', KNIGHT, 'h2h3', SAVES, [cp(300), 'f6d4']],
     ['انتهت المباراة بعدها', KNIGHT, 'h2h3', SAVES, null],
-  ])('لا يظهر: %s', (_, fen, uci, best, reply) => {
-    expect(explain(fen, uci, best, reply)).toBeNull();
+  ])('لا يظهر: %s', (name, fen, uci, best, reply) => {
+    expect(textOf(explain(fen, uci, best, reply))).toBe(INSTEAD[name]);
   });
 });
 
@@ -177,8 +247,8 @@ describe('فاتك أكل مجاني', () => {
       [cp(400), 'd5b6 g8f8 g1f1'],
       [cp(-300), 'b6b5 g1f1 g8f8'],
     ],
-  ])('لا يظهر: %s', (_, fen, uci, best, reply) => {
-    expect(explain(fen, uci, best, reply)).toBeNull();
+  ])('لا يظهر: %s', (name, fen, uci, best, reply) => {
+    expect(textOf(explain(fen, uci, best, reply))).toBe(INSTEAD[name]);
   });
 });
 
@@ -223,8 +293,8 @@ describe('فاتك كش مات', () => {
       [cp(900), 'a1a7 g8f8 g1f1'],
       [cp(-500), 'h7h6 g1h2 g8h7'],
     ],
-  ])('لا يظهر: %s', (_, fen, uci, best, reply) => {
-    expect(explain(fen, uci, best, reply)).toBeNull();
+  ])('لا يظهر: %s', (name, fen, uci, best, reply) => {
+    expect(textOf(explain(fen, uci, best, reply))).toBe(INSTEAD[name]);
   });
 });
 
@@ -254,8 +324,8 @@ describe('سمحت بكش مات', () => {
   it.each<[string, Line, Line]>([
     ['كان قادمًا مهما لعبت', [{ mate: -1 }, 'e5c3 a2a1 c3a1'], [{ mate: 1 }, 'a2a1']],
     ['خط المحرك لا ينتهي بمات على الرقعة', HOLDS, [{ mate: 4 }, 'a2a8 h2h3 g8f8']],
-  ])('لا يظهر: %s', (_, best, reply) => {
-    expect(explain(GUARD, 'e5c7', best, reply)).toBeNull();
+  ])('لا يظهر: %s', (name, best, reply) => {
+    expect(textOf(explain(GUARD, 'e5c7', best, reply))).toBe(INSTEAD[name]);
   });
 });
 
@@ -295,8 +365,8 @@ describe('فاتتك شوكة', () => {
       [cp(500), 'c7a8 b7b6 g1f1'],
       [cp(0), 'e8d7 c7a8 b7b6'],
     ],
-  ])('لا يظهر: %s', (_, fen, uci, best, reply) => {
-    expect(explain(fen, uci, best, reply)?.kind).not.toBe('missed-fork');
+  ])('لا يظهر: %s', (name, fen, uci, best, reply) => {
+    expect(textOf(explain(fen, uci, best, reply))).toBe(INSTEAD[name]);
   });
 });
 
@@ -362,8 +432,310 @@ describe('فاتك هجوم على قطعة أغلى', () => {
       CHASES,
       [cp(50), 'b6b8 g1f1 g8f8'],
     ],
-  ])('لا يظهر: %s', (_, fen, uci, best, reply) => {
-    expect(explain(fen, uci, best, reply)).toBeNull();
+  ])('لا يظهر: %s', (name, fen, uci, best, reply) => {
+    expect(textOf(explain(fen, uci, best, reply))).toBe(INSTEAD[name]);
+  });
+});
+
+describe('تبادل خاسر', () => {
+  it('مثال البلاغ: ترك الوزير للفيل، والرد موجود لكنه خاسر', () => {
+    // خطوط Stockfish الحقيقية لهذا الموقف بعمق 12
+    const fen = 'r2qkbnr/3ppppp/b7/1Q1P4/4P2P/p1P3P1/PP3P2/RNB1K1NR w';
+    const best: Line = [cp(-57), 'b5b3 g8f6 b1a3 f6e4 b3c2 e4f6 c3c4 e7e6 a3b5 a6b5'];
+    const reply: Line = [cp(637), 'a6b5 a3b5 d8b8 a2a4 e7e5 d5d6 f8d6 g1h3 f7f6 b5d6'];
+    expect(explain(fen, 'b1a3', best, reply)).toEqual({
+      kind: 'losing-trade',
+      text: 'وزيرك على b5 ياخذه فيله على a6. تقدر ترد، لكنك تخسر أكثر مما تاخذ.',
+      focus: ['b5'],
+    });
+  });
+
+  it('للأسود، وقلعة بقلعة وبيدق لا تكفي', () => {
+    const fen = '6k1/5ppp/2p5/3r4/4N3/2N5/5PPP/6K1 b';
+    const best: Line = [cp(300), 'd5d4 g1f1 g8f8'];
+    expect(explain(fen, 'h7h6', best, [cp(600), 'c3d5 c6d5 e4c3 d5d4'])).toMatchObject({
+      kind: 'losing-trade',
+      text: 'قلعتك على d5 ياخذها حصانه على c3. تقدر ترد، لكنك تخسر أكثر مما تاخذ.',
+    });
+  });
+
+  const DEFENDED = '3r2k1/5ppp/5b2/8/3N4/4P3/5PPP/3R2K1 w';
+  const SAVES: Line = [cp(0), 'd4f3 d8d1 f3e1 g8f8'];
+  it('ردك ينوكل أيضًا: التبادل كله على المربع نفسه', () => {
+    // فيل بفيل، ثم حصان بقلعة خلفها بيدق
+    const fen = '1r4k1/3b1ppp/8/1B6/8/2N5/5PPP/6K1 w';
+    const best: Line = [cp(0), 'b5d3 g8f8 g1f1'];
+    const reply: Line = [cp(500), 'd7b5 c3b5 b8b5 g1f1 g8f8'];
+    expect(explain(fen, 'h2h3', best, reply)).toMatchObject({
+      kind: 'losing-trade',
+      text: 'فيلك على b5 ياخذه فيله على d7. تقدر ترد، لكنك تخسر أكثر مما تاخذ.',
+    });
+  });
+
+  it.each<[string, string, string, Line, Line, string]>([
+    [
+      'تبديل وزيرين متكافئ، والخسارة حصان في مكان ثانٍ',
+      'rnbqkb1r/pp1pp1pp/4P3/2p5/2B2n2/5P2/PPP3PP/RNBQK2R b KQkq',
+      'd7e6',
+      [cp(0), 'f4g2 e1f2 g2h4 b1c3 d7e6 d1d8 e8d8 c1f4 d8e8 c3b5'],
+      [cp(500), 'd1d8 e8d8 c1f4 d8e8 b1c3 a7a6 e1c1 b7b5 c4d3'],
+      'أقوى رد لخصمك: الوزير إلى d8، كش وياخذ وزيرك.',
+    ],
+    [
+      'تبادل متكافئ، والخسارة حصلت بعده في الخط',
+      '6k1/5ppp/5b2/8/3N4/4P3/r4PPP/1R4K1 w',
+      'h2h3',
+      [cp(0), 'd4f3 f6e7 g1f1'],
+      [cp(500), 'f6d4 e3d4 g7g6 d4d5 a2b2 g1f1 b2b1 f1e2 b1b2'],
+      'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.',
+    ],
+    [
+      'ما عندك رد: قالب «مكشوف» أدق',
+      '6k1/5ppp/5b2/8/3Q4/8/5PPP/6K1 w',
+      'h2h3',
+      [cp(500), 'd4e3 f6b2 g2g3'],
+      [cp(500), 'f6d4 g1f1 d4b2'],
+      'وزيرك على d4 مكشوف. فيله على f6 يقدر ياخذه، وما عندك قطعة ترد.',
+    ],
+    [
+      'خسارة بيدق واحد في التبادل',
+      '6k1/5ppp/5b2/4p3/3N4/4P3/5PPP/6K1 w',
+      'd4f5',
+      [cp(0), 'd4f3 e5e4 f3d2 f6e5'],
+      [cp(90), 'g7g6 f5h6 g8g7 h6g4'],
+      'أقوى رد لخصمك: البيدق إلى g6.',
+    ],
+    [
+      'تضحية ترجع في نفس الخط',
+      'r5k1/5pp1/7p/2p5/3N4/4P3/5PPP/R5K1 w',
+      'h2h3',
+      [cp(-200), 'd4f3 a8a1 f3e1 g8h7'],
+      [cp(-200), 'c5d4 e3d4 g8h7 a1a8 h7g6'],
+      'أقوى رد لخصمك: البيدق إلى d4، وياخذ حصانك.',
+    ],
+    [
+      'خاسر حتى مع أفضل نقلة',
+      DEFENDED,
+      'h2h3',
+      [cp(-300), 'g1f1 f6d4 e3d4 d8d4 d1d4 g8f8'],
+      [cp(300), 'f6d4 e3d4 d8d4 d1d4 g8f8'],
+      'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.',
+    ],
+    ['خط المحرك مقطوع في نص التبادل', DEFENDED, 'h2h3', SAVES, [cp(300), 'f6d4 e3d4'], 'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.'],
+  ])('مواقف تشبهه: %s', (_, fen, uci, best, reply, text) => {
+    expect(textOf(explain(fen, uci, best, reply))).toBe(text);
+  });
+});
+
+describe('فاتك مكسب', () => {
+  it('تُؤكل بعد كل رد، حتى لو تحركت: نذكر مكانها على رقعة اللاعب', () => {
+    // الفيل يربط الوزير بالملك، وأكله للفيل ينقله إلى b4 فيؤكل هناك
+    const fen = 'r1bqkbnr/pppp1ppp/2n5/8/4P3/2Q5/PPP2PPP/RNB1KBNR b KQkq';
+    const best: Line = [cp(600), 'f8b4 c3b4 c6b4 b1a3 g8f6'];
+    expect(explain(fen, 'g8f6', best, [cp(-100), 'c3f3 d7d5 e4d5'])).toEqual({
+      kind: 'missed-gain',
+      text: 'فاتك مكسب: الفيل إلى b4، وبعدها تاخذ وزيره على c3، وتكسب أكثر مما تخسر.',
+      focus: ['c3'],
+    });
+    // كش يصيب الملك، والوزير خلفه
+    const skewer = 'r1b5/pp5Q/2p1k3/8/2q1p3/8/1K3PPP/R6R w';
+    const wins: Line = [cp(900), 'h7g8 e6e7 g8c4 c8f5 c4b4'];
+    expect(explain(skewer, 'g2g4', wins, [cp(0), 'c4d4 b2b1 d4b6 b1c1'])?.text).toBe(
+      'فاتك مكسب: الوزير إلى g8، وبعدها تكسب وزيره على c4.',
+    );
+  });
+
+  it('المكسب ثابت والقطعة تختلف حسب الرد، أو كش: نقول ما يحصل مع أفضل رد', () => {
+    const fen = 'r2qkb1r/1Q3ppp/p1npbn2/2p5/4PB2/2N5/PPP2PPP/2KR1BNR b kq';
+    const best: Line = [cp(400), 'c6a5 f1b5 a6b5 b7b5 f6d7 c3d5 a8b8 b5a6'];
+    expect(explain(fen, 'c6b4', best, [cp(100), 'f4d6 f8d6 d1d6 f6d7 e4e5'])).toMatchObject({
+      text: 'فاتك مكسب: الحصان إلى a5، وأفضل رد له يخسّره فيله على f1.',
+      focus: ['f1'],
+    });
+    const check = 'r1b5/pp2Q3/2p5/1k6/2q1p1P1/8/1K3P1P/R2R4 w';
+    const wins: Line = [cp(900), 'e7e5 c4d5 d1d5 c6d5 e5e8 b5b6 e8d8 b6b5'];
+    expect(explain(check, 'd1d8', wins, [cp(-100), 'c4e2 b2c3 e2f3 c3c2'])?.text).toBe(
+      'فاتك مكسب: الوزير إلى e5، وأفضل رد له يخسّره وزيره على c4.',
+    );
+  });
+
+  it('أكل محمي كاسب، للأسود: قطعتك التي تاخذ وما تخسره', () => {
+    const fen = '6k1/5ppp/8/4b3/8/P7/1R3PPP/2B3K1 b';
+    const best: Line = [cp(200), 'e5b2 c1b2 g8f8 g1f1'];
+    expect(explain(fen, 'h7h6', best, [cp(100), 'b2b8 g8h7 b8b7'])).toEqual({
+      kind: 'missed-gain',
+      text: 'فاتك مكسب: تاخذ قلعته على b2 بفيلك على e5، وتكسب أكثر مما تخسر.',
+      focus: ['b2'],
+    });
+  });
+
+  it('أول نقلة أكل، والمكسب ثابت مهما رد: نذكر ما أخذته لا ما تبادلتماه بعدها', () => {
+    const fen = 'r2qk2r/1Q1n1ppp/3b4/1Bp5/1n2P3/2N5/bPP2PPP/2KR2NR w kq';
+    const best: Line = [cp(500), 'b5d7 e8e7 d7h3 e7f6 e4e5 d6e5 d1d8 e5f4'];
+    expect(explain(fen, 'c3a2', best, [cp(300), 'a8a2 d1d6 d8g5 c1d1 e8g8'])).toMatchObject({
+      text: 'فاتك مكسب: تاخذ حصانه على d7 بفيلك على b5، وتكسب أكثر مما تخسر.',
+      focus: ['d7'],
+    });
+  });
+
+  it('أول نقلة تاخذ بيدقًا ووراءه وزير مضمون: نذكر الوزير لا البيدق', () => {
+    const fen = 'r1bq1Bk1/p1p2ppp/1p3n2/4p3/8/P2BpP2/1PP2PPP/R2Q2K1 w';
+    const best: Line = [cp(700), 'd3h7 g8h7 d1d8 e3e2 a1e1'];
+    const played: Line = [cp(100), 'g8f8 d1e1 h7h5 e1c3 d8e7 e3e4 c7c5'];
+    expect(explain(fen, 'f2e3', best, played)).toMatchObject({
+      text: 'فاتك مكسب: الفيل إلى h7، وبعدها تاخذ وزيره على d8، وتكسب أكثر مما تخسر.',
+      focus: ['d8'],
+    });
+  });
+
+  it('أول نقلة تاخذ بيدقًا، والوزير يقدر يهرب: نذكر البيدق المضمون فقط', () => {
+    const fen = 'r2qr1k1/ppp2ppp/2np1n2/2b1P2b/2BP4/2N2P2/PPP1Q1PP/R1B1K2R b KQ';
+    // خط المحرك ياخذ الوزير، لكن 11.Qd1 تنقذه
+    const best: Line = [cp(700), 'c6d4 e5f6 e8e2 c3e2 d8f6 e1d1 d4c6 c2c3 c5b6'];
+    const played: Line = [cp(300), 'd4c5 e5e4 e1g1 e4f3 e2d3 f3g2 g1g2 e8e5'];
+    expect(explain(fen, 'd6e5', best, played)).toMatchObject({
+      text: 'فاتك مكسب: تاخذ بيدقه على d4 بحصانك على c6، وتكسب أكثر مما تخسر.',
+      focus: ['d4'],
+    });
+  });
+
+  it('ترقية لا يقدر يمنعها', () => {
+    const quiet: Line = [cp(-100), 'g7g6 h3h4 g6h5'];
+    const best: Line = [cp(900), 'a7a8q g7g6 g1f1'];
+    expect(explain('8/P5k1/8/8/8/8/5PPP/6K1 w', 'h2h3', best, quiet)?.text).toBe(
+      'فاتك مكسب: يترقى بيدقك على a7.',
+    );
+    // القلعة تاخذ البيدق المترقي: لا مكسب ثابت
+    const guarded: Line = [cp(0), 'a7a8q g7g6 g1f1'];
+    expect(explain('3r4/P5k1/8/8/8/8/5PPP/6K1 w', 'h2h3', guarded, quiet)?.kind).toBe('reply');
+  });
+
+  const KNIGHT = '6k1/5ppp/1n6/8/8/3B4/5PPP/R5K1 w';
+  it.each<[string, string, string, Line, Line, string]>([
+    [
+      'للخصم رد ينقذ القطعة وليس في خط المحرك: كش، ثم يهرب الحصان',
+      'r6r/pp1k1ppp/1q1p4/3p4/8/2N2P1P/PP1P1P2/R1BQK2R b KQ',
+      'a8e8',
+      [cp(300), 'd5d4 e1f1 d4c3 d1a4 b6c6 a4c6 b7c6 b2c3 h8e8'],
+      [cp(0), 'e1f1 b6d4 d2d3 d4h4 c3d5 h7h5 d5c3 f7f5 c1e3'],
+      'أقوى رد لخصمك: الملك إلى f1.',
+    ],
+    [
+      'القطعة تهرب، والمحرك تركها لأن الموقف خاسر له',
+      KNIGHT,
+      'h2h3',
+      [cp(500), 'a1b1 b6c4 d3c4 g8f8 g1f1'],
+      [cp(-100), 'b6d5 g1f1 g8f8'],
+      'أقوى رد لخصمك: الحصان إلى d5.',
+    ],
+    [
+      'تبييت، والحصان يُضحّى به بعد أربع نقلات',
+      'r3k3/pp3p2/6p1/3p3p/5Nb1/N1P1q3/PP4P1/R4R1K b q',
+      'g4e2',
+      [cp(700), 'e8c8 a1e1 e3g3 a3b5 a7a6 b5d6 d8d6 e1e8'],
+      [cp(100), 'f4e2 e3b6 e2d4 e8f8 a1b1 a8e8'],
+      'أقوى رد لخصمك: الحصان إلى e2، وياخذ فيلك.',
+    ],
+    [
+      'ما زال المكسب نفسه موجودًا بعد نقلتك',
+      KNIGHT,
+      'h2h3',
+      [cp(500), 'a1b1 b6c4 d3c4 g8f8 g1f1'],
+      [cp(-500), 'b6c4 d3c4 g8f8 g1f1'],
+      'أقوى رد لخصمك: الحصان إلى c4.',
+    ],
+    [
+      'خط المحرك مقطوع بعد الأكل',
+      KNIGHT,
+      'h2h3',
+      [cp(500), 'a1b1 b6c4 d3c4'],
+      [cp(-100), 'b6d5 g1f1 g8f8'],
+      'أقوى رد لخصمك: الحصان إلى d5.',
+    ],
+    [
+      'بيدق واحد فقط',
+      '6k1/5ppp/8/3p4/8/2N5/5PPP/6K1 w',
+      'h2h3',
+      [cp(300), 'c3d5 g8f8 d5c3 f8e7'],
+      [cp(-100), 'd5d4 c3e2 g8f8'],
+      'أقوى رد لخصمك: البيدق إلى d4.',
+    ],
+    [
+      'قطعة بلا حماية: قالبها أدق',
+      '6k1/5ppp/1n6/8/8/4B3/5PPP/6K1 w',
+      'h2h3',
+      [cp(500), 'e3b6 g8f8 g1f1'],
+      [cp(-50), 'b6d5 e3d4 g8f8'],
+      'حصانه على b6 كان بلا حماية، وتقدر تاخذه بفيلك على e3.',
+    ],
+    [
+      'أفضل خط يأخذ ويعطي مثلها',
+      'r2r2k1/5ppp/8/8/8/8/5PPP/3RR1K1 w',
+      'h2h3',
+      [cp(0), 'd1d8 a8d8 g1f1 g8f8'],
+      [cp(0), 'd8d1 e1d1 g8f8'],
+      'أقوى رد لخصمك: القلعة إلى d1، وتاخذ قلعتك.',
+    ],
+    [
+      'أنت أخذت القطعة نفسها بنقلتك، بطريقة أضعف',
+      '6k1/p4ppp/1n6/8/8/4B3/5PPP/1R4K1 w',
+      'e3b6',
+      [cp(500), 'g1f1 g8f8 e3b6 f8e8 f1e2'],
+      [cp(0), 'a7b6 b1b6 g8f8'],
+      'أقوى رد لخصمك: البيدق إلى b6، وياخذ فيلك.',
+    ],
+  ])('مواقف تشبهه: %s', (_, fen, uci, best, reply, text) => {
+    expect(textOf(explain(fen, uci, best, reply))).toBe(text);
+  });
+});
+
+describe('أقوى رد لخصمك', () => {
+  const best: Line = [cp(0), 'g1f1 g8f8 f1e2'];
+  it.each<[string, string, string, Line, Line, string]>([
+    ['هادي', '6k1/5ppp/8/8/8/8/5PPP/6K1 w', 'h2h3', best, [cp(0), 'g8f8 g1f1'], 'الملك إلى f8.'],
+    [
+      'كش',
+      '6k1/5ppp/8/1q6/8/8/5PPP/3R2K1 w',
+      'h2h3',
+      [cp(0), 'd1e1 g8f8 e1e2'],
+      [cp(50), 'b5b1 d1b1'],
+      'الوزير إلى b1.',
+    ],
+    [
+      'تبييت',
+      '4k2r/5ppp/8/8/8/8/5PPP/6K1 w k',
+      'h2h3',
+      [cp(0), 'g1f1 e8e7 f1e2'],
+      [cp(0), 'e8g8 g1f1'],
+      'تبييت قصير.',
+    ],
+    [
+      'ترقية بكش',
+      '6k1/5ppp/8/8/8/8/p4PPP/6K1 w',
+      'h2h3',
+      [cp(-500), 'g1f1 a2a1q f1e2'],
+      [cp(900), 'a2a1q g1h2 g8f8'],
+      'البيدق إلى a1، كش.',
+    ],
+    [
+      'أخذ بالمرور',
+      '6k1/5ppp/8/8/3p4/8/2P2PPP/6K1 w',
+      'c2c4',
+      [cp(0), 'g1f1 g8f8 f1e2'],
+      [cp(50), 'd4c3 g1f1 g8f8 f1e2'],
+      'البيدق إلى c3، وياخذ بيدقك.',
+    ],
+  ])('%s', (_, fen, uci, bestLine, reply, text) => {
+    expect(explain(fen, uci, bestLine, reply)).toEqual({
+      kind: 'reply',
+      text: `أقوى رد لخصمك: ${text}`,
+      focus: [],
+    });
+  });
+
+  it('جمود بالنقلة نفسها: لا رد ولا جملة', () => {
+    const fen = '7k/8/5K2/8/8/8/6Q1/8 w';
+    expect(explain(fen, 'g2g6', [cp(900), 'g2h1 h8g8 h1b7'], null)).toBeNull();
   });
 });
 
@@ -379,5 +751,9 @@ it('أفضل نقلة لا يُشرح لها خطأ، وخط غير قانوني
       after: [lineOf(reply)],
     });
   expect(broken([cp(0), 'd4d8 g8f8'], quiet)).toBeNull();
-  expect(broken([cp(0), 'd4f3 f6b2 g2g3'], [cp(300), 'f6d4 a1a8 d4b2'])).toBeNull();
+  // خط الرد مكسور بعد أول نقلة: الأكل نفسه حقيقي، لكنه لا يثبت خسارة
+  expect(broken([cp(0), 'd4f3 f6b2 g2g3'], [cp(300), 'f6d4 a1a8 d4b2'])).toMatchObject({
+    kind: 'reply',
+    text: 'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.',
+  });
 });

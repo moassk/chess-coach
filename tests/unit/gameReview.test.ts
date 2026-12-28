@@ -88,8 +88,9 @@ it('كل قطعة ومربع في كل شرح موجود على الرقعة ف�
       for (const [, stem, owner, square] of explanation.text.matchAll(
         /(ملك|وزير|قلعت|فيل|حصان|بيدق)([كه]) على ([a-h][1-8])/g,
       )) {
-        // القطعة المكشوفة قد تكون هي التي انتقلت، فمكانها بعد النقلة
-        const fen = explanation.kind === 'hung-piece' ? fenAfter : fenBefore;
+        // القطعة التي ستُؤكل قد تكون هي التي انتقلت، فمكانها بعد النقلة
+        const isYourLoss = explanation.kind === 'hung-piece' || explanation.kind === 'losing-trade';
+        const fen = isYourLoss ? fenAfter : fenBefore;
         const rows = (fen.split(' ')[0] ?? '')
           .replace(/\d/g, (digit) => ' '.repeat(Number(digit)))
           .split('/');

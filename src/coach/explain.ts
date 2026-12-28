@@ -1,69 +1,36 @@
 import { sanOf } from '../engine/replay';
 import { Scene, valueOf, type ScenePiece } from '../engine/scene';
-import type { EngineLine, PositionLines } from '../engine/stockfish/lines';
+import type { EngineLine } from '../engine/stockfish/lines';
 import { movesText } from './countText';
+import { factsOf, lostMore, missedMore, PIECE, type ExplainInput, type Facts } from './facts';
+import { losingTrade, missedGain, strongestReply } from './material';
 import { describeMove } from './moves';
-import { by, pieceName, theirs, yours } from './pieceText';
+import { by, pieceName, theirs, withPiece, yours } from './pieceText';
 
-/** أسباب الخطأ التي نقدر نثبتها. الترتيب هو الأولوية: الأخطر أولًا. */
+/** أسباب الخطأ التي نقدر نثبتها. */
 export type ReasonKind =
   | 'allowed-mate'
   | 'missed-mate'
   | 'hung-piece'
+  | 'losing-trade'
   | 'missed-capture'
   | 'missed-fork'
-  | 'missed-attack';
+  | 'missed-attack'
+  | 'missed-gain';
 
 export interface Explanation {
-  kind: ReasonKind;
+  /** reply معلومة وليست سببًا: أقوى رد للخصم، لما لا يثبت سبب. لا تدخل في «درسك» */
+  kind: ReasonKind | 'reply';
   text: string;
   /** المربعات المقصودة، بعد النقلة الملعوبة */
   focus: string[];
 }
 
-export interface ExplainInput {
-  fenBefore: string;
-  uci: string;
-  /** تحليل الموقف قبل النقلة، وبعدها */
-  before: PositionLines;
-  after: PositionLines;
-}
-
-/** أقل قطعة نتكلم عنها. البيادق وحدها لا تستحق جملة. */
-const PIECE = 3;
-/** أقل فرق بالبيادق يثبت أن السبب مادي فعلًا، لا تبادل متكافئ. */
-const REAL_GAIN = 2;
-
-/** كل ما تحتاجه القوالب، محسوب مرة. */
-interface Facts {
-  before: Scene;
-  after: Scene;
-  uci: string;
-  best: EngineLine;
-  /** الموقف بعد أفضل نقلة */
-  bestAfter: Scene;
-  /** أفضل رد للخصم على النقلة الملعوبة. null إذا انتهت المباراة */
-  reply: EngineLine | null;
-  /** كم يتغير ميزان قطعي بالبيادق بعد خط الأفضل، وبعد خط النقلة الملعوبة. null إذا لم يهدأ الخط */
-  bestGain: number | null;
-  playedGain: number | null;
-}
-
-/**
- * ميزان القطع في آخر نقطة هادية من الخط: النقلة التالية معروفة وليست أكلًا.
- * خط ينقطع في نص التبادل لا يثبت شيئًا.
- */
-function settledBalance(start: Scene, pv: readonly string[], color: 'w' | 'b'): number | null {
-  let scene = start;
-  let settled: number | null = null;
-  for (const uci of pv) {
-    if (!scene.captured(uci) && uci.length === 4) settled = scene.balance(color);
-    const next = scene.after(uci);
-    if (!next) return null;
-    scene = next;
-  }
-  return settled;
-}
+/** سبب مثبت، لا مجرد معلومة. */
+export const isReason = (
+  explanation: Explanation | null,
+): explanation is Explanation & { kind: ReasonKind } =>
+  explanation !== null && explanation.kind !== 'reply';
 
 /** خط كش المات كاملًا على الرقعة، لا رقم المحرك وحده. يرجع عدد نقلاته. */
 function provenMate(start: Scene, line: EngineLine | null | undefined): number | null {
@@ -108,18 +75,16 @@ function missedMate({ before, after, best, reply }: Facts): Explanation | null {
   };
 }
 
-function hungPiece({ after, reply, bestGain, playedGain }: Facts): Explanation | null {
+function hungPiece(facts: Facts): Explanation | null {
+  const { after, reply } = facts;
   const capture = reply?.pv[0];
-  if (!capture || playedGain === null || bestGain === null) return null;
+  // خسارتها حقيقية: ما رجعت في خط المحرك، والأفضل كان ينقذها
+  if (!capture || !lostMore(facts)) return null;
   const lost = after.captured(capture);
   const taker = after.at(capture.slice(0, 2));
   const taken = after.after(capture);
   if (!lost || !taker || !taken || valueOf(lost) < PIECE) return null;
   if (taken.capturers(capture.slice(2, 4)).length > 0) return null;
-  // خسارتها حقيقية: ما رجعت في خط المحرك، والأفضل كان ينقذها
-  if (playedGain > 1 - valueOf(lost) || bestGain - playedGain < REAL_GAIN) return null;
-  // المكسب الذي فاتك أكبر من القطعة، فهو السبب لا هي
-  if (bestGain > -playedGain) return null;
   const take = by(taker, 'يقدر ياخذ', 'تقدر تاخذ') + by(lost, 'ه', 'ها');
   return {
     kind: 'hung-piece',
@@ -127,13 +92,6 @@ function hungPiece({ after, reply, bestGain, playedGain }: Facts): Explanation |
     focus: [lost.square],
   };
 }
-
-/** ما فاتك هو السبب: فرق حقيقي، وأكبر مما خسرته نقلتك نفسها. */
-const missedMore = ({ bestGain, playedGain }: Facts): boolean =>
-  bestGain !== null &&
-  playedGain !== null &&
-  bestGain - playedGain >= REAL_GAIN &&
-  bestGain >= -playedGain;
 
 function missedCapture(facts: Facts): Explanation | null {
   const { before, after, best, bestAfter, uci, bestGain } = facts;
@@ -153,9 +111,6 @@ function missedCapture(facts: Facts): Explanation | null {
     focus: [target.square],
   };
 }
-
-/** «بحصانك على d5». */
-const withPiece = (piece: ScenePiece) => `ب${yours(piece)}`;
 
 /** القطعة بعد أفضل نقلة، وهل تقدر تبقى مكانها بدون ما تنخسر. */
 function landing({ before, bestAfter, best }: Facts): { piece: ScenePiece; safe: boolean } | null {
@@ -177,9 +132,9 @@ function newTargets({ before, bestAfter, best }: Facts, piece: ScenePiece): Scen
 }
 
 function missedFork(facts: Facts): Explanation | null {
-  const { best, bestAfter, after, bestGain } = facts;
+  const { best, bestAfter, after } = facts;
   const landed = landing(facts);
-  if (!landed?.safe || landed.piece.kind === 'k' || bestGain === null) return null;
+  if (!landed?.safe || landed.piece.kind === 'k') return null;
   const { piece } = landed;
   const defended = (target: ScenePiece) =>
     bestAfter.attackers(target.square, target.color).length > 0;
@@ -195,7 +150,7 @@ function missedFork(facts: Facts): Explanation | null {
   const next = best.pv[2];
   const collects =
     next?.slice(0, 2) === piece.square && targets.some(({ square }) => square === next.slice(2, 4));
-  if (!collects || bestGain < REAL_GAIN || !missedMore(facts)) return null;
+  if (!collects || !missedMore(facts)) return null;
   const focus = [first.square, second.square];
   if (!focus.every((square) => after.at(square)?.color === first.color)) return null;
   return {
@@ -236,35 +191,28 @@ function missedAttack(facts: Facts): Explanation | null {
   };
 }
 
-const TEMPLATES = [allowedMate, missedMate, hungPiece, missedCapture, missedFork, missedAttack];
+/** بالأولوية: الأخطر أولًا، والأدق قبل الأعم. */
+const TEMPLATES = [
+  allowedMate,
+  missedMate,
+  hungPiece,
+  losingTrade,
+  missedCapture,
+  missedFork,
+  missedAttack,
+  missedGain,
+];
 
-/** سبب الخطأ في جملة، أو null إذا لم يثبت سبب. لا يُستدعى لأفضل نقلة. */
-export function explainMistake({ fenBefore, uci, before, after }: ExplainInput): Explanation | null {
-  const [best] = before;
-  const scene = new Scene(fenBefore);
-  const played = scene.after(uci);
-  const bestAfter = best?.pv[0] ? scene.after(best.pv[0]) : null;
-  if (!best || !played || !bestAfter || best.pv[0] === uci) return null;
-  const color = scene.turn;
-  const reply = after[0] ?? null;
-  const start = scene.balance(color);
-  const gain = (from: Scene, pv: readonly string[]) => {
-    const settled = settledBalance(from, pv, color);
-    return settled === null ? null : settled - start;
-  };
-  const facts: Facts = {
-    before: scene,
-    after: played,
-    uci,
-    best,
-    bestAfter,
-    reply,
-    bestGain: gain(scene, best.pv),
-    playedGain: reply ? gain(played, reply.pv) : null,
-  };
+/**
+ * جملة لكل خطأ: سببه إذا ثبت على الرقعة وفي خط المحرك، وإلا أقوى رد للخصم.
+ * null فقط إذا انتهت المباراة بالنقلة نفسها، أو كانت هي أفضل نقلة.
+ */
+export function explainMistake(input: ExplainInput): Explanation | null {
+  const facts = factsOf(input);
+  if (!facts) return null;
   for (const template of TEMPLATES) {
     const explanation = template(facts);
     if (explanation) return explanation;
   }
-  return null;
+  return strongestReply(facts);
 }

@@ -36,6 +36,10 @@ export class Scene {
     return this.#chess.isCheckmate();
   }
 
+  get isCheck(): boolean {
+    return this.#chess.isCheck();
+  }
+
   at(square: string): ScenePiece | null {
     const piece = this.#chess.get(square as Square);
     return piece ? { square, kind: piece.type, color: piece.color } : null;
@@ -76,6 +80,20 @@ export class Scene {
     if (target) return target.color === this.turn ? null : target;
     const isPawn = this.at(from)?.kind === 'p';
     return isPawn && from.charAt(0) !== to.charAt(0) ? this.at(`${to.charAt(0)}${from.charAt(1)}`) : null;
+  }
+
+  /**
+   * كم يكسب صاحب الدور إذا بدأ الأكل على هذا المربع، وكل طرف يأخذ بأرخص قطعة ويتوقف متى شاء.
+   * صفر إذا لا يستفيد.
+   */
+  exchange(square: string): number {
+    const target = this.at(square);
+    const [taker] = this.capturers(square).sort((a, b) => valueOf(a) - valueOf(b));
+    if (!target || !taker) return 0;
+    // بيدق يأكل على الصف الأخير يترقى، والحساب هنا للأكل وحده
+    const last = taker.kind === 'p' && /[18]$/.test(square) ? 'q' : '';
+    const next = this.after(`${taker.square}${square}${last}`);
+    return next ? Math.max(0, valueOf(target) - next.exchange(square)) : 0;
   }
 
   /** الموقف بعد نقلة، أو null إذا كانت غير قانونية هنا. */

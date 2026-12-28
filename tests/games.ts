@@ -9,6 +9,21 @@ const SAMPLE = sampleGame.moves.map((move) => move.uci);
 const STALEMATE =
   'e2e3 a7a5 d1h5 a8a6 h5a5 h7h5 h2h4 a6h6 a5c7 f7f6 c7d7 e8f7 d7b7 d8d3 b7b8 d3h7 b8c8 f7g6 c8e6';
 
+/**
+ * مباراتان بين Maia وMaia، انتهت كل واحدة على الرقعة، وفيهما أطول جمل الشرح:
+ * الأولى للأبيض («تبادل خاسر» و«فاتك مكسب» وقطعة مكشوفة)، والثانية للأسود (أطول «فاتك مكسب»).
+ */
+const LONG_TEXTS_WHITE = (
+  'e2e4 e7e5 g1f3 f8c5 d2d4 e5d4 f1b5 d4d3 e1g1 d8f6 c2d3 c7c6 d3d4 c5d6 b5a4 g8e7 f1e1 b7b5 a4b3 ' +
+  'b8a6 c1g5 f6g6 e4e5 d6b4 g5e7 b4e7 d4d5 e7b4 d5c6 d7c6 f3d4 c8g4 b1c3 a8d8 d4c6 g4d1 e5e6 d8d6 ' +
+  'c3d1 d6c6 e6e7 c6e6 e1e6 f7e6 b3e6 g6e6 a1c1 e6e7 c1c8 e8f7 c8h8 e7e1'
+).split(' ');
+const LONG_TEXTS_BLACK = (
+  'e2e4 e7e5 d2d4 e5d4 d1d4 b8c6 d4c3 g8f6 f1c4 f6e4 c3f3 d8e7 b1c3 e4c3 c4e2 c3e4 e2c4 c6d4 c1g5 ' +
+  'e4g5 e1f1 d4c2 f3f7 g5f7 c4f7 e8f7 a1d1 c2b4 d1d4 b4c2 d4f4 f7e8 f4f8 h8f8 g1f3 f8f3 g2f3 e7e1 ' +
+  'f1g2 c2e3 f2e3 e1e2 g2g1 e2f3 b2b4 f3e3 g1g2 d7d5 g2f1 e3f3 f1g1 c8h3 a2a4 h3g2 b4b5 f3f1'
+).split(' ');
+
 /** أول 66 نقلة من مباراة طويلة بين Maia وMaia، ولم تنتهِ. الأبيض يلعب بعد كل عدد زوجي. */
 export const LONG_GAME = (
   'd2d4 g8f6 c1g5 e7e5 d4e5 f8b4 c2c3 b4c5 g5f6 g7f6 b2b4 c5b6 f2f4 f6e5 f4e5 d8h4 g2g3 h4e4 g1f3 ' +
@@ -43,6 +58,16 @@ export const DRAWN = record(1, {
   moves: STALEMATE.split(' '),
   outcome: { winner: null, reason: 'stalemate' },
 });
+export const LONG_WHITE = record(1, {
+  playerColor: 'w',
+  moves: LONG_TEXTS_WHITE,
+  outcome: { winner: 'b', reason: 'checkmate' },
+});
+export const LONG_BLACK = record(1, {
+  playerColor: 'b',
+  moves: LONG_TEXTS_BLACK,
+  outcome: { winner: 'b', reason: 'checkmate' },
+});
 /** لم تنتهِ بعد، والدور للأبيض. */
 export const UNFINISHED = record(99, { moves: SAMPLE.slice(0, 20), outcome: null });
 
@@ -56,7 +81,12 @@ export const FORTY_MOVES = (
 ).split(' ');
 
 /** المباريات التي لها تحليل محفوظ من المحرك الحقيقي في tests/fixtures/analyses.json. */
-export const GAME_LINES = { sample: SAMPLE, stalemate: STALEMATE.split(' ') };
+export const GAME_LINES = {
+  sample: SAMPLE,
+  stalemate: STALEMATE.split(' '),
+  longTextsWhite: LONG_TEXTS_WHITE,
+  longTextsBlack: LONG_TEXTS_BLACK,
+};
 
 /** مباراة ناقصة فيها هذا العدد من النقلات الكاملة، والدور للأبيض. */
 export const longGame = (count: number) =>
@@ -81,7 +111,7 @@ export function manyGames(count: number): GameRecord[] {
 
 /** تحليل المحرك الحقيقي لمباراة من GAME_LINES، بترتيب المواقف. */
 export function linesOf({ moves }: Pick<GameRecord, 'moves'>): PositionLines[] {
-  const name = (['sample', 'stalemate'] as const).find(
+  const name = (Object.keys(GAME_LINES) as (keyof typeof GAME_LINES)[]).find(
     (candidate) => GAME_LINES[candidate].join() === moves.join(),
   );
   if (!name) throw new Error('لا يوجد تحليل لهذه المباراة. راجع tests/fixtures/makeAnalyses.test.ts');

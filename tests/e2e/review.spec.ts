@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { reviewGame } from '../../src/coach/gameReview';
 import { describeMove, MOVE_LABELS } from '../../src/coach/moves';
 import type { GameRecord } from '../../src/data/records';
-import { analysesOf, linesOf, LOST, WON } from '../games';
+import { analysesOf, linesOf, LONG_BLACK, LONG_WHITE, LOST, WON } from '../games';
 import { readDatabase } from './database';
 import { expect, savedState, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
@@ -84,6 +84,49 @@ for (const [name, game, corner] of [
       await expect(page.getByRole('heading', { level: 2 })).toHaveText(MOVE_LABELS[move.label]);
       expect(await readDatabase(page)).toEqual(saved);
       expect(saved).toEqual([game]);
+    });
+  });
+}
+
+/** أطول جمل الشرح من مباراتين حقيقيتين: كل جملة في سطرين أو أقل، والرقعة ثابتة تحتها. */
+for (const [name, game] of [
+  ['الأبيض', LONG_WHITE],
+  ['الأسود', LONG_BLACK],
+] as const) {
+  test.describe(`الجمل الطويلة، ${name}`, () => {
+    test.use({ storageState: savedState({ welcomed: true }, [game], analysesOf([game])) });
+
+    test('لا تنقص ولا تحرك الرقعة', async ({ page }, info) => {
+      const { mine } = reviewOf(game);
+      const [longest] = mine.toSorted(
+        (a, b) => (b.explanation?.text.length ?? 0) - (a.explanation?.text.length ?? 0),
+      );
+      expect(longest?.explanation?.text.length).toBeGreaterThanOrEqual(65);
+      await openScreen(page, '/review?view=all&move=1');
+      const place = await page.locator('.board').boundingBox();
+      for (const [i, move] of mine.entries()) {
+        if (i > 0) await button(page, 'التالي').click();
+        const text = page.locator('.verdict p');
+        await expect(text).toHaveText(move.explanation?.text ?? '');
+        const size = await text.evaluate((p) => {
+          const range = document.createRange();
+          range.selectNodeContents(p);
+          const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
+          return {
+            lines: new Set(tops).size,
+            cutX: p.scrollWidth > p.clientWidth,
+            cutY: p.scrollHeight > p.clientHeight,
+          };
+        });
+        expect(size.lines, move.explanation?.text).toBeLessThanOrEqual(2);
+        expect(size).toMatchObject({ cutX: false, cutY: false });
+        expect(await page.locator('.board').boundingBox(), move.explanation?.text).toEqual(place);
+        if (move !== longest) continue;
+        expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+        await page.screenshot({
+          path: `screenshots/${info.project.name}/review-long-${game.playerColor}.png`,
+        });
+      }
     });
   });
 }

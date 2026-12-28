@@ -1,3 +1,4 @@
+import { isReason } from '../../coach/explain';
 import type { GameReview, ReviewedMove } from '../../coach/gameReview';
 import { uciSquares } from '../../coach/moves';
 import { closestMove, type ReviewView } from '../../coach/review';
@@ -20,8 +21,8 @@ export function useReview({ mine, moments }: GameReview) {
   // مباراة بلا أخطاء ولا «رائع»: كل النقلات فقط
   const view: ReviewView = query.get('view') === 'all' || moments.length === 0 ? 'all' : 'key';
   const moves = views[view];
-  // تفتح على أول لحظة لها شرح
-  const first = moments.find(({ explanation }) => explanation) ?? moments[0];
+  // تفتح على أول لحظة لها سبب مثبت
+  const first = moments.find(({ explanation }) => isReason(explanation)) ?? moments[0];
   const move = closestMove(moves, Number(query.get('move')) || (first?.n ?? 1));
   const index = moves.indexOf(move);
 
