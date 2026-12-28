@@ -39,5 +39,14 @@ export const yours = (piece: Placed): string => `${yourName(piece)} على ${pie
 /** «بحصانك على d5». */
 export const withPiece = (piece: Placed): string => `ب${yours(piece)}`;
 
+/** «بيدقي على b5»: قطعة المدرب، وهو الخصم. */
+export const mine = ({ kind, square }: Placed): string => `${mineName({ kind })} على ${square}`;
+
+/** «بيدقي». */
+export const mineName = ({ kind }: { kind: PieceCode }): string => `${WORDS[kind].stem}ي`;
+
+/** «فيل» و«قلعة»، بلا تعريف. */
+export const anyPiece = ({ kind }: { kind: PieceCode }): string => WORDS[kind].name.slice(2);
+
 /** «وزيره على b6». */
 export const theirs = ({ kind, square }: Placed): string => `${WORDS[kind].stem}ه على ${square}`;

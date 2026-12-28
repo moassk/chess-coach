@@ -118,6 +118,27 @@ export class Scene {
     return this.#chess.moves().some((san) => san.endsWith('#'));
   }
 
+  /** نفس الرقعة والدور للطرف الثاني: «لو مرّرت دورك». null في الكش، لأن التمرير فيه غير ممكن. */
+  pass(): Scene | null {
+    if (this.isCheck) return null;
+    const [board, turn, castling, , ...counters] = this.fen.split(' ');
+    return new Scene([board, turn === 'w' ? 'b' : 'w', castling, '-', ...counters].join(' '));
+  }
+
+  /** كم نقلة قانونية لهذه القطعة. */
+  mobility(square: string): number {
+    return this.#chess.moves({ square: square as Square, verbose: true }).length;
+  }
+
+  /** عمود بلا أي بيدق. */
+  isOpenFile(square: string): boolean {
+    return !['w', 'b'].some((color) =>
+      this.pieces(color as Color).some(
+        ({ kind, square: at }) => kind === 'p' && at.charAt(0) === square.charAt(0),
+      ),
+    );
+  }
+
   /** الموقف بعد نقلة، أو null إذا كانت غير قانونية هنا. */
   after(uci: string): Scene | null {
     const next = new Chess(this.fen);

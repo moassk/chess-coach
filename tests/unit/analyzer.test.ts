@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { GameAnalyzer, type AnalysisWorker } from '../../src/engine/analyzer';
-import type { PositionLines } from '../../src/engine/stockfish/lines';
+import {
+  WIDE_LIMIT,
+  type PositionLines,
+  type SearchLimit,
+} from '../../src/engine/stockfish/lines';
 
 const MOVES = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
 const linesFor = (moves: readonly string[]): PositionLines => [
@@ -11,7 +15,7 @@ const settle = () => vi.waitFor(() => undefined).then(() => new Promise((r) => s
 /** محرك يرد لما نقول له، ويسجل ما طُلب منه. */
 class SlowEngine implements AnalysisWorker {
   asked: number[] = [];
-  probed: [fen: string, lines: number | undefined][] = [];
+  probed: [fen: string, limit: SearchLimit | undefined][] = [];
   closed = false;
   #waiting: ((lines: PositionLines | null) => void) | null = null;
   #fail: ((error: Error) => void) | null = null;
@@ -22,9 +26,9 @@ class SlowEngine implements AnalysisWorker {
     this.asked.push(moves.length);
     return this.#wait(moves);
   }
-  probe(fen: string, lines?: number): Promise<PositionLines | null> {
+  probe(fen: string, limit?: SearchLimit): Promise<PositionLines | null> {
     if (this.#waiting) throw new Error('موقفان في الوقت نفسه');
-    this.probed.push([fen, lines]);
+    this.probed.push([fen, limit]);
     return this.#wait([fen]);
   }
   get busy() {
@@ -250,10 +254,10 @@ describe('التراجع، وطلبات المدرب', () => {
     const { engine, analyzer } = await start(MOVES);
     await settle();
     const current = analyzer.position(4);
-    const probe = analyzer.probe('fen', 8);
+    const probe = analyzer.probe('fen', WIDE_LIMIT);
     await answerAll(engine);
     expect(engine.asked).toEqual([0, 4, 1, 2, 3]);
-    expect(engine.probed).toEqual([['fen', 8]]);
+    expect(engine.probed).toEqual([['fen', WIDE_LIMIT]]);
     expect(await current).toEqual(linesFor(MOVES));
     expect(await probe).toEqual(linesFor(['fen']));
     // الجاهز فورًا، وخارج المباراة لا جواب

@@ -1,0 +1,95 @@
+import type { CoachFinding, ThreatCost } from '../../src/coach/findings';
+import type { PieceCode } from '../../src/engine/fen';
+import type { ScenePiece } from '../../src/engine/scene';
+
+const KINDS: PieceCode[] = ['q', 'r', 'b', 'n', 'p'];
+const piece = (kind: PieceCode, square: string, color: 'w' | 'b'): ScenePiece => ({
+  kind,
+  square,
+  color,
+});
+
+/** كل أنواع التعليق بكل القطع: لفحص الصياغة وطولها. ليست مواقف حقيقية. */
+export function allFindings(): CoachFinding[] {
+  const focus = ['e4'];
+  const pairs = KINDS.flatMap((own) =>
+    KINDS.map((other) => [piece(own, 'd4', 'w'), piece(other, 'e5', 'b')] as const),
+  );
+  const single = KINDS.map((kind) => [piece(kind, 'd4', 'w'), piece(kind, 'e5', 'b')] as const);
+  return [
+    ...[1, 2, 5].flatMap((mate): CoachFinding[] => [
+      { kind: 'allowed-mate', mate, san: 'Nd4#', focus },
+      { kind: 'missed-mate', mate, san: 'Rd8#', focus },
+    ]),
+    ...pairs.flatMap(([yours, his]): CoachFinding[] => [
+      { kind: 'hung-piece', lost: yours, taker: his, focus },
+      { kind: 'losing-trade', lost: yours, taker: his, focus },
+      { kind: 'missed-capture', target: his, taker: yours, focus },
+      { kind: 'missed-fork', piece: yours, targets: [his, piece('q', 'h8', 'b')], focus },
+      { kind: 'missed-attack', piece: yours, target: his, wins: false, focus },
+      { kind: 'missed-attack', piece: yours, target: his, wins: true, focus },
+      { kind: 'missed-gain', how: 'capture', target: his, taker: yours, free: false, focus },
+      ...[true, false].flatMap((canRetake) =>
+        [true, false].map(
+          (back): CoachFinding => ({
+            kind: 'took',
+            lost: yours,
+            taker: his,
+            canRetake,
+            back,
+            check: true,
+            threat: null,
+            focus,
+          }),
+        ),
+      ),
+      ...([{ lose: yours, take: his }, { lose: yours, take: null }, 'more'] as ThreatCost[]).map(
+        (cost): CoachFinding => ({
+          kind: 'threat',
+          moved: his,
+          attacker: his,
+          target: yours,
+          targets: [yours],
+          cost,
+          focus,
+        }),
+      ),
+    ]),
+    ...single.flatMap(([yours, his]): CoachFinding[] => [
+      { kind: 'missed-gain', how: 'always', san: 'Nf7+', target: his, free: true, focus },
+      { kind: 'missed-gain', how: 'best-reply', san: 'Rd8+', target: his, focus },
+      { kind: 'checked', by: his, focus },
+      { kind: 'escaped', piece: his, from: 'c6', focus },
+      { kind: 'he-developed', piece: his, focus },
+      { kind: 'saved', piece: yours, from: 'g5', defended: false, focus },
+      { kind: 'saved', piece: yours, from: yours.square, defended: true, focus },
+      { kind: 'saved', piece: yours, from: yours.square, defended: false, focus },
+      { kind: 'took-free', taken: his, undefended: true, focus },
+      { kind: 'took-free', taken: his, undefended: false, focus },
+      { kind: 'developed', piece: yours, focus },
+    ]),
+    ...['e4', 'c5'].map((square): CoachFinding => {
+      const [attacker, target] = [piece('n', square, 'b'), piece('r', 'c3', 'w')];
+      const taker = piece('n', 'e4', 'b');
+      const threat = { attacker, target, targets: [target], moved: taker, cost: 'more', focus } as const;
+      return {
+        kind: 'took',
+        lost: piece('n', 'e4', 'w'),
+        taker,
+        canRetake: false,
+        back: true,
+        check: false,
+        threat: { kind: 'threat', ...threat, targets: [target] },
+        focus,
+      };
+    }),
+    { kind: 'missed-gain', how: 'promotion', pawn: piece('p', 'a7', 'w'), focus: [] },
+    { kind: 'he-castled', focus },
+    { kind: 'quiet', focus: [] },
+    { kind: 'unclear', focus: [] },
+    { kind: 'castled', focus },
+    { kind: 'better-exists', focus: [] },
+    { kind: 'still-there', focus: [] },
+    { kind: 'mate-in-one', focus: [] },
+  ];
+}

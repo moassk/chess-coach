@@ -42,3 +42,66 @@ export interface StrongestReply {
 }
 
 export type ReasonKind = MistakeReason['kind'];
+
+/** يهدد قطعة لك تهديدًا جديدًا. moved: القطعة التي لعبها، وقد يكون المهاجم غيرها. */
+export interface Threat {
+  kind: 'threat';
+  moved: ScenePiece;
+  attacker: ScenePiece;
+  target: ScenePiece;
+  /** كل ما يهدده الآن، ومنه target. أي واحدة منها جواب صحيح */
+  targets: ScenePiece[];
+  cost: ThreatCost;
+  focus: string[];
+}
+
+/** نقلة الخصم الأخيرة، والدور لك. taker وattacker وpiece في مكانها الآن. */
+export type HisMove = { focus: string[] } & (
+  | Threat
+  /** back: رد على أكلك في المربع نفسه. threat: يهدد قطعة ثانية بعد الأكل، وما تقدر ترد عليه */
+  | {
+      kind: 'took';
+      lost: ScenePiece;
+      taker: ScenePiece;
+      canRetake: boolean;
+      back: boolean;
+      check: boolean;
+      threat: Threat | null;
+    }
+  | { kind: 'checked'; by: ScenePiece }
+  | { kind: 'escaped'; piece: ScenePiece; from: string }
+  | { kind: 'he-castled' }
+  | { kind: 'he-developed'; piece: ScenePiece }
+  /** المحرك يؤكد أنها لا تهدد شيئًا */
+  | { kind: 'quiet' }
+  /** لا سبب مثبت */
+  | { kind: 'unclear' }
+);
+
+/** ما يحصل على مربع القطعة المهددة إذا تركتها. المحرك يؤكد أنها خسارة. */
+export type ThreatCost =
+  | { lose: ScenePiece; take: ScenePiece | null }
+  /** تقدر ترد، والحساب عليك */
+  | 'more';
+
+/** نقلتك الجيدة، أو خطأ بلا سبب مثبت. */
+export type YourMove = { focus: string[] } & (
+  /** كانت تُؤكل بخسارة على from. defended: بقيت مكانها وصارت محمية */
+  | { kind: 'saved'; piece: ScenePiece; from: string; defended: boolean }
+  /** undefended: لم يحمها أحد. وإلا حاميها ما يقدر يرد */
+  | { kind: 'took-free'; taken: ScenePiece; undefended: boolean }
+  | { kind: 'castled' }
+  | { kind: 'developed'; piece: ScenePiece }
+  | { kind: 'better-exists' }
+  /** فاتتك فرصة وما زالت موجودة */
+  | { kind: 'still-there' }
+);
+
+/** عندك كش مات في نقلة. */
+export interface MateAlert {
+  kind: 'mate-in-one';
+  focus: string[];
+}
+
+/** كل ما قد يعلّق به المدرب أثناء اللعب. */
+export type CoachFinding = MistakeReason | HisMove | YourMove | MateAlert;

@@ -1,11 +1,11 @@
-import type { PositionLines } from './lines';
+import type { PositionLines, SearchLimit } from './lines';
 
 /** الرسائل بين الواجهة وWorker الخاص بـ Stockfish. */
 export type StockfishRequest =
   | { type: 'load' }
   | { type: 'analyze'; id: number; moves: readonly string[] }
   /** موقف مباشر خارج المباراة */
-  | { type: 'probe'; id: number; fen: string; lines?: number }
+  | { type: 'probe'; id: number; fen: string; limit?: SearchLimit }
   | { type: 'stop' };
 
 export type StockfishReply =

@@ -1,5 +1,5 @@
 import { withActiveLimit } from '../activeTimer';
-import type { PositionLines } from './lines';
+import type { PositionLines, SearchLimit } from './lines';
 import type { StockfishReply, StockfishRequest } from './protocol';
 import type { AnalysisEngine } from './uci';
 
@@ -40,8 +40,8 @@ export class Stockfish implements AnalysisEngine {
     return this.#ask((id) => ({ type: 'analyze', id, moves }));
   }
 
-  probe(fen: string, lines?: number): Promise<PositionLines | null> {
-    return this.#ask((id) => ({ type: 'probe', id, fen, ...(lines ? { lines } : {}) }));
+  probe(fen: string, limit?: SearchLimit): Promise<PositionLines | null> {
+    return this.#ask((id) => ({ type: 'probe', id, fen, ...(limit ? { limit } : {}) }));
   }
 
   stop(): void {

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Game } from '../../src/engine/game';
-import { ANALYSIS_LIMIT, parseInfo } from '../../src/engine/stockfish/lines';
+import { ANALYSIS_LIMIT, parseInfo, WIDE_LIMIT } from '../../src/engine/stockfish/lines';
 import { UciEngine } from '../../src/engine/stockfish/uci';
 import { loadStockfish } from '../engine/stockfish';
 
@@ -81,8 +81,8 @@ describe('Stockfish الحقيقي', () => {
     const before = await engine.analyze(moves);
     const { fen } = new Game(moves).position;
     expect(await engine.probe(fen)).toEqual(before);
-    const wide = await engine.probe(fen, 8);
-    expect(new Set(wide?.map(({ pv }) => pv[0])).size).toBe(8);
+    const wide = await engine.probe(fen, WIDE_LIMIT);
+    expect(new Set(wide?.map(({ pv }) => pv[0])).size).toBe(WIDE_LIMIT.lines);
     expect(await engine.analyze(moves)).toEqual(before);
   });
 

@@ -1,7 +1,8 @@
 import { Scene, valueOf, type ScenePiece } from '../engine/scene';
 import type { EngineLine, PositionLines } from '../engine/stockfish/lines';
 
-export interface ExplainInput {
+/** نقلة وتحليل الموقف قبلها وبعدها. */
+export interface MoveLines {
   fenBefore: string;
   uci: string;
   /** تحليل الموقف قبل النقلة، وبعدها */
@@ -57,7 +58,7 @@ function castledRook(scene: Scene, from: string, to: string): [from: string, to:
 }
 
 /** يمشي مع خط المحرك على الرقعة ويسجل كل أكل. base هو الميزان قبل نقلة اللاعب. */
-function follow(
+export function follow(
   start: Scene,
   pv: readonly string[],
   color: 'w' | 'b',
@@ -105,7 +106,7 @@ function follow(
 }
 
 /** null إذا كانت النقلة هي الأفضل، أو فيها ما لا يُلعب على الرقعة. */
-export function factsOf({ fenBefore, uci, before, after }: ExplainInput): Facts | null {
+export function factsOf({ fenBefore, uci, before, after }: MoveLines): Facts | null {
   const [best] = before;
   const scene = new Scene(fenBefore);
   const played = scene.after(uci);

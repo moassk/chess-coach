@@ -1,0 +1,247 @@
+import { movesText } from './countText';
+import type { CoachFinding, HisMove, MissedGain, ThreatCost } from './findings';
+import type { Benefit, Improvement, Think } from './improve';
+import { describeMove } from './moves';
+import { anyPiece, by, mine, mineName, pieceName, withPiece, yourName, yours } from './pieceText';
+
+/**
+ * كلام أبو صالح: هادي ويسألك كثير. هو الخصم، فيقول «بيدقي» و«فيلك».
+ * لكل تعليق صيغتان أو أكثر، والمعلومة نفسها. كل قطعة ومربع من المعلومة، لا من هنا.
+ */
+type Finding<Kind> = Extract<CoachFinding, { kind: Kind }>;
+type Wordings = { [Kind in CoachFinding['kind']]: ((finding: Finding<Kind>) => string)[] };
+
+const it = (piece: Parameters<typeof by>[0]) => by(piece, 'ه', 'ها');
+/** «بالحصان». */
+const withName = (piece: Parameters<typeof pieceName>[0]) => `ب${pieceName(piece)}`;
+const mateIn = ({ mate, san }: { mate: number; san: string }) =>
+  `${movesText(mate)}${mate === 1 ? ':' : '، وأولها'} ${describeMove(san)}`;
+
+const COMMENTS: Wordings = {
+  // خطؤك، وسببه مثبت
+  'allowed-mate': [
+    (m) => `هذي تسمح لي بكش مات في ${mateIn(m)}.`,
+    (m) => `انتبه لملكك. عندي كش مات في ${mateIn(m)}.`,
+  ],
+  'hung-piece': [
+    ({ lost, taker }) =>
+      `${yours(lost)} ${by(lost, 'مكشوف', 'مكشوفة')}. ${mine(taker)} ${by(taker, 'ياخذ', 'تاخذ')}${it(lost)}، وما عندك قطعة ترد.`,
+    ({ lost, taker }) =>
+      `${mine(taker)} ${by(taker, 'يقدر ياخذ', 'تقدر تاخذ')} ${yours(lost)}، وما فيه قطعة ${by(lost, 'تحميه', 'تحميها')}.`,
+  ],
+  'losing-trade': [
+    ({ lost, taker }) =>
+      `${yours(lost)} ${by(taker, 'ياخذ', 'تاخذ')}${it(lost)} ${mine(taker)}. تقدر ترد، لكنك تخسر أكثر مما تاخذ.`,
+    ({ lost, taker }) =>
+      `${mine(taker)} ${by(taker, 'ياخذ', 'تاخذ')} ${yours(lost)}. حتى لو رديت، الحساب عليك.`,
+  ],
+  // فرصة راحت: الكلام عن الماضي
+  'missed-mate': [
+    (m) => `كان عندك كش مات في ${mateIn(m)}.`,
+    (m) => `فاتك كش مات في ${mateIn(m)}.`,
+  ],
+  'missed-capture': [
+    ({ target, taker }) =>
+      `${mine(target)} ${by(target, 'كان', 'كانت')} بلا حماية، وكنت تقدر ${by(target, 'تاخذه', 'تاخذها')} ${withPiece(taker)}.`,
+    ({ target, taker }) =>
+      `فاتك ${mineName(target)}: ${by(target, 'كان', 'كانت')} على ${target.square} بلا حماية، ${by(taker, 'ويصله', 'وتصله')} ${yours(taker)}.`,
+  ],
+  'missed-fork': [
+    ({ piece, targets: [first, second] }) =>
+      `فاتتك شوكة: ${pieceName(piece)} إلى ${piece.square} ${by(piece, 'كان يهاجم', 'كانت تهاجم')} ${mine(first)} و${mine(second)}.`,
+    ({ piece, targets: [first, second] }) =>
+      `من ${piece.square} ${by(piece, 'كان', 'كانت')} ${yourName(piece)} ${by(piece, 'يضرب', 'تضرب')} ${mine(first)} و${mine(second)}.`,
+  ],
+  'missed-attack': [
+    ({ piece, target, wins }) =>
+      `لو نقلت ${pieceName(piece)} إلى ${piece.square}، هجمت على ${mine(target)} ${wins ? `وكسبت${it(target)}` : by(target, 'واضطر يهرب', 'واضطرت تهرب')}.`,
+    ({ piece, target }) =>
+      `كنت تقدر تهاجم ${mine(target)} ${withName(piece)} من ${piece.square}.`,
+  ],
+  'missed-gain': [(gain) => `فاتك مكسب: ${gainText(gain)}.`, (gain) => `كان فيه مكسب: ${gainText(gain)}.`],
+  // نقلته
+  threat: [
+    () => 'انتبه، نقلتي هذي فيها تهديد.',
+    ({ moved }) => `شوف ${mine(moved)}. ما لعبت${it(moved)} عبث.`,
+    () => 'قبل ما تلعب، شوف وش أهدد.',
+  ],
+  took: [
+    (took) => `${check(took)}أخذت ${yours(took.lost)}${answer(took)}.`,
+    (took) =>
+      took.back
+        ? `${check(took)}رديت عليك وأخذت ${yours(took.lost)}${answer(took)}.`
+        : `${check(took)}${yourName(took.lost)} على ${took.lost.square} ${by(took.lost, 'صار', 'صارت')} عندي${answer(took)}.`,
+  ],
+  checked: [({ by: piece }) => `كش من ${mine(piece)}.`, ({ by: piece }) => `كش. ${mine(piece)} على ملكك.`],
+  escaped: [
+    ({ piece, from }) => `كنت تهدد ${mineName(piece)} على ${from}، ونقلت${it(piece)} إلى ${piece.square}.`,
+    ({ piece, from }) => `هربت ب${mineName(piece)} من ${from} إلى ${piece.square}.`,
+  ],
+  'he-castled': [() => 'بيّتّ، وملكي راح للطرف.', () => 'بيّتّ، وقلعتي قربت من الوسط.'],
+  'he-developed': [
+    ({ piece }) => `طلّعت ${mineName(piece)} إلى ${piece.square}.`,
+    ({ piece }) => `${mineName(piece)} دخل اللعب من ${piece.square}.`,
+  ],
+  quiet: [() => 'نقلة هادية، ما أهدد فيها أي قطعة عندك.', () => 'ما أهدد شي الحين. خذ راحتك.'],
+  unclear: [() => 'ما لقيت لها سبب أكيد.'],
+  // نقلتك الجيدة. المدح هنا فقط، وyourMove.ts لا يرجعها إلا لنقلة جيدة أو أفضل
+  saved: [
+    ({ piece, from, defended }) =>
+      `زين. ${yourName(piece)} كان${by(piece, '', 'ت')} ${by(piece, 'مهدد', 'مهددة')} على ${from}، والحين ${savedText(piece, from, defended)}.`,
+    ({ piece, from, defended }) =>
+      `زين انتبهت ل${yourName(piece)} على ${from}. الحين ${savedText(piece, from, defended)}.`,
+  ],
+  'took-free': [
+    ({ taken, undefended }) =>
+      undefended
+        ? `زين عليك. ${mine(taken)} ${by(taken, 'كان', 'كانت')} بلا حماية، وأخذت${it(taken)}.`
+        : `زين عليك. أخذت ${mine(taken)}، وما أقدر أرد.`,
+    ({ taken }) => `زين. أخذت ${mine(taken)} مجانًا.`,
+  ],
+  castled: [() => 'حلو، ملكك صار آمن.', () => 'حلو، بيّتّ والبيادق قدام ملكك.'],
+  developed: [
+    ({ piece }) => `زين، طلّعت ${yourName(piece)} من مكانه.`,
+    ({ piece }) => `حلو. ${yourName(piece)} دخل اللعب من ${piece.square}.`,
+  ],
+  'better-exists': [
+    () => 'كان فيه أحسن منها. نشوفها بعد المباراة.',
+    () => 'فيه نقلة أحسن من هذي، ونرجع لها في التحليل.',
+  ],
+  'still-there': [
+    () => 'فيه شي على الرقعة ما شفته. دوّر.',
+    () => 'فرصتك ما زالت موجودة. طالع الرقعة زين.',
+  ],
+  'mate-in-one': [() => 'فيه شي كبير هنا، دوّر.', () => 'وقف هنا. فيه شي كبير على الرقعة.'],
+};
+
+const check = ({ check: gives }: Finding<'took'>) => (gives ? 'كش. ' : '');
+const answer = ({ canRetake, threat }: Finding<'took'>) => {
+  if (canRetake) return '، وتقدر ترد';
+  return threat ? '، وفيها تهديد ثاني' : '';
+};
+
+/** «آمن على f3»، أو «محمي» إذا بقي مكانه. */
+function savedText(piece: Finding<'saved'>['piece'], from: string, defended: boolean): string {
+  if (defended) return by(piece, 'محمي', 'محمية');
+  return by(piece, 'آمن', 'آمنة') + (piece.square === from ? '' : ` على ${piece.square}`);
+}
+
+function gainText(gain: MissedGain): string {
+  switch (gain.how) {
+    case 'promotion':
+      return `يترقى ${yours(gain.pawn)}`;
+    case 'always':
+      return `${describeMove(gain.san)}، وبعدها كنت تاخذ ${mine(gain.target)}`;
+    case 'capture':
+      return `تاخذ ${mine(gain.target)} ${withPiece(gain.taker)}`;
+    case 'best-reply':
+      return `${describeMove(gain.san)}، وأفضل رد لي كان يخسّرني ${mine(gain.target)}`;
+  }
+}
+
+/** تعليق قصير. variant يزيد كل مرة يتكرر فيها النوع نفسه، فلا تتكرر الجملة نفسها ورا بعض. */
+export function abuSalehSays(finding: CoachFinding, variant = 0): string {
+  const wordings = COMMENTS[finding.kind] as ((finding: CoachFinding) => string)[];
+  const wording = wordings[variant % wordings.length] as (finding: CoachFinding) => string;
+  return wording(finding);
+}
+
+/** جملة، وسطر أصغر تحتها أو جنب «أنت». */
+export interface Speech {
+  text: string;
+  more?: string;
+}
+
+const where = (piece: Parameters<typeof by>[0]) =>
+  by(piece, 'وين تحطه عشان يكون آمن؟', 'وين تحطها عشان تكون آمنة؟');
+
+function costText(cost: ThreatCost, target: Finding<'threat'>['target']): string {
+  if (cost === 'more') return `إذا تركت${it(target)}، تخسر أكثر مما تاخذ.`;
+  const gain = cost.take ? `وتاخذ ${anyPiece(cost.take)}` : 'وما تاخذ شي';
+  return `إذا تركت${it(target)}، تخسر ${anyPiece(cost.lose)} ${gain}.`;
+}
+
+/** سؤال التهديد ودرجات تلميحه. لا يذكر النقلة الصحيحة في أي درجة. */
+export const THREAT_WORDS = {
+  ask: ({ moved }: Finding<'threat'>): Speech => ({
+    text: `لعبت ${pieceName(moved)} لسبب. وش أهدد الحين؟`,
+    more: 'اضغط القطعة المهددة',
+  }),
+  wrong: ({ attacker }: Finding<'threat'>): Speech => ({
+    text: `مو هذي. شوف ${mine(attacker)}، وش ${by(attacker, 'يضرب', 'تضرب')}؟`,
+    more: 'اضغط القطعة المهددة',
+  }),
+  right: ({ attacker, target }: Finding<'threat'>): Speech => ({
+    text: `صح عليك. ${mine(attacker)} ${by(attacker, 'يهدد', 'تهدد')} ${yours(target)}.`,
+    more: where(target),
+  }),
+  explain: ({ attacker, target, cost }: Finding<'threat'>): Speech => ({
+    text: `${mine(attacker)} ${by(attacker, 'يهدد', 'تهدد')} ${yours(target)}. ${costText(cost, target)}`,
+    more: where(target),
+  }),
+};
+
+export const TRY_ANOTHER = 'جرّب غيرها.';
+export const MATE_HINT: Speech = { text: 'عندك كش مات في نقلة وحدة. جرّب كل كش بعينك.' };
+export const BEFORE_FIRST_MOVE: Speech = { text: 'العب أول نقلة، وبعدها أقول لك ليش لعبت.' };
+
+/** «ليش؟» عن نقلته الأخيرة: جملتان كحد أقصى. */
+export function abuSalehExplains(move: HisMove): Speech {
+  switch (move.kind) {
+    case 'threat':
+      return THREAT_WORDS.explain(move);
+    case 'took': {
+      const { lost, taker, canRetake, threat } = move;
+      const took = `${check(move)}أخذت ${yours(lost)}`;
+      if (threat) {
+        const { attacker, target } = threat;
+        const who = attacker.square === taker.square ? mineName(attacker) : mine(attacker);
+        return { text: `${took}، و${who} ${by(attacker, 'يهدد', 'تهدد')} ${yours(target)}.` };
+      }
+      const end = canRetake ? 'وتقدر ترد' : 'وما عندك رد يفيدك';
+      return { text: `${took} ب${mineName(taker)}، ${end}.` };
+    }
+    case 'checked':
+      return { text: `كش من ${mine(move.by)}. لازم تحمي ملكك أول.` };
+    default:
+      return { text: abuSalehSays(move) };
+  }
+}
+
+function benefitText(piece: Improvement['piece'], to: string, benefit: Benefit): string {
+  const name = yourName(piece);
+  switch (benefit.kind) {
+    case 'open-file':
+      return `${name} على ${to} تمسك عمود مفتوح، ما فيه ولا بيدق`;
+    case 'protects':
+      return `من ${to} ${name} ${by(piece, 'يحمي', 'تحمي')} ${yours(benefit.piece)}`;
+    case 'leaves-home':
+      return `${name} ${by(piece, 'يطلع من مكانه الأول ويدخل', 'تطلع من مكانها الأول وتدخل')} اللعب من ${to}`;
+    case 'more-moves':
+      return `من ${to} ${by(piece, 'يصير له', 'يصير لها')} ${movesText(benefit.after)} بدل ${movesText(benefit.before)}`;
+  }
+}
+
+/** كلام «وش أسوي؟». */
+export const THINK_WORDS = {
+  ask: (think: Think): Speech => {
+    if (think.step === 1) return { text: 'قبل الخطة، فيه قطعة لك مهددة. وينها؟' };
+    if (think.step === 2) return { text: 'ما فيه تهديد عليك، وفيه أكل مجاني. وينه؟' };
+    return think.improvements.length > 0
+      ? { text: 'ما فيه تهديد عليك. أي قطعة تقدر تحسّن مكانها؟' }
+      : { text: 'ما لقيت قطعة أكيد يتحسن مكانها. العب نقلة ما تترك قطعة بلا حماية.' };
+  },
+  wrongPiece: (): Speech => ({ text: 'ما لقيت لها مكان أحسن الحين. شوف غيرها.' }),
+  /** السؤال الرابع. «نايمة» فقط إذا نقلاتها 3 أو أقل */
+  whereTo: ({ piece, sleeping, moves }: Improvement): Speech => ({
+    text: sleeping
+      ? `صح. ${yours(piece)} ${by(piece, 'نايم', 'نايمة')}، ${moves === 0 ? `ما ${by(piece, 'له', 'لها')} ولا نقلة` : `${by(piece, 'ما له', 'ما لها')} إلا ${movesText(moves)}`}. وين أحسن مكان ${by(piece, 'له', 'لها')}؟`
+      : `صح. ${yours(piece)} ${by(piece, 'يقدر يتحسن', 'تقدر تتحسن')}. وين أحسن مكان ${by(piece, 'له', 'لها')}؟`,
+  }),
+  wrongPlace: (): Speech => ({ text: 'فيه مكان أحسن من هذا. جرّب ثاني.' }),
+  /** الفائدة المثبتة نفسها */
+  right: ({ piece, to, benefits: [first] }: Improvement): Speech => ({
+    text: `زين. ${benefitText(piece, to, first as Benefit)}.`,
+  }),
+};
+

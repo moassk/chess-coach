@@ -1,10 +1,16 @@
-import { ANALYSIS_LIMIT, parseInfo, type EngineLine, type PositionLines } from './lines';
+import {
+  ANALYSIS_LIMIT,
+  parseInfo,
+  type EngineLine,
+  type PositionLines,
+  type SearchLimit,
+} from './lines';
 
 /** يحلل موقفًا واحدًا كل مرة. null إذا أوقفه stop قبل أن يكمل. */
 export interface AnalysisEngine {
   analyze(moves: readonly string[]): Promise<PositionLines | null>;
-  /** موقف مباشر خارج المباراة، مثل «لو مرّرت دورك». lines عدد النقلات المطلوبة */
-  probe(fen: string, lines?: number): Promise<PositionLines | null>;
+  /** موقف مباشر خارج المباراة، مثل «لو مرّرت دورك». بحد التحليل إذا لم يُذكر غيره */
+  probe(fen: string, limit?: SearchLimit): Promise<PositionLines | null>;
   /** المحرك ينتبه كل فترة، فالموقف القصير قد يكمل بدل أن يتوقف. */
   stop(): void;
 }
@@ -34,24 +40,24 @@ export class UciEngine implements AnalysisEngine {
   /** النقلات من بداية المباراة، عشان المحرك يعرف تكرار الموقف. */
   analyze(moves: readonly string[]): Promise<PositionLines | null> {
     const played = moves.length > 0 ? ` moves ${moves.join(' ')}` : '';
-    return this.#search(`startpos${played}`, ANALYSIS_LIMIT.lines);
+    return this.#search(`startpos${played}`, ANALYSIS_LIMIT);
   }
 
-  probe(fen: string, lines: number = ANALYSIS_LIMIT.lines): Promise<PositionLines | null> {
-    return this.#search(`fen ${fen}`, lines);
+  probe(fen: string, limit: SearchLimit = ANALYSIS_LIMIT): Promise<PositionLines | null> {
+    return this.#search(`fen ${fen}`, limit);
   }
 
-  async #search(position: string, lineCount: number): Promise<PositionLines | null> {
+  async #search(position: string, limit: SearchLimit): Promise<PositionLines | null> {
     this.#stopped = false;
-    const setup = lineCount === this.#lineCount ? [] : [`setoption name MultiPV value ${lineCount}`];
-    this.#lineCount = lineCount;
+    const setup = limit.lines === this.#lineCount ? [] : [`setoption name MultiPV value ${limit.lines}`];
+    this.#lineCount = limit.lines;
     // نمسح ذاكرته، فنفس الموقف يعطي نفس الجواب دائمًا مهما كان الذي قبله
     await this.#ask([...setup, 'ucinewgame', 'isready'], 'readyok');
     if (this.#stopped) return null;
     const lines: EngineLine[] = [];
     this.#searching = true;
     await this.#ask(
-      [`position ${position}`, `go depth ${ANALYSIS_LIMIT.depth}`],
+      [`position ${position}`, `go depth ${limit.depth}${limit.nodes ? ` nodes ${limit.nodes}` : ''}`],
       'bestmove',
       (text) => {
         const info = parseInfo(text);

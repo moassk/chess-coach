@@ -1,6 +1,20 @@
 /** حد التحليل لكل موقف. العمق يحدد الزمن والدقة، وتغييره يغيّر التصنيفات: راجع docs/STATUS.md. */
 export const ANALYSIS_LIMIT = { depth: 12, lines: 2 } as const;
 
+export interface SearchLimit {
+  depth: number;
+  /** كم نقلة مختلفة يرجعها، الأفضل أولًا */
+  lines: number;
+  /** يقف عندها ولو لم يكمل العمق. عدد ثابت لا زمن، فنفس الموقف يعطي نفس الجواب */
+  nodes?: number;
+}
+
+/**
+ * لأسئلة «وش أسوي؟»: النقلات القريبة من الأفضل كثيرة في الموقف الهادي، فنطلب 8.
+ * السقف لأن موقفًا نادرًا يأخذ 15 ثانية بدونه: معه أقل من ثانية، والعمق من 9 إلى 12.
+ */
+export const WIDE_LIMIT: SearchLimit = { depth: 12, lines: 8, nodes: 400_000 };
+
 /** يُكتب مع التحليل المحفوظ. إذا تغيّر المحرك أو الحد يُعاد التحليل بدل خلط نتيجتين. */
 export const ANALYSIS_ENGINE = `stockfish-19-lite/${ANALYSIS_LIMIT.depth}/${ANALYSIS_LIMIT.lines}`;
 

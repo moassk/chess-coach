@@ -1,7 +1,7 @@
 import { sanOf } from '../engine/replay';
 import { Scene, valueOf, type ScenePiece } from '../engine/scene';
 import type { EngineLine } from '../engine/stockfish/lines';
-import { factsOf, lostMore, missedMore, PIECE, type ExplainInput, type Facts } from './facts';
+import { factsOf, lostMore, missedMore, PIECE, type MoveLines, type Facts } from './facts';
 import type { Finding, MistakeReason, ReasonKind } from './findings';
 import { losingTrade, missedGain, strongestReply } from './material';
 import { reportWords } from './reportWords';
@@ -23,7 +23,7 @@ export const isReason = (
   explanation !== null && explanation.kind !== 'reply';
 
 /** خط كش المات كاملًا على الرقعة، لا رقم المحرك وحده. يرجع عدد نقلاته. */
-function provenMate(start: Scene, line: EngineLine | null | undefined): number | null {
+export function provenMate(start: Scene, line: EngineLine | null | undefined): number | null {
   if (!line || !('mate' in line.score) || line.score.mate <= 0) return null;
   let scene: Scene | null = start;
   for (const uci of line.pv) scene = scene?.after(uci) ?? null;
@@ -170,7 +170,7 @@ const TEMPLATES = [
  * معلومة لكل خطأ: سببه إذا ثبت على الرقعة وفي خط المحرك، وإلا أقوى رد للخصم.
  * null فقط إذا انتهت المباراة بالنقلة نفسها، أو كانت هي أفضل نقلة.
  */
-export function findMistake(input: ExplainInput): Finding | null {
+export function findMistake(input: MoveLines): Finding | null {
   const facts = factsOf(input);
   if (!facts) return null;
   for (const template of TEMPLATES) {
@@ -181,7 +181,7 @@ export function findMistake(input: ExplainInput): Finding | null {
 }
 
 /** المعلومة نفسها جملة، بصياغة شاشة التحليل. */
-export function explainMistake(input: ExplainInput): Explanation | null {
+export function explainMistake(input: MoveLines): Explanation | null {
   const finding = findMistake(input);
   return finding && { kind: finding.kind, text: reportWords(finding), focus: finding.focus };
 }

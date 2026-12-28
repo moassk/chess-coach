@@ -2,6 +2,7 @@ import { Game } from '../engine/game';
 import { replay, sanOf, type ReplayedMove } from '../engine/replay';
 import { Scene, valueOf } from '../engine/scene';
 import type { PositionLines } from '../engine/stockfish/lines';
+import type { MoveLines } from './facts';
 import type { AnalyzedMove, MoveLabel } from './moves';
 import { winChance } from './winChance';
 
@@ -77,6 +78,27 @@ function chanceOf(lines: PositionLines): number {
   const [best] = lines;
   if (!best) throw new Error('موقف بدون تحليل');
   return winChance(best.score);
+}
+
+/** حكم على نقلة وحدها أثناء اللعب، بحساب classifyGame نفسه وحدوده. */
+export interface Verdict {
+  loss: number;
+  /** جيد أو أفضل. المدح لا يظهر بدونها */
+  good: boolean;
+  /** خطأ أو أكبر */
+  bad: boolean;
+}
+
+export function judgeMove(
+  { fenBefore, uci, before, after }: MoveLines,
+): Verdict {
+  const played = new Scene(fenBefore).after(uci);
+  if (!played) throw new Error(`نقلة غير قانونية: ${uci} في ${fenBefore}`);
+  const isBest = before[0]?.pv[0] === uci || played.isCheckmate;
+  // بلا خطوط ولا مات: جمود
+  const chanceAfter = after.length === 0 ? 50 : 100 - chanceOf(after);
+  const loss = isBest ? 0 : Math.max(0, chanceOf(before) - chanceAfter);
+  return { loss, good: loss < LIMITS.weak, bad: loss >= LIMITS.mistake };
 }
 
 /**

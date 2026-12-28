@@ -1,5 +1,5 @@
 import { withActiveLimit } from './activeTimer';
-import type { PositionLines } from './stockfish/lines';
+import type { PositionLines, SearchLimit } from './stockfish/lines';
 import type { AnalysisEngine } from './stockfish/uci';
 
 /** محرك يعمل داخل Worker ويُغلق إذا تعطل. */
@@ -24,7 +24,7 @@ interface Job {
 /** موقف خارج المباراة طلبه المدرب. */
 interface Probe {
   fen: string;
-  lines: number | undefined;
+  limit: SearchLimit | undefined;
   resolve: (lines: PositionLines | null) => void;
 }
 
@@ -111,11 +111,11 @@ export class GameAnalyzer {
     });
   }
 
-  /** موقف خارج المباراة. lines عدد النقلات المطلوبة. */
-  probe(fen: string, lines?: number): Promise<PositionLines | null> {
+  /** موقف خارج المباراة، بحد التحليل إذا لم يُذكر غيره. */
+  probe(fen: string, limit?: SearchLimit): Promise<PositionLines | null> {
     if (this.#current === null || this.#failures >= 2) return Promise.resolve(null);
     return new Promise((resolve) => {
-      this.#probes.push({ fen, lines, resolve });
+      this.#probes.push({ fen, limit, resolve });
       void this.#run();
     });
   }
@@ -197,7 +197,7 @@ export class GameAnalyzer {
       if (!this.#isNext(task)) return;
       const lines = await withActiveLimit(
         'probe' in task
-          ? this.#engine.probe(task.probe.fen, task.probe.lines)
+          ? this.#engine.probe(task.probe.fen, task.probe.limit)
           : this.#engine.analyze(played),
         POSITION_LIMIT_MS,
         'محرك التحليل لم يرد',

@@ -25,6 +25,7 @@ const EVERYWHERE = [
   'analysis.spec.ts',
   'review.spec.ts',
   'speed.spec.ts',
+  'coach-words.spec.ts',
 ];
 
 export default defineConfig({
