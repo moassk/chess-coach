@@ -1,10 +1,10 @@
 import { countText } from './countText';
-import type { AnalyzedMove } from './moves';
+import type { LabeledMove } from './moves';
 
 export type ReviewView = 'key' | 'all';
 
 /** أقرب نقلة في القائمة لرقم معيّن، عشان التبديل بين العرضين ما يضيّع مكانك. */
-export function closestMove<Move extends AnalyzedMove>(moves: readonly Move[], n: number): Move {
+export function closestMove<Move extends LabeledMove>(moves: readonly Move[], n: number): Move {
   const [first, ...rest] = moves;
   if (!first) throw new Error('قائمة النقلات فارغة');
   return rest.reduce(

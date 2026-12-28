@@ -15,7 +15,8 @@ export const LABEL_ORDER = Object.keys(MOVE_LABELS) as MoveLabel[];
 
 export type Side = 'w' | 'b';
 
-export interface AnalyzedMove {
+/** ما تعرضه الشاشات عن نقلة. مباراة المثال في الملف فيها هذا فقط. */
+export interface LabeledMove {
   /** رقم النقلة في المباراة */
   n: number;
   side: Side;
@@ -26,9 +27,15 @@ export interface AnalyzedMove {
   loss: number;
   bestSan: string;
   bestUci: string;
-  /** غير موجود في مباراة المثال */
-  fenBefore?: string;
   fenAfter: string;
+}
+
+/** نقلة حللناها نحن. */
+export interface AnalyzedMove extends LabeledMove {
+  fenBefore: string;
+  /** فرصة فوز صاحب النقلة قبلها وبعدها، من 0 إلى 100 */
+  chanceBefore: number;
+  chanceAfter: number;
 }
 
 const PIECE_NAMES: Record<string, string> = {

@@ -1,5 +1,5 @@
 import { COACHES } from '../../coach/coaches';
-import { uciSquares, type AnalyzedMove } from '../../coach/moves';
+import { uciSquares, type LabeledMove } from '../../coach/moves';
 import { moveCountText } from '../../coach/outcome';
 import { MODES } from '../../data/modes';
 import { sampleGame, sampleReview } from '../../data/sampleGame';
@@ -12,7 +12,7 @@ import { ReviewView } from './ReviewView';
 /** شاشتا النهاية والتحليل بمباراة المثال، للمقارنة بالصور المرجعية. في وضع التطوير فقط. */
 
 const OPPONENT = COACHES[sampleGame.opponent];
-const LAST_MOVE = sampleGame.moves[sampleGame.moves.length - 1] as AnalyzedMove;
+const LAST_MOVE = sampleGame.moves[sampleGame.moves.length - 1] as LabeledMove;
 const MODE = MODES[sampleGame.mode];
 
 export function SampleResultScreen() {

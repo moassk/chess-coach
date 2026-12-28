@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { classifyGame, isPlainCapture, labelOf, type MoveFacts } from '../../src/coach/classify';
 import type { MoveLabel } from '../../src/coach/moves';
-import { moveAccuracy } from '../../src/coach/summary';
+import { moveAccuracy } from '../../src/coach/accuracy';
 import { winChance } from '../../src/coach/winChance';
 import type { ReplayedMove } from '../../src/engine/replay';
 import { Scene } from '../../src/engine/scene';

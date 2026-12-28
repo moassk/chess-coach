@@ -1,15 +1,15 @@
 import { useEffect, useRef } from 'react';
-import type { AnalyzedMove, Side } from '../../coach/moves';
+import type { LabeledMove, Side } from '../../coach/moves';
 import { tableWindow } from '../../coach/review';
 import { MoveBadge } from '../components/MoveBadge';
 import '../components/moves.css';
 
 interface ReviewTableProps {
-  game: readonly AnalyzedMove[];
-  current: AnalyzedMove;
+  game: readonly LabeledMove[];
+  current: LabeledMove;
 }
 
-function MoveCell({ move, isCurrent }: { move: AnalyzedMove | undefined; isCurrent: boolean }) {
+function MoveCell({ move, isCurrent }: { move: LabeledMove | undefined; isCurrent: boolean }) {
   return (
     <td className="review-table-move" aria-current={isCurrent ? 'true' : undefined}>
       {move && (

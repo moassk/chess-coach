@@ -123,6 +123,8 @@ export function classifyGame(
       bestUci,
       fenBefore: move.fenBefore,
       fenAfter: move.fenAfter,
+      chanceBefore,
+      chanceAfter,
     };
   });
 }

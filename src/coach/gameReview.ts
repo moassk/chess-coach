@@ -2,12 +2,12 @@ import type { PositionLines } from '../engine/stockfish/lines';
 import { classifyGame, LIMITS } from './classify';
 import { timesText } from './countText';
 import { explainMistake, isReason, type Explanation, type ReasonKind } from './explain';
-import type { AnalyzedMove, Side } from './moves';
+import type { LabeledMove, Side } from './moves';
 import { summarizeSide, type SideSummary } from './summary';
 import { winChance } from './winChance';
 
 /** نقلة للاعب في شاشة التحليل. لكل خطأ جملة: سببه إذا ثبت، وإلا أقوى رد. */
-export interface ReviewedMove extends AnalyzedMove {
+export interface ReviewedMove extends LabeledMove {
   explanation: Explanation | null;
   /** الموقف قبلها، لـ«جرّبها بنفسك» */
   fenBefore: string;
@@ -17,7 +17,7 @@ export interface ReviewedMove extends AnalyzedMove {
 
 export interface GameReview {
   /** كل نقلات المباراة للونين */
-  moves: AnalyzedMove[];
+  moves: readonly LabeledMove[];
   /** نقلات اللاعب فقط */
   mine: ReviewedMove[];
   /** أهم اللحظات بترتيب المباراة. 5 أو أقل */
@@ -30,7 +30,7 @@ export interface GameReview {
 export const MOMENTS = 5;
 
 const MISTAKES = new Set(['weak', 'miss', 'mistake', 'blunder']);
-export const isMistake = ({ label }: AnalyzedMove): boolean => MISTAKES.has(label);
+export const isMistake = ({ label }: LabeledMove): boolean => MISTAKES.has(label);
 
 /** أكبر الأخطاء، ومعها أفضل «رائع» إن وُجدت. */
 function pickMoments(mine: readonly ReviewedMove[], gaps: ReadonlyMap<number, number>) {
@@ -79,7 +79,7 @@ export function reviewGame(
   const moves = classifyGame(uciMoves, lines);
   const gaps = new Map<number, number>();
   const mine = moves.flatMap((move, ply): ReviewedMove[] => {
-    if (move.side !== player || !move.fenBefore) return [];
+    if (move.side !== player) return [];
     const [before, after] = [lines[ply] ?? [], lines[ply + 1] ?? []];
     const [best, second] = before;
     const gap = best && second ? winChance(best.score) - winChance(second.score) : null;

@@ -1,8 +1,8 @@
 import type { CoachId } from '../coach/coaches';
 import type { GameReview, ReviewedMove } from '../coach/gameReview';
-import type { AnalyzedMove } from '../coach/moves';
+import type { LabeledMove } from '../coach/moves';
 import { closestMove } from '../coach/review';
-import { summarizeSide } from '../coach/summary';
+import type { SideSummary } from '../coach/summary';
 import { START_FEN } from '../engine/fen';
 import source from '../../design/sample-game.json' with { type: 'json' };
 
@@ -17,7 +17,7 @@ export const sampleGame = {
   opponent: 'abu-saleh' as CoachId,
   mode: 'free' as const,
   headline: 'فزت بكش مات',
-  moves: source.moves as AnalyzedMove[],
+  moves: source.moves as LabeledMove[],
 };
 
 const keyMoments = source.keyMoments as KeyMoment[];
@@ -39,11 +39,14 @@ const mine = sampleGame.moves.flatMap((move, ply): ReviewedMove[] => {
   ];
 });
 
-/** تحليل المثال كما في الصور المرجعية: تصنيفه ودرسه مكتوبان في الملف، لا محسوبان عندنا. */
+/** تحليل المثال كما في الصور المرجعية: تصنيفه وأرقامه ودرسه مكتوبة في الملف، لا محسوبة عندنا. */
 export const sampleReview: GameReview = {
   moves: sampleGame.moves,
   mine,
   moments: keyMoments.map(({ move }) => closestMove(mine, move)),
-  summary: { w: summarizeSide(sampleGame.moves, 'w'), b: summarizeSide(sampleGame.moves, 'b') },
+  summary: {
+    w: source.expected.white satisfies SideSummary,
+    b: source.expected.black satisfies SideSummary,
+  },
   lesson: source.lesson,
 };

@@ -1,10 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { MOVE_LABELS, type AnalyzedMove } from '../../coach/moves';
+import { MOVE_LABELS, type LabeledMove } from '../../coach/moves';
 import { MoveBadge } from '../components/MoveBadge';
 
 interface MomentStripProps {
-  moves: readonly AnalyzedMove[];
-  current: AnalyzedMove;
+  moves: readonly LabeledMove[];
+  current: LabeledMove;
   onSelect: (n: number) => void;
 }
 
