@@ -219,9 +219,8 @@ export function commentOnTry(
   const next = scene.after(uci);
   const line = before.find(({ pv }) => pv[0] === uci) ?? null;
   const [benefit] = moveBenefits(scene, uci, line);
-  const mover = scene.at(uci.slice(0, 2));
-  const why =
-    benefit && mover ? ` ${benefitPhrase(benefit, { ...mover, square: uci.slice(2, 4) })}.` : '';
+  const mover = next?.at(uci.slice(2, 4));
+  const why = benefit && mover ? ` ${benefitPhrase(benefit, mover)}.` : '';
   if (uci === bestUci || next?.isCheckmate) {
     return { verdict: 'best', say: say(rotate(voice.solved, variant) + why) };
   }

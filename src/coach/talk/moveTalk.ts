@@ -46,8 +46,8 @@ export function topBenefit(
   const before = new Scene(moveAt(game, ply).fenBefore);
   const line = game.lines[ply]?.find(({ pv }) => pv[0] === uci) ?? null;
   const [benefit] = moveBenefits(before, uci, line, takenOnBefore(game, ply));
-  const piece = before.at(uci.slice(0, 2));
-  return benefit && piece ? { benefit, mover: { ...piece, square: uci.slice(2, 4) } } : null;
+  const mover = before.after(uci)?.at(uci.slice(2, 4));
+  return benefit && mover ? { benefit, mover } : null;
 }
 
 /** أثقل حساب في المراجعة، والسؤال والرد والشرح يطلبونه للنقلة نفسها. */
@@ -101,12 +101,12 @@ function threatOfReply(game: TalkGame, ply: number): ReplyThreat | null {
   const uci = line?.pv[0];
   if (!line || !uci) return null;
   const position = new Scene(moveAt(game, ply).fenAfter);
-  const piece = position.at(uci.slice(0, 2));
+  const mover = position.after(uci)?.at(uci.slice(2, 4));
   const benefits = moveBenefits(position, uci, line);
   const mate = benefits.some(({ kind }) => kind === 'threatens-mate');
   const threat = benefits.find((benefit) => benefit.kind === 'threatens');
   const target = mate ? 'mate' : threat?.kind === 'threatens' ? threat.target : null;
-  return piece && target && { mover: { ...piece, square: uci.slice(2, 4) }, target };
+  return mover && target ? { mover, target } : null;
 }
 
 const isMissed = ({ kind }: Finding) => kind.startsWith('missed-');

@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { closingTalk, chancesOf, openingTalk, turningPoint } from '../../src/coach/talk/gameTalk';
 import { moveBenefits } from '../../src/coach/talk/benefit';
 import type { TalkGame } from '../../src/coach/talk/game';
-import { talkAbout } from '../../src/coach/talk/moveTalk';
+import { talkAbout, topBenefit } from '../../src/coach/talk/moveTalk';
 import {
   askAbout,
   commentOnTry,
@@ -72,6 +72,16 @@ describe('فائدة النقلة: كل واحدة وموقف يشبهها', () 
     expect(kind('4r1k1/5ppp/8/8/8/8/R4PPP/6K1 w - - 0 9', 'a2a7')).not.toBe('stops-mate');
     // نقلة بيدق بلا شيء
     expect(kind('6k1/5ppp/8/8/8/8/5PPP/6K1 w - - 0 9', 'h2h3')).toBeNull();
+  });
+});
+
+it('بيدق ترقّى: الفاعل هو الوزير الجديد، لا البيدق', () => {
+  const fenBefore = '4q3/1KP3pp/1P6/8/4k3/8/8/8 w - - 1 47';
+  const moves = [{ fenBefore, fenAfter: play(fenBefore, 'c7c8q'), uci: 'c7c8q' }];
+  const game = { review: { moves }, lines: [[]], passes: {}, player: 'w' } as unknown as TalkGame;
+  expect(topBenefit(game, 0, 'c7c8q')).toMatchObject({
+    benefit: { kind: 'threatens', target: { square: 'e8' } },
+    mover: { kind: 'q', square: 'c8' },
   });
 });
 
