@@ -99,11 +99,27 @@ describe('التحليل في الخلفية', () => {
     expect(engine.asked).toEqual([0, 0, 1, 2, 3, 4, 5]);
   });
 
+  it('النقلة التي تطلب الخصم مباشرة: الخصم أولًا، ولا يبدأ موقفها قبله', async () => {
+    const engine = new SlowEngine();
+    const analyzer = new GameAnalyzer(async () => engine);
+    analyzer.follow('g', []);
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0]);
+    analyzer.follow('g', ['e2e4']);
+    const release = analyzer.hold();
+    await settle();
+    expect(engine.asked).toEqual([0]);
+    release();
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0, 1]);
+  });
+
   it('hold أثناء تجهيز المحرك: ما يبدأ إلا بعده', async () => {
     const engine = new SlowEngine();
     let ready: (engine: AnalysisWorker) => void = () => undefined;
     const analyzer = new GameAnalyzer(() => new Promise((resolve) => (ready = resolve)));
     analyzer.follow('g', MOVES);
+    await settle();
     const release = analyzer.hold();
     ready(engine);
     await settle();

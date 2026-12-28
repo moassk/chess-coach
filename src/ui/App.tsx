@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
+import type { Analyses } from '../data/analyses';
 import type { DataSnapshot, LocalData } from '../data/localData';
+import { AnalysesProvider } from './analyses';
 import { DataProvider, useSavedData } from './data';
 import { MatchProvider } from './play/MatchProvider';
 import { replacePath, usePath } from './router';
@@ -54,12 +56,14 @@ function CurrentScreen() {
   return <Suspense>{DevRoutes && <DevRoutes path={path} />}</Suspense>;
 }
 
-export function App({ data }: { data: LocalData }) {
+export function App({ data, analyses }: { data: LocalData; analyses: Analyses }) {
   return (
     <DataProvider data={data}>
-      <MatchProvider>
-        <CurrentScreen />
-      </MatchProvider>
+      <AnalysesProvider analyses={analyses}>
+        <MatchProvider>
+          <CurrentScreen />
+        </MatchProvider>
+      </AnalysesProvider>
     </DataProvider>
   );
 }

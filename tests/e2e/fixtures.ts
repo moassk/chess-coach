@@ -1,6 +1,13 @@
 import { test as base, type Page } from '@playwright/test';
-import { DEFAULT_CHOICES, type Choices, type GameRecord } from '../../src/data/records';
+import {
+  DEFAULT_CHOICES,
+  type AnalysisRecord,
+  type Choices,
+  type GameRecord,
+} from '../../src/data/records';
 import type { MaiaReply, MaiaRequest } from '../../src/engine/maia/protocol';
+import type { PositionLines } from '../../src/engine/stockfish/lines';
+import type { StockfishReply, StockfishRequest } from '../../src/engine/stockfish/protocol';
 import { DEV_SITE, SITE } from './urls';
 
 /** سلوك الخصم الوهمي. الخصم الحقيقي يُختبر في check:maia. */
@@ -13,16 +20,41 @@ export interface FakeOpponent {
   silences?: number;
   /** يقف التحميل عند هذه النسبة */
   stuckAt?: number;
+  /** جواب محرك التحليل لكل موقف بترتيبه. بعد آخرها يسكت */
+  analysis?: readonly PositionLines[];
+  /** كم مرة يفشل محرك التحليل قبل أن يجاوب */
+  analysisFailures?: number;
 }
 
-/** يستبدل Worker في الصفحة. يُستدعى قبل فتحها. */
+/** يستبدل Worker في الصفحة: محرك الخصم ومحرك التحليل. يُستدعى قبل فتحها. */
 export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<void> {
   await page.addInitScript((plan: FakeOpponent) => {
     const replies = [...(plan.replies ?? [])];
     let failures = plan.failures ?? 0;
     let silences = plan.silences ?? 0;
     const requests: MaiaRequest[] = [];
-    Object.assign(window, { maiaRequests: requests });
+    const analyzed: number[] = [];
+    let analysisFailures = plan.analysisFailures ?? 0;
+    Object.assign(window, { maiaRequests: requests, analyzed });
+    class FakeStockfish {
+      onmessage: ((event: { data: StockfishReply }) => void) | null = null;
+      postMessage(message: StockfishRequest) {
+        const send = (data: StockfishReply) => setTimeout(() => this.onmessage?.({ data }), 1);
+        if (message.type === 'load') send({ type: 'ready', fromCache: true });
+        if (message.type !== 'analyze') return;
+        analyzed.push(message.moves.length);
+        if (analysisFailures > 0) {
+          analysisFailures -= 1;
+          send({ type: 'failed', id: message.id, message: 'فشل مقصود' });
+          return;
+        }
+        const lines = plan.analysis?.[message.moves.length];
+        if (lines) send({ type: 'result', id: message.id, lines });
+      }
+      terminate() {
+        this.onmessage = null;
+      }
+    }
     class FakeWorker {
       onmessage: ((event: { data: MaiaReply }) => void) | null = null;
       postMessage(message: MaiaRequest) {
@@ -52,7 +84,10 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
         this.onmessage = null;
       }
     }
-    Object.defineProperty(window, 'Worker', { value: FakeWorker, configurable: true });
+    const create = function (url: string | URL) {
+      return String(url).includes('stockfish') ? new FakeStockfish() : new FakeWorker();
+    };
+    Object.defineProperty(window, 'Worker', { value: create, configurable: true });
   }, opponent);
 }
 
@@ -60,9 +95,21 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
 export const maiaRequests = (page: Page) =>
   page.evaluate(() => (window as unknown as { maiaRequests: MaiaRequest[] }).maiaRequests);
 
-/** ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB. */
-export function savedState(choices: Partial<Choices> | null, games: GameRecord[] = []) {
-  const stores = [
+/** أرقام المواقف التي طُلب تحليلها، بترتيبها. */
+export const analyzedPositions = (page: Page) =>
+  page.evaluate(() => (window as unknown as { analyzed: number[] }).analyzed);
+
+/**
+ * ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB.
+ * version: 1 قاعدة قبل الخطوة 4، بدون مخزن التحليلات.
+ */
+export function savedState(
+  choices: Partial<Choices> | null,
+  games: GameRecord[] = [],
+  analyses: AnalysisRecord[] = [],
+  version: 1 | 2 = 2,
+) {
+  const stores: object[] = [
     {
       name: 'choices',
       autoIncrement: false,
@@ -77,7 +124,11 @@ export function savedState(choices: Partial<Choices> | null, games: GameRecord[]
       records: games.map((value) => ({ value })),
     },
   ];
-  const indexedDB = [{ name: 'chess-coach', version: 1, stores }];
+  if (version === 2) {
+    const records = analyses.map((value) => ({ value }));
+    stores.push({ name: 'analyses', autoIncrement: false, keyPath: 'id', indexes: [], records });
+  }
+  const indexedDB = [{ name: 'chess-coach', version, stores }];
   const origins = [SITE, DEV_SITE].map((site) => ({
     origin: new URL(site).origin,
     localStorage: [],

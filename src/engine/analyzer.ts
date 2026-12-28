@@ -112,6 +112,8 @@ export class GameAnalyzer {
   async #run(): Promise<void> {
     if (this.#running) return;
     this.#running = true;
+    // النقلة نفسها قد تطلب رد الخصم بعد هذا السطر مباشرة، فنعطيه الدور أولًا
+    await Promise.resolve();
     try {
       for (let job = this.#next(); job; job = this.#next()) await this.#step(job);
     } finally {

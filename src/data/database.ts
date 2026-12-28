@@ -1,5 +1,5 @@
 import { withActiveLimit } from '../engine/activeTimer';
-import type { Choices, GameRecord } from './records';
+import type { AnalysisRecord, Choices, GameRecord } from './records';
 
 export interface SavedData {
   games: GameRecord[];
@@ -22,10 +22,18 @@ export interface Database {
   write(changes: Changes): Promise<void>;
 }
 
+/** تحليلات المباريات. مستقلة: فشلها لا يمس حفظ المباريات. */
+export interface AnalysisDatabase {
+  readAnalysis(id: string): Promise<AnalysisRecord | null>;
+  writeAnalysis(record: AnalysisRecord): Promise<void>;
+}
+
 const NAME = 'chess-coach';
-const VERSION = 1;
+/** 1: المباريات والاختيارات. 2: التحليلات */
+const VERSION = 2;
 const GAMES = 'games';
 const CHOICES = 'choices';
+const ANALYSES = 'analyses';
 const CHOICES_KEY = 'device';
 /** iOS قد يعلّق القاعدة بدون خطأ، فنعتبرها فشلت */
 const REPLY_LIMIT_MS = 4_000;
@@ -43,11 +51,11 @@ const finished = (transaction: IDBTransaction) =>
     transaction.onabort = () => reject(transaction.error);
   });
 
-export class BrowserDatabase implements Database {
+export class BrowserDatabase implements Database, AnalysisDatabase {
   #connection: Promise<IDBDatabase> | null = null;
 
   async readAll(): Promise<SavedData> {
-    return this.#run('readonly', async (transaction) => {
+    return this.#run('readonly', [GAMES, CHOICES], async (transaction) => {
       const [games, choices] = await Promise.all([
         asPromise(transaction.objectStore(GAMES).getAll() as IDBRequest<GameRecord[]>),
         asPromise(
@@ -59,16 +67,34 @@ export class BrowserDatabase implements Database {
   }
 
   async write({ clear, games, choices }: Changes): Promise<void> {
-    await this.#run('readwrite', (transaction) => {
+    const stores = clear ? [GAMES, CHOICES, ANALYSES] : [GAMES, CHOICES];
+    await this.#run('readwrite', stores, (transaction) => {
       const gameStore = transaction.objectStore(GAMES);
       const choiceStore = transaction.objectStore(CHOICES);
       if (clear) {
         gameStore.clear();
         choiceStore.clear();
+        transaction.objectStore(ANALYSES).clear();
       }
       for (const game of games) gameStore.put(game);
       if (choices) choiceStore.put(choices, CHOICES_KEY);
       // يثبّتها الآن بدون انتظار الصفحة، فإغلاقها بعد لحظة لا يلغيها
+      transaction.commit?.();
+    });
+  }
+
+  async readAnalysis(id: string): Promise<AnalysisRecord | null> {
+    return this.#run('readonly', [ANALYSES], async (transaction) => {
+      const request: IDBRequest<AnalysisRecord | undefined> = transaction
+        .objectStore(ANALYSES)
+        .get(id);
+      return (await asPromise(request)) ?? null;
+    });
+  }
+
+  async writeAnalysis(record: AnalysisRecord): Promise<void> {
+    await this.#run('readwrite', [ANALYSES], (transaction) => {
+      transaction.objectStore(ANALYSES).put(record);
       transaction.commit?.();
     });
   }
@@ -79,11 +105,12 @@ export class BrowserDatabase implements Database {
    */
   async #run<T>(
     mode: IDBTransactionMode,
+    stores: string[],
     work: (transaction: IDBTransaction) => T | Promise<T>,
   ): Promise<T> {
     const attempt = async () => {
       const connection = await this.#open();
-      const transaction = connection.transaction([GAMES, CHOICES], mode);
+      const transaction = connection.transaction(stores, mode);
       const done = finished(transaction);
       const [result] = await Promise.all([work(transaction), done]);
       return result;
@@ -99,9 +126,13 @@ export class BrowserDatabase implements Database {
   #open(): Promise<IDBDatabase> {
     this.#connection ??= new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(NAME, VERSION);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore(GAMES, { keyPath: 'id' });
-        request.result.createObjectStore(CHOICES);
+      // كل إصدار يضيف فوق الذي قبله، ولا يلمس المخازن الموجودة
+      request.onupgradeneeded = ({ oldVersion }) => {
+        if (oldVersion < 1) {
+          request.result.createObjectStore(GAMES, { keyPath: 'id' });
+          request.result.createObjectStore(CHOICES);
+        }
+        if (oldVersion < 2) request.result.createObjectStore(ANALYSES, { keyPath: 'id' });
       };
       request.onsuccess = () => {
         const connection = request.result;

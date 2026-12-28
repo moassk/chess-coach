@@ -1,10 +1,13 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import type { CoachId } from '../../coach/coaches';
+import type { Analyses } from '../../data/analyses';
 import type { LocalData } from '../../data/localData';
 import { player } from '../../data/player';
 import type { GameRecord } from '../../data/records';
 import { MaiaOpponent } from '../../engine/maia/opponent';
-import { Match } from '../../engine/match';
+import { Match, type Opponent } from '../../engine/match';
+import { PriorityOpponent } from '../../engine/priority';
+import { useAnalyses } from '../analyses';
 import { useLocalData } from '../data';
 
 export interface MatchSession {
@@ -29,13 +32,21 @@ function newId(): string {
 
 /** المباراة المفتوحة. كل نقلة فيها تنحفظ، فإغلاق التطبيق لا يضيّعها. */
 class MatchStore {
-  readonly #opponent = new MaiaOpponent();
+  /** واحد لكل المباريات. رده قبل أي تحليل */
+  readonly #opponent: Opponent;
   readonly #data: LocalData;
+  readonly #analyses: Analyses;
   readonly #onChange: (session: MatchSession | null) => void;
   #current: MatchSession | null = null;
 
-  constructor(data: LocalData, onChange: (session: MatchSession | null) => void) {
+  constructor(
+    data: LocalData,
+    analyses: Analyses,
+    onChange: (session: MatchSession | null) => void,
+  ) {
     this.#data = data;
+    this.#analyses = analyses;
+    this.#opponent = new PriorityOpponent(new MaiaOpponent(), analyses.hold);
     this.#onChange = onChange;
   }
 
@@ -64,6 +75,7 @@ class MatchStore {
   leave(): void {
     if (!this.#current) return;
     this.#current.match.abandon();
+    this.#analyses.leave(this.#current.id);
     this.#set(null);
   }
 
@@ -84,9 +96,18 @@ class MatchStore {
       const savedAt = new Date().toISOString();
       const base = { id, startedAt, savedAt, mode, coachId, strength, playerColor };
       this.#data.saveGame({ ...base, ...saved });
+      this.#analyze(id, played, outcome !== null);
     });
     this.#set({ id, match, coachId });
     match.start();
+    // مباراة محفوظة ناقصة: نلحق ما فات من تحليلها
+    if (moves.length > 0) this.#analyze(id, moves, match.view.outcome !== null);
+  }
+
+  /** بصمت أثناء اللعب. الشاشات تقرأه بعد النهاية فقط. */
+  #analyze(id: string, moves: readonly string[], over: boolean): void {
+    if (over) this.#analyses.finish({ id, moves });
+    else this.#analyses.follow(id, moves);
   }
 
   #set(session: MatchSession | null): void {
@@ -102,7 +123,8 @@ const MatchContext = createContext<{ session: MatchSession | null; store: MatchS
 export function MatchProvider({ children }: { children: ReactNode }) {
   const data = useLocalData();
   const [session, setSession] = useState<MatchSession | null>(null);
-  const [store] = useState(() => new MatchStore(data, setSession));
+  const analyses = useAnalyses();
+  const [store] = useState(() => new MatchStore(data, analyses, setSession));
   return <MatchContext value={{ session, store }}>{children}</MatchContext>;
 }
 

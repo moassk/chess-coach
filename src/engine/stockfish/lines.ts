@@ -1,6 +1,9 @@
 /** حد التحليل لكل موقف. العمق يحدد الزمن والدقة، وتغييره يغيّر التصنيفات: راجع docs/STATUS.md. */
 export const ANALYSIS_LIMIT = { depth: 12, lines: 2 } as const;
 
+/** يُكتب مع التحليل المحفوظ. إذا تغيّر المحرك أو الحد يُعاد التحليل بدل خلط نتيجتين. */
+export const ANALYSIS_ENGINE = `stockfish-19-lite/${ANALYSIS_LIMIT.depth}/${ANALYSIS_LIMIT.lines}`;
+
 /** أقصى ما يُحفظ من خط المحرك. يكفي لإثبات الشرح، وأطول كش مات نشرحه 5 نقلات. */
 const PV_LENGTH = 10;
 

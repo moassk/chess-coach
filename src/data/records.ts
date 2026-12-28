@@ -1,5 +1,6 @@
 import type { CoachId } from '../coach/coaches';
 import type { Color, Outcome } from '../engine/game';
+import type { PositionLines } from '../engine/stockfish/lines';
 
 /** سجل مباراة واحدة. كل ما بعده (النقاط والخطة والتحليل) يُحسب من هذه السجلات. */
 export interface GameRecord {
@@ -16,6 +17,18 @@ export interface GameRecord {
   moves: readonly string[];
   /** النتيجة وسببها. null يعني أن المباراة لم تنتهِ */
   outcome: Outcome | null;
+}
+
+/**
+ * تحليل مباراة منتهية، بمعرّفها. يُعاد حسابه إذا ضاع، فلا يدخل النسخة الاحتياطية.
+ * نحفظ جواب المحرك فقط، والتصنيف والشرح يُحسبان منه كل مرة.
+ */
+export interface AnalysisRecord {
+  id: string;
+  /** ANALYSIS_ENGINE وقت التحليل */
+  engine: string;
+  /** لكل موقف: قبل أول نقلة، ثم بعد كل نقلة */
+  lines: readonly PositionLines[];
 }
 
 export interface Settings {

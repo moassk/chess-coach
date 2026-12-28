@@ -1,3 +1,4 @@
+import { withActiveLimit } from '../activeTimer';
 import type { PositionLines } from './lines';
 import type { StockfishReply, StockfishRequest } from './protocol';
 import type { AnalysisEngine } from './uci';
@@ -76,5 +77,20 @@ export class Stockfish implements AnalysisEngine {
     this.#analysis?.reject(error);
     this.#loading = null;
     this.#analysis = null;
+  }
+}
+
+/** 1.2 ميجا. بعد دقيقة بدون نتيجة نعتبر الشبكة متوقفة. */
+const LOAD_LIMIT_MS = 60_000;
+
+/** محرك جاهز للتحليل. ينزل مرة وحدة ثم يُقرأ من المحفوظ. */
+export async function startStockfish(): Promise<Stockfish> {
+  const engine = new Stockfish();
+  try {
+    await withActiveLimit(engine.load(), LOAD_LIMIT_MS, 'تحميل محرك التحليل توقف');
+    return engine;
+  } catch (error) {
+    engine.close();
+    throw error;
   }
 }

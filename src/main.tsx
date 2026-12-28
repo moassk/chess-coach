@@ -7,8 +7,11 @@ import './ui/styles/base.css';
 import './ui/styles/page.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { Analyses } from './data/analyses';
 import { BrowserDatabase } from './data/database';
 import { LocalData } from './data/localData';
+import { GameAnalyzer } from './engine/analyzer';
+import { startStockfish } from './engine/stockfish/client';
 import { App } from './ui/App';
 
 const root = document.getElementById('root');
@@ -19,12 +22,16 @@ const requestPersistence = () => {
   void navigator.storage?.persist?.().catch(() => undefined);
 };
 
-const data = new LocalData(new BrowserDatabase(), requestPersistence);
+const database = new BrowserDatabase();
+const data = new LocalData(database, requestPersistence);
+const analyses = new Analyses(database, new GameAnalyzer(startStockfish), (id) =>
+  data.snapshot.games.some((game) => game.id === id),
+);
 // القراءة قبل الرسم، عشان ما تظهر شاشة أول دخول لحظة لمن دخل قبل
 await data.load();
 
 createRoot(root).render(
   <StrictMode>
-    <App data={data} />
+    <App data={data} analyses={analyses} />
   </StrictMode>,
 );

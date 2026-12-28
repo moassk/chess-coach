@@ -1,7 +1,9 @@
 import type { CoachId } from '../src/coach/coaches';
-import type { GameRecord } from '../src/data/records';
+import type { AnalysisRecord, GameRecord } from '../src/data/records';
 import { sampleGame } from '../src/data/sampleGame';
 import { otherColor, type Color } from '../src/engine/game';
+import { ANALYSIS_ENGINE, type PositionLines } from '../src/engine/stockfish/lines';
+import analyses from './fixtures/analyses.json' with { type: 'json' };
 
 const SAMPLE = sampleGame.moves.map((move) => move.uci);
 const STALEMATE =
@@ -44,6 +46,9 @@ export const DRAWN = record(1, {
 /** لم تنتهِ بعد، والدور للأبيض. */
 export const UNFINISHED = record(99, { moves: SAMPLE.slice(0, 20), outcome: null });
 
+/** المباريات التي لها تحليل محفوظ من المحرك الحقيقي في tests/fixtures/analyses.json. */
+export const GAME_LINES = { sample: SAMPLE, stalemate: STALEMATE.split(' ') };
+
 /** مباراة ناقصة فيها هذا العدد من النقلات الكاملة، والدور للأبيض. */
 export const longGame = (count: number) =>
   record(98, { strength: 1000, moves: LONG_GAME.slice(0, count * 2), outcome: null });
@@ -64,3 +69,16 @@ export function manyGames(count: number): GameRecord[] {
     });
   });
 }
+
+/** تحليل المحرك الحقيقي لمباراة من GAME_LINES، بترتيب المواقف. */
+export function linesOf({ moves }: Pick<GameRecord, 'moves'>): PositionLines[] {
+  const name = (['sample', 'stalemate'] as const).find(
+    (candidate) => GAME_LINES[candidate].join() === moves.join(),
+  );
+  if (!name) throw new Error('لا يوجد تحليل لهذه المباراة. راجع tests/fixtures/makeAnalyses.test.ts');
+  return analyses[name] as PositionLines[];
+}
+
+/** سجلات التحليل كما يحفظها التطبيق. */
+export const analysesOf = (games: readonly GameRecord[] = []): AnalysisRecord[] =>
+  games.map((game) => ({ id: game.id, engine: ANALYSIS_ENGINE, lines: linesOf(game) }));
