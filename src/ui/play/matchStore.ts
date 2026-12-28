@@ -96,19 +96,25 @@ export class MatchStore {
     });
 
     let saved = { moves, outcome: match.view.outcome, log: trainer?.log };
+    let analyzed = moves;
     const save = () => {
-      const { moves: played, outcome, position } = match.view;
-      const log = trainer?.log;
-      const gameChanged = played !== saved.moves || outcome !== saved.outcome;
-      if (!gameChanged && log === saved.log) return;
+      const { moves: played, outcome, position, stopped } = match.view;
+      if (played !== analyzed || outcome !== saved.outcome) {
+        analyzed = played;
+        this.#analyze(id, played, outcome !== null);
+      }
       // جمود ينتظر قرار المدرب: لو حُفظ الآن وأُغلق التطبيق لصارت مباراة منتهية بلا نتيجة
-      if (position.outcome && !outcome) return this.#analyze(id, played, false);
-      saved = { moves: played, outcome, log };
+      if (position.outcome && !outcome && !stopped) return;
+      // المدرب يعرض العقاب والنقلة سترجع: لو أُغلق التطبيق الآن يكمل من قبلها
+      const kept = stopped ? played.slice(0, -1) : played;
+      const log = trainer?.log;
+      const isSame = kept.join() === saved.moves.join() && outcome === saved.outcome;
+      if (isSame && log === saved.log) return;
+      saved = { moves: kept, outcome, log };
       const savedAt = new Date().toISOString();
       const base = { id, startedAt, savedAt, mode, coachId, strength, playerColor };
       const training = log ? { training: log } : {};
-      this.#data.saveGame({ ...base, moves: played, outcome, ...training });
-      if (gameChanged) this.#analyze(id, played, outcome !== null);
+      this.#data.saveGame({ ...base, moves: kept, outcome, ...training });
     };
     match.subscribe(save);
     // مباراة محفوظة ناقصة: نلحق ما فات من تحليلها

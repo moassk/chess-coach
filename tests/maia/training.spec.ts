@@ -1,0 +1,310 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Side } from '../../src/coach/moves';
+import { threatenedPieces } from '../../src/coach/threats';
+import { ANSWER_AFTER_MS } from '../../src/coach/trainer';
+import type { GameRecord } from '../../src/data/records';
+import { parseFen } from '../../src/engine/fen';
+import { seededRandom } from '../../src/engine/pick';
+import { legalMoves } from '../../src/engine/rules';
+import { Scene } from '../../src/engine/scene';
+import { readDatabase } from '../e2e/database';
+import { savedState } from '../e2e/fixtures';
+import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from '../e2e/inspect';
+import { loadStockfish } from '../engine/stockfish';
+import { WON } from '../games';
+import { trainingGame } from '../training';
+
+/** مباراة تدريب كاملة على الشاشة، ضد Maia الحقيقي ومعه Stockfish الحقيقي مدربًا. */
+const QUICK = {
+  settings: { coachStops: 4, coachStyle: 'chatty' as const, confirmMove: false, coordinates: true },
+  // قريب من لاعب آلي يخطئ، فالمباراة تطول وفيها توقفات من النوعين
+  strengths: { 'abu-saleh': 1000 },
+  welcomed: true,
+};
+const LIMIT = QUICK.settings.coachStops;
+/** لاعب يخطئ: أفضل نقلة أغلب الوقت، وعشوائية في الباقي. */
+const RANDOM_MOVES = 0.25;
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const square = (page: Page, name: string) => page.locator(`[data-square="${name}"]`);
+const fenOf = async (page: Page) => (await page.locator('.board').getAttribute('data-fen')) ?? '';
+const said = async (page: Page) => (await page.locator('.speech-text').textContent()) ?? '';
+const ended = (page: Page) => button(page, 'شوف النتيجة');
+/** «ليش؟» يعمل، ومعطّل، أو غير موجود (null). بلا انتظار، لأن نهاية المباراة تخفيه */
+const whyWorks = (page: Page): Promise<boolean | null> =>
+  page.evaluate(() => {
+    const why = [...document.querySelectorAll('button')].find((one) => one.textContent === 'ليش؟');
+    return why ? !why.disabled : null;
+  });
+
+const KINDS: Record<string, string> = { وزير: 'q', قلعة: 'r', قلعت: 'r', فيل: 'b', حصان: 'n', بيدق: 'p' };
+
+/** «فيلك على c4» و«بيدقي على b5»: القطعة بلونها في مكانها على الرقعة المعروضة. */
+function wrongPieces(text: string, fen: string, player: Side): string[] {
+  const board = new Map(parseFen(fen).map(({ name, piece }) => [name, piece]));
+  const mentions = text.matchAll(/(وزير|قلعت|فيل|حصان|بيدق)(ي|ك) على ([a-h][1-8])/g);
+  return [...mentions].flatMap(([mention, name, owner, at]) => {
+    const piece = board.get(at as string);
+    const isPlayers = piece?.white === (player === 'w');
+    const right = piece?.kind === KINDS[name as string] && isPlayers === (owner === 'ك');
+    return right ? [] : [`${mention} في ${fen}`];
+  });
+}
+
+/** دور اللاعب، أو انتهت المباراة. أثناء عرض العقاب «ليش؟» معطّل. */
+async function settle(page: Page, player: Side): Promise<'turn' | 'over'> {
+  let state: 'turn' | 'over' | null = null;
+  await expect(async () => {
+    if (await ended(page).isVisible()) state = 'over';
+    else if ((await fenOf(page)).split(' ')[1] === player && (await whyWorks(page))) {
+      state = 'turn';
+    }
+    expect(state).not.toBeNull();
+  }).toPass({ timeout: 25_000, intervals: [20] });
+  return state ?? 'over';
+}
+
+/** اللاعب الآلي: يلعب على الشاشة، ويجرّب في كل توقف الغلط والصح، ويسجل كل ما قيل. */
+class Player {
+  readonly heard: string[] = [];
+  readonly wrong: string[] = [];
+  readonly did: string[] = [];
+  readonly #page: Page;
+  readonly #side: Side;
+  readonly #random: () => number;
+  /** كل مباراة تبدأ بطريقة، فتُجرَّب الطرق كلها حتى إذا قلّت التوقفات */
+  readonly #firstWay: number;
+
+  constructor(page: Page, side: Side, seed: number) {
+    this.#page = page;
+    this.#side = side;
+    this.#random = seededRandom(seed);
+    this.#firstWay = seed;
+  }
+
+  chance = (): number => this.#random();
+  pick = <T>(items: readonly T[]): T => items[Math.floor(this.#random() * items.length)] as T;
+  times = (what: string): number => this.did.filter((one) => one === what).length;
+
+  /** ما على الشاشة الآن: كل «قطعتي على مربع» موجودة على الرقعة، والشاشة سليمة. */
+  async listen(): Promise<string> {
+    const text = await said(this.#page);
+    this.heard.push(text);
+    // «أخذت حصانك على f3» و«جرّب غيرها» عن موقف مضى
+    const isPast = /كان|كنت|أخذت|فاتك|صار عندي|هربت|رديت|انتبهت/.test(text);
+    // «قلعتك على d8 تمسك عمود مفتوح»: مكانها الذي يقترحه في «وش أسوي؟»
+    const isPlan = /تمسك عمود مفتوح/.test(text);
+    const isBack = (await this.#page.locator('.speech-more').textContent()) === 'جرّب غيرها.';
+    if (!isPast && !isPlan && !isBack) this.wrong.push(...wrongPieces(text, await fenOf(this.#page), this.#side));
+    return text;
+  }
+
+  async #tap(name: string): Promise<string> {
+    await square(this.#page, name).click();
+    return this.listen();
+  }
+
+  async #squaresOf(kind: 'mine' | 'his' | 'empty'): Promise<string[]> {
+    return parseFen(await fenOf(this.#page))
+      .filter(({ piece }) =>
+        kind === 'empty' ? !piece : piece && (piece.white === (this.#side === 'w')) === (kind === 'mine'),
+      )
+      .map(({ name }) => name);
+  }
+
+  /** سؤال التهديد: غلط ثم صح، ثم صح مباشرة، ثم غلطتان، ثم «ليش؟»، وتتكرر. */
+  async answerThreat(): Promise<void> {
+    // يقرأ السؤال أولًا: الضغطة التي تصل معه لا تُحسب
+    await this.#page.waitForTimeout(ANSWER_AFTER_MS);
+    const scene = new Scene(await fenOf(this.#page));
+    const right = threatenedPieces(scene).map(({ piece }) => piece.square);
+    const others = (await this.#squaresOf('mine')).filter((name) => !right.includes(name));
+    const way = (this.#firstWay + this.times('سؤال')) % 4;
+    this.did.push('سؤال');
+    if (way === 3) {
+      await button(this.#page, 'ليش؟').click();
+      this.did.push('ليش وسط السؤال');
+    } else {
+      if (way !== 1) {
+        expect(await this.#tap(this.pick(others))).toMatch(/^مو هذي/);
+        this.did.push('جواب غلط');
+      }
+      if (way === 2) expect(await this.#tap(this.pick(others))).not.toMatch(/^مو هذي/);
+      // بعض المهددة كانت مهددة من قبل، فقد لا تكون هي الجواب
+      for (const name of way === 2 ? [] : right) {
+        if (/^صح عليك/.test(await this.#tap(name))) {
+          this.did.push('جواب صح');
+          break;
+        }
+        if (!(await this.isAsked())) break;
+      }
+    }
+    await expect.poll(() => this.isAsked()).toBe(false);
+    await this.listen();
+  }
+
+  isAsked = async (): Promise<boolean> => /وش أهدد الحين|^مو هذي/.test(await said(this.#page));
+
+  /** «وش أسوي؟» إلى الجواب، مرة بالضغط على الرقعة ومرة بـ«ليش؟». */
+  async think(): Promise<void> {
+    await button(this.#page, 'وش أسوي؟').click();
+    await expect(this.#page.locator('.speech-text')).not.toHaveText('لحظة، أشوف الرقعة.');
+    await this.listen();
+    this.did.push('وش أسوي');
+    const current = this.#page.locator('.step--current');
+    if (!(await current.isVisible())) return;
+    expect(await inspectLayout(this.#page)).toEqual(NO_PROBLEMS);
+    const explains = this.times('وش أسوي') % 2 === 0;
+    for (let taps = 0; taps < 12; taps += 1) {
+      const step = (await current.textContent()) ?? '';
+      if (!step.includes('جاوب على الرقعة')) return;
+      if (explains) await button(this.#page, 'ليش؟').click();
+      else {
+        const kind = step.includes('أكل مجاني') ? 'his' : step.includes('أحسن مكان') ? 'empty' : 'mine';
+        await this.#tap(this.pick(await this.#squaresOf(kind)));
+      }
+      await this.listen();
+    }
+    throw new Error('أسئلة «وش أسوي؟» لم تنتهِ');
+  }
+
+  async play(uci: string): Promise<void> {
+    await square(this.#page, uci.slice(0, 2)).click();
+    await square(this.#page, uci.slice(2, 4)).click();
+    if (uci.length > 4) await button(this.#page, 'وزير').click();
+  }
+}
+
+for (const [name, player, before] of [
+  ['بالأبيض', 'w', []],
+  ['بالأسود', 'b', [trainingGame(WON.moves, { outcome: WON.outcome })]],
+] as const) {
+  test.describe(`مباراة تدريب كاملة ${name}`, () => {
+    test.use({ storageState: savedState(QUICK, [...before]) });
+
+    test('كل الأزرار والتوقفات والإغلاق، إلى آخر المباراة', async ({ page }, info) => {
+      test.setTimeout(300_000);
+      const errors = watchErrors(page);
+      const engine = await loadStockfish();
+      const isPhone = info.project.name === 'webkit';
+      const bot = new Player(page, player, (player === 'w' ? 21 : 22) + (isPhone ? 10 : 0) + info.repeatEachIndex * 100);
+      const current = async () =>
+        (await readDatabase(page)).find(({ id }) => id !== before[0]?.id) as GameRecord;
+      await openScreen(page, '/play/training');
+      let slowest = 0;
+      /** النقلة التي رجعت للتو. أول مرة تُكرر، وبعدها يلعب الأفضل */
+      let returned: string | null = null;
+
+      for (let turn = 0; (await settle(page, player)) === 'turn'; turn += 1) {
+        // التعليق يصل بعد رده بلحظة
+        if (!returned) await page.waitForTimeout(500);
+        await bot.listen();
+        if (await bot.isAsked()) {
+          // أول سؤال: يغلق الصفحة وهو مفتوح
+          if (bot.times('سؤال') === 0) {
+            await expect.poll(async () => (await current()).training?.stops.length).toBeGreaterThan(0);
+            await page.reload();
+            await expect(page.locator('.speech-text')).toHaveText(/وش أهدد الحين/, { timeout: 15_000 });
+            bot.did.push('إغلاق وسط سؤال');
+          }
+          await bot.answerThreat();
+        }
+        if (turn % 5 === 2) {
+          await button(page, 'ليش؟').click();
+          await page.waitForTimeout(100);
+          await bot.listen();
+          bot.did.push('ليش');
+        }
+        if (turn % 9 === 4) await bot.think();
+        // ليس بعد نقلة رجعت للتو، لأن تكرارها يصير في موقف آخر
+        if (!returned && turn >= [6, 15, Infinity][bot.times('تراجع')]!) {
+          const { moves } = await current();
+          await button(page, 'تراجع').click();
+          await expect.poll(async () => (await current()).moves.length).toBe(moves.length - 2);
+          bot.did.push('تراجع');
+          await bot.listen();
+        }
+        if (turn >= 9 && bot.times('خروج ورجوع') === 0) {
+          const fen = await fenOf(page);
+          await button(page, 'خروج').click();
+          await button(page, 'أكمّلها بعدين').click();
+          await page.getByRole('button', { name: /^كمّل التدريب/ }).click();
+          await expect.poll(() => fenOf(page)).toBe(fen);
+          bot.did.push('خروج ورجوع');
+        }
+        if (await bot.isAsked()) await bot.answerThreat();
+
+        const fen = await fenOf(page);
+        const best = (await engine.probe(fen))?.[0]?.pv[0];
+        const options = legalMoves(fen).filter((uci) => !/[rbn]$/.test(uci.slice(4)));
+        const repeats = returned !== null && bot.times('نقلة رجعت') % 2 === 1;
+        const uci: string =
+          returned && repeats
+            ? returned
+            : best && (returned || bot.chance() > RANDOM_MOVES)
+              ? best
+              : bot.pick(options);
+        const isRepeat = uci === returned;
+        returned = null;
+        await bot.play(uci);
+        // السؤال وصل متأخرًا وسط النقلة: يجاوبه، ثم يلعب من جديد
+        if ((await fenOf(page)) === fen) {
+          await expect.poll(() => bot.isAsked()).toBe(true);
+          await bot.answerThreat();
+          await bot.play(uci);
+        }
+        const asked = Date.now();
+        await page.locator(`.board:not([data-fen="${fen}"])`).waitFor();
+        const isShowing = async () => (await whyWorks(page)) === false;
+        await expect(async () => {
+          const isBack = (await fenOf(page)).split(' ')[1] === player;
+          expect(isBack || (await ended(page).isVisible()) || (await isShowing())).toBe(true);
+        }).toPass({ timeout: 25_000, intervals: [20] });
+        // أول رد قد ينتظر تحميل المحركين
+        if (turn > 1) slowest = Math.max(slowest, Date.now() - asked);
+        if ((await ended(page).count()) === 0 && (await isShowing())) {
+          expect(isRepeat, 'أرجع نقلة مكررة').toBe(false);
+          // أول عقاب: يغلق الصفحة وهو معروض
+          if (bot.times('نقلة رجعت') === 0) {
+            await page.reload();
+            bot.did.push('إغلاق وسط العقاب');
+          }
+          await expect.poll(() => fenOf(page), { timeout: 5000 }).toBe(fen);
+          await expect(button(page, 'ليش؟')).toBeEnabled();
+          bot.did.push('نقلة رجعت');
+          returned = uci;
+        }
+      }
+
+      await page.screenshot({ path: `screenshots/maia-training-${player}-${info.project.name}.png` });
+      const { training, moves, outcome, mode, playerColor, coachId } = await current();
+      expect({ mode, playerColor, coachId }).toEqual({
+        mode: 'training',
+        playerColor: player,
+        coachId: 'abu-saleh',
+      });
+      const stops = training?.stops ?? [];
+      console.log(
+        info.project.name,
+        name,
+        `${outcome?.reason} بعد ${moves.length} نصف نقلة،`,
+        `توقفات ${stops.map(({ kind, n }) => `${kind} ${n}`).join(' و')}،`,
+        `جمل ${new Set(bot.heard).size}، أبطأ رد ${slowest}:`,
+        [...new Set(bot.did)].map((what) => `${what} ${bot.times(what)}`).join('، '),
+      );
+      expect(outcome).not.toBeNull();
+      expect(bot.wrong).toEqual([]);
+      expect(stops.length).toBeLessThanOrEqual(LIMIT);
+      expect(stops.flatMap((stop) => stop.returned)).toHaveLength(bot.times('نقلة رجعت'));
+      // كل سؤال له جواب واحد
+      const threats = stops.filter(({ kind }) => kind === 'threat').map(({ n }) => n);
+      expect(training?.questions.map(({ n }) => n)).toEqual(threats);
+      expect(slowest).toBeLessThan(3000);
+
+      await ended(page).click();
+      await expect(page.getByRole('table', { name: /مقارنة/ })).toBeVisible({ timeout: 20_000 });
+      await expect(page.locator('.result-title')).toContainText('تدريب');
+      expect(errors).toEqual([]);
+    });
+  });
+}

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { ANSWER_AFTER_MS } from '../../src/coach/trainer';
 import type { GameRecord } from '../../src/data/records';
 import { analysesOf, longGame, USER_B } from '../games';
 import {
@@ -24,6 +25,12 @@ const fenOf = (page: Page) => page.locator('.board').getAttribute('data-fen');
 const savedTraining = async (page: Page): Promise<GameRecord | undefined> =>
   (await readDatabase(page)).find(({ mode }) => mode === 'training');
 
+/** يقرأ السؤال ثم يضغط. الضغطة التي تصل مع السؤال نفسه لا تُحسب */
+async function answer(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(ANSWER_AFTER_MS);
+  await square(page, name).click();
+}
+
 /** مباراة ناقصة قبل 5.d3 في الصورة 01. */
 async function openThreat(page: Page): Promise<void> {
   await setOpponent(page, THREAT_SCRIPT);
@@ -47,7 +54,7 @@ test.describe('المباراة', () => {
     await still();
 
     // الضغطة جواب، ولا تختار قطعة
-    await square(page, 'f3').click();
+    await answer(page, 'f3');
     await expect(says(page)).toHaveText('مو هذي. شوف بيدقي على b5، وش يضرب؟');
     await expect(page.locator('.square--selected, .square--target')).toHaveCount(0);
     await square(page, 'c4').click();
@@ -117,6 +124,58 @@ test.describe('المباراة', () => {
     await expect(square(page, 'e5')).toHaveClass(/square--last/);
     await expect.poll(async () => (await savedTraining(page))?.moves.length).toBe(10);
     expect((await savedTraining(page))?.training?.stops).toHaveLength(1);
+  });
+
+  test('إغلاق الصفحة وسؤال التهديد مفتوح: يرجع مفتوحًا، والجواب يُحسب', async ({ page }) => {
+    await openThreat(page);
+    await playMove(page, 'd2d3');
+    await expect(says(page)).toHaveText(/وش أهدد الحين/);
+    await expect.poll(async () => (await savedTraining(page))?.training?.stops.length).toBe(1);
+    await page.reload();
+    await expect(says(page)).toHaveText('لعبت البيدق لسبب. وش أهدد الحين؟');
+    await expect(square(page, 'b5')).toHaveClass(/square--last/);
+    await answer(page, 'c4');
+    await expect(says(page)).toHaveText(/^صح عليك/);
+    await expect
+      .poll(async () => (await savedTraining(page))?.training)
+      .toEqual({
+        stops: [{ kind: 'threat', n: 6, returned: [] }],
+        questions: [{ n: 6, right: true, wrongTaps: 0 }],
+      });
+    // مجاوَب: لا يسأل مرة ثانية
+    await page.reload();
+    await expect(says(page)).toHaveText('رجعنا نكمل. طالع الرقعة قبل ما تلعب.');
+    await page.waitForTimeout(300);
+    await expect(says(page)).toHaveText('رجعنا نكمل. طالع الرقعة قبل ما تلعب.');
+  });
+
+  test('إغلاق الصفحة أثناء عرض العقاب: يكمل من قبل النقلة الخاسرة', async ({ page }) => {
+    await setOpponent(page, { ...THREAT_SCRIPT, replies: ['c6e5', 'c6e5'] });
+    await openScreen(page, '/play/training');
+    const before = await fenOf(page);
+    await playMove(page, 'f3e5');
+    await expect(says(page)).toHaveText(/حصانك على e5/);
+    await expect.poll(async () => (await savedTraining(page))?.training?.stops.length).toBe(1);
+    await page.reload();
+    await expect(says(page)).toHaveText('رجعنا نكمل. طالع الرقعة قبل ما تلعب.');
+    expect(await fenOf(page)).toBe(before);
+    const saved = await savedTraining(page);
+    expect(saved?.moves).toEqual(THREAT_MOVES);
+    expect(saved?.training?.stops).toEqual([{ kind: 'loss', n: 5, returned: ['f3e5'] }]);
+    // المكررة تُلعب، كما لو لم تُغلق
+    await playMove(page, 'f3e5');
+    await expect.poll(async () => (await savedTraining(page))?.moves.length).toBe(10);
+  });
+
+  test('إغلاق الصفحة قبل أن يقرر المدرب: يوقفها بعد الفتح', async ({ page }) => {
+    await setOpponent(page, { ...THREAT_SCRIPT, replies: ['c6e5', 'c6e5'] });
+    await openScreen(page, '/play/training');
+    await playMove(page, 'f3e5');
+    await expect.poll(async () => (await savedTraining(page))?.moves.length).toBe(9);
+    await page.reload();
+    await expect(says(page)).toHaveText(/حصانك على e5/);
+    await expect(more(page)).toHaveText('جرّب غيرها.');
+    expect((await savedTraining(page))?.moves).toEqual(THREAT_MOVES);
   });
 
   test('«تراجع» يرجّع نقلتك ورده', async ({ page }) => {

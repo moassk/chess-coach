@@ -81,11 +81,18 @@ export interface TrainerOptions {
 /** كم تبقى نقلتك ظاهرة قبل العقاب، وكم يبقى العقاب قبل أن ترجع. */
 export const SHOW_MOVE_MS = 700;
 export const SHOW_PUNISHMENT_MS = 1600;
-/** بعد رد الخصم: كم يبقى كلامه القديم إذا لم يجهز الجديد. */
-const STALE_MS = 700;
+/**
+ * بعد رد الخصم: كم يبقى كلامه القديم إذا لم يجهز الجديد. أكثر المواقف تجهز قبلها، فلا يومض النص،
+ * وبعدها يصير الكلام عن رقعة قديمة.
+ */
+const STALE_MS = 300;
+/**
+ * سؤاله يصل بعد رده بلحظة، وقد تكون بدأت نقلتك. الضغطة التي تصل معه ليست جوابًا.
+ */
+export const ANSWER_AFTER_MS = 400;
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-type OpenQuestion = { threat: Threat; n: number; wrongTaps: number };
+type OpenQuestion = { threat: Threat; n: number; wrongTaps: number; askedAt: number };
 type Loss = { finding: MistakeReason | YourMove; stops: readonly Stop[]; punishment: string | null };
 
 /**
@@ -139,11 +146,24 @@ export class Trainer {
     this.#match = match;
     const { moves } = match.view;
     if (moves.length === 0) return;
-    // مباراة محفوظة: نقلته الأخيرة قديمة، فلا يسأل عنها. جاهزة لزر «ليش؟»
+    // مباراة محفوظة: نقلته الأخيرة قديمة، فلا يعلّق عليها. جاهزة لزر «ليش؟»
     this.#moves = moves;
     const isYours = match.view.position.turn === this.#options.playerColor;
     if (isYours) this.#round = this.#readRound(moves);
     this.#update({ speech: TRAINING_WORDS.resume });
+    if (isYours) void this.#reopenQuestion(numberOf(moves.length));
+  }
+
+  /** أُغلق التطبيق وسؤال التهديد مفتوح: يرجع مفتوحًا، لأنه محسوب من التوقفات وبلا جواب. */
+  async #reopenQuestion(n: number): Promise<void> {
+    const { stops, questions } = this.#log;
+    const last = stops[stops.length - 1];
+    if (last?.kind !== 'threat' || last.n !== n || questions.some((one) => one.n === n)) return;
+    const turn = this.#turn;
+    const round = await this.#round;
+    const threat = round && whyHePlayed(round);
+    if (turn !== this.#turn || threat?.kind !== 'threat' || this.#thinking) return;
+    this.#ask(threat, n);
   }
 
   /** بعد نقلتك وقبل رد الخصم: هل يوقف المباراة؟ */
@@ -198,7 +218,8 @@ export class Trainer {
     if (this.#thinking) return this.#showThinking(this.#thinking.answer(square));
     const question = this.#question;
     if (!question) return;
-    const { threat, wrongTaps } = question;
+    const { threat, wrongTaps, askedAt } = question;
+    if (performance.now() - askedAt < ANSWER_AFTER_MS) return;
     const result = answerThreat(threat, square, wrongTaps);
     if (result === 'wrong') {
       question.wrongTaps += 1;
@@ -306,8 +327,7 @@ export class Trainer {
       const stops = stopForThreat(this.#log.stops, { n, finding: threat }, this.#options.limit());
       if (stops) {
         this.#log = { ...this.#log, stops };
-        this.#question = { threat, n, wrongTaps: 0 };
-        return this.#update({ ...QUIET, speech: THREAT_WORDS.ask(threat), asking: true });
+        return this.#ask(threat, n);
       }
     }
     const speech = comment ? { text: this.#say(comment) } : TRAINING_WORDS.yourTurn;
@@ -322,6 +342,11 @@ export class Trainer {
       this.#logAnswer({ n, right: result.right, wrongTaps: wrongTaps + result.wrongTaps });
     }
     this.#update({ speech, focus, asking, think: view });
+  }
+
+  #ask(threat: Threat, n: number): void {
+    this.#question = { threat, n, wrongTaps: 0, askedAt: performance.now() };
+    this.#update({ ...QUIET, speech: THREAT_WORDS.ask(threat), asking: true });
   }
 
   #logAnswer(question: Question): void {

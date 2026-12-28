@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ANSWER_AFTER_MS,
   EMPTY_LOG,
   SHOW_MOVE_MS,
   SHOW_PUNISHMENT_MS,
@@ -79,6 +80,11 @@ function training({ moves, playerColor, replies, script, limit = 4, style = 'cha
     play: async (uci: string) => {
       match.play(uci);
       await pass(MINIMUM_REPLY_MS + 10);
+    },
+    /** يلعب، ويقرأ السؤال قبل أن يجاوب */
+    playAndRead: async (uci: string) => {
+      match.play(uci);
+      await pass(MINIMUM_REPLY_MS + 10 + ANSWER_AFTER_MS);
     },
     /** العقاب كله إلى أن ترجع النقلة */
     punished: () => pass(SHOW_MOVE_MS + SHOW_PUNISHMENT_MS + 10),
@@ -195,7 +201,7 @@ describe('سؤال التهديد', () => {
     });
 
   it('يسأل بلا اسم القطعة ولا تلوين، والجواب الصحيح يكمل اللعب', async () => {
-    const { trainer, play } = setup();
+    const { trainer, playAndRead: play } = setup();
     await play('d2d3');
     expect(trainer.view).toMatchObject({
       asking: true,
@@ -214,8 +220,23 @@ describe('سؤال التهديد', () => {
     expect(trainer.log.questions).toHaveLength(1);
   });
 
+  it('ضغطة تصل مع السؤال ليست جوابًا: كنت تلعب نقلتك', async () => {
+    const { trainer, play, pass } = setup();
+    await play('d2d3');
+    expect(trainer.view.asking).toBe(true);
+    trainer.answer('f3');
+    trainer.answer('g5');
+    expect(trainer.view).toMatchObject({
+      asking: true,
+      speech: { text: 'لعبت البيدق لسبب. وش أهدد الحين؟' },
+    });
+    await pass(ANSWER_AFTER_MS);
+    trainer.answer('c4');
+    expect(trainer.log.questions).toEqual([{ n: 6, right: true, wrongTaps: 0 }]);
+  });
+
   it('غلطة: تلميح. غلطتان: الشرح', async () => {
-    const { trainer, play } = setup();
+    const { trainer, playAndRead: play } = setup();
     await play('d2d3');
     trainer.answer('f3');
     expect(trainer.view).toMatchObject({ asking: true, focus: [] });
@@ -228,7 +249,7 @@ describe('سؤال التهديد', () => {
 
   it('«ليش؟» أثناء السؤال يشرح ويُحسب غلط، و«تراجع» يلغي السؤال', async () => {
     const asked = setup();
-    await asked.play('d2d3');
+    await asked.playAndRead('d2d3');
     await asked.trainer.why();
     expect(asked.trainer.view).toMatchObject({ asking: false, focus: ['c4'] });
     expect(asked.trainer.log.questions).toEqual([{ n: 6, right: false, wrongTaps: 0 }]);
@@ -254,7 +275,7 @@ describe('سؤال التهديد', () => {
   });
 
   it('«وش أسوي؟» ثم إقفالها: سؤال التهديد يرجع مفتوحًا', async () => {
-    const { trainer, play } = setup();
+    const { trainer, playAndRead: play } = setup();
     await play('d2d3');
     await trainer.think();
     expect(trainer.view.think?.current).toBe(1);
@@ -279,14 +300,14 @@ describe('سؤال التهديد', () => {
   });
 
   it('انتهى الحد: يلمّح بلا سؤال ولا اسم مربع', async () => {
-    const { trainer, play } = setup({ limit: 1 });
+    const { trainer, playAndRead: play } = setup({ limit: 1 });
     await play('d2d3');
     expect(trainer.view).toMatchObject({ asking: false, focus: [] });
     expect(trainer.view.speech.text).toBe('انتبه، نقلتي هذي فيها تهديد.');
   });
 
   it('«انتبه، نقلتي هذي فيها تهديد» لا تتكرر بصيغتها مرتين متتاليتين', async () => {
-    const { trainer, play } = setup({
+    const { trainer, playAndRead: play } = setup({
       limit: 1,
       // التهديد نفسه كل مرة: ترجع نقلتك وتلعبها من جديد
       replies: Array.from({ length: 6 }, () => 'b7b5'),
@@ -302,7 +323,7 @@ describe('سؤال التهديد', () => {
   });
 
   it('«ليش؟» بعد التعليق يشرح نقلته ويلوّن المربع', async () => {
-    const { trainer, play } = setup({ limit: 1 });
+    const { trainer, playAndRead: play } = setup({ limit: 1 });
     await play('d2d3');
     await trainer.why();
     expect(trainer.view.focus).toEqual(['c4']);
@@ -314,7 +335,7 @@ describe('سؤال التهديد', () => {
       stops: [2, 3, 5].map((n) => ({ kind: 'threat', n, returned: [] })),
       questions: [],
     };
-    const { trainer, play } = setup({ log });
+    const { trainer, playAndRead: play } = setup({ log });
     expect(trainer.view.speech.text).toBe('رجعنا نكمل. طالع الرقعة قبل ما تلعب.');
     await play('d2d3');
     expect(trainer.view.asking).toBe(false);
