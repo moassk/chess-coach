@@ -5,8 +5,9 @@ import { SmallButton } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { CloseButton } from '../components/TopBar';
 import { useSavedData } from '../data';
-import { useMatchStore, type MatchSession } from '../play/MatchProvider';
-import { PlaySlot } from '../play/PlaySlot';
+import { useMatchStore } from '../play/MatchProvider';
+import type { MatchSession } from '../play/matchStore';
+import { PlaySlot, QuietSlot } from '../play/PlaySlot';
 import { QuietLayout } from '../play/QuietLayout';
 import { usePlayerMove } from '../play/usePlayerMove';
 import { SURE_TEXT, useTwoStep } from '../play/useTwoStep';
@@ -20,14 +21,14 @@ import { useAppState } from '../state';
 export function FreePlayScreen() {
   const { session, store } = useMatchStore();
   const { coachId, strengthOf } = useAppState();
-  const options = { coachId, strength: strengthOf(coachId).value };
+  const strength = strengthOf(coachId).value;
 
   // عند فتح الشاشة فقط: يكمل المباراة الموجودة أو يبدأ وحدة
   useEffect(() => {
-    store.open(options);
+    store.open({ mode: 'free', coachId, strength });
   }, []);
 
-  if (!session) return null;
+  if (session?.mode !== 'free') return null;
   return (
     <LiveMatch
       key={session.id}
@@ -80,11 +81,13 @@ function LiveMatch({ session: { match, coachId }, onExit }: LiveMatchProps) {
       moves={position.sans}
       slot={
         <PlaySlot
+          mode="free"
           view={view}
           move={move}
           playerColor={match.playerColor}
           onRetry={() => match.retry()}
           onSeeResult={() => navigate('/result')}
+          idle={<QuietSlot />}
         />
       }
     />

@@ -4,6 +4,7 @@ import {
   type AnalysisRecord,
   type Choices,
   type GameRecord,
+  type Settings,
 } from '../../src/data/records';
 import type { MaiaReply, MaiaRequest } from '../../src/engine/maia/protocol';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
@@ -22,6 +23,10 @@ export interface FakeOpponent {
   stuckAt?: number;
   /** جواب محرك التحليل لكل موقف بترتيبه. بعد آخرها يسكت */
   analysis?: readonly PositionLines[];
+  /** جوابه لموقف بنقلاته كلها، بدل analysis. معه لا يسكت: جوابه لغيرها بلا نقلات */
+  positions?: Record<string, PositionLines>;
+  /** جوابه لموقف خارج المباراة، بـ FEN */
+  probes?: Record<string, PositionLines>;
   /** كم مرة يفشل محرك التحليل قبل أن يجاوب */
   analysisFailures?: number;
 }
@@ -41,6 +46,9 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
       postMessage(message: StockfishRequest) {
         const send = (data: StockfishReply) => setTimeout(() => this.onmessage?.({ data }), 1);
         if (message.type === 'load') send({ type: 'ready', fromCache: true });
+        if (message.type === 'probe') {
+          send({ type: 'result', id: message.id, lines: plan.probes?.[message.fen] ?? [] });
+        }
         if (message.type !== 'analyze') return;
         analyzed.push(message.moves.length);
         if (analysisFailures > 0) {
@@ -48,7 +56,10 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
           send({ type: 'failed', id: message.id, message: 'فشل مقصود' });
           return;
         }
-        const lines = plan.analysis?.[message.moves.length];
+        const { moves } = message;
+        const lines = plan.positions
+          ? (plan.positions[moves.join(' ')] ?? [])
+          : plan.analysis?.[moves.length];
         if (lines) send({ type: 'result', id: message.id, lines });
       }
       terminate() {
@@ -99,12 +110,15 @@ export const maiaRequests = (page: Page) =>
 export const analyzedPositions = (page: Page) =>
   page.evaluate(() => (window as unknown as { analyzed: number[] }).analyzed);
 
+/** قد يكون حُفظ قبل إضافة إعداد جديد */
+type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Settings> };
+
 /**
  * ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB.
  * version: 1 قاعدة قبل الخطوة 4، بدون مخزن التحليلات.
  */
 export function savedState(
-  choices: Partial<Choices> | null,
+  choices: SavedChoices | null,
   games: GameRecord[] = [],
   analyses: AnalysisRecord[] = [],
   version: 1 | 2 = 2,

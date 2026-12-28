@@ -201,6 +201,61 @@ describe('«هادي»', () => {
   });
 });
 
+describe('الموقف محسوم', () => {
+  // وزيره ياخذ بيدقًا، وأنت متقدم بقلعتين
+  const CHECKS: Turn = {
+    fen: '6k1/5pp1/7p/8/8/1q6/1P3PPP/R2QR1K1 w - - 0 25',
+    yours: 'h2h3',
+    best: [cp(1500), 'd1b3 g7g6'],
+    reply: [cp(-1500), 'b3b2 e1e8'],
+    his: 'b3b2',
+    now: [cp(1500), 'e1e8'],
+  };
+  const now = (score: number): Line => [cp(score), CHECKS.now[1]];
+  const best = (score: number): Line => [cp(score), CHECKS.best[1]];
+
+  it('أكل عادي: يسكت، سواء كنت الفائز أو الخاسر', () => {
+    expect(kindOf(CHECKS)).toBeNull();
+    expect(kindOf({ ...CHECKS, best: best(-1500), now: now(-1500) })).toBeNull();
+    // الأكل نفسه في موقف غير محسوم له تعليق
+    expect(kindOf({ ...CHECKS, best: best(300), now: now(300) })).toBe('took');
+  });
+
+  it('الأكل الذي حسمه مهم', () => {
+    expect(kindOf({ ...CHECKS, best: best(100), now: now(-1500) })).toBe('took');
+  });
+
+  it('يبقى المهم: مات في نقلة، وتهديد قطعة', () => {
+    const backRank = { ...CHECKS, fen: '6k1/5ppp/8/8/8/1q6/1P3PPP/R2QR1K1 w - - 0 25' };
+    expect(kindOf({ ...backRank, now: [{ mate: 1 }, 'e1e8'] })).toBe('mate-in-one');
+    const threatened: Turn = {
+      fen: 'r1bqkbnr/1pp2ppp/p1np4/4p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R w KQkq - 0 5',
+      yours: 'e1g1',
+      best: [cp(-1000), 'e1g1 g8f6'],
+      reply: [cp(1000), 'g8f6 c2c3'],
+      his: 'b7b5',
+      now: [cp(-1000), 'c4d5 g8e7'],
+      ifPass: [cp(1900), 'b5c4 d3c4 f8e7 b1c3'],
+    };
+    // الفرصة 2%، ولا يمكن أن تنقص 10%: التهديد غير مؤكد، فيسكت
+    expect(kindOf(threatened)).toBeNull();
+    expect(kindOf({ ...threatened, best: [cp(1000), 'e1g1 g8f6'], now: [cp(1000), 'c4d5 g8e7'], ifPass: [cp(-300), 'b5c4 d3c4 f8e7 b1c3'] })).toBe('threat');
+  });
+
+  it('كش عادي يسكت عنه أيضًا', () => {
+    const check: Turn = {
+      fen: '6k1/5pp1/7p/8/8/2q5/6PP/3RR1K1 w - - 0 25',
+      yours: 'h2h3',
+      best: [cp(1500), 'd1d8 g8h7'],
+      reply: [cp(-1500), 'c3c5 g1h1'],
+      his: 'c3c5',
+      now: [cp(1500), 'g1h1 g7g6'],
+    };
+    expect(kindOf(check)).toBeNull();
+    expect(kindOf({ ...check, best: [cp(300), 'd1d8 g8h7'], now: [cp(300), 'g1h1 g7g6'] })).toBe('checked');
+  });
+});
+
 it('لا شيء مثبت: يسكت', () => {
   const silent: Turn = {
     fen: START,

@@ -4,7 +4,7 @@ import { DEV_SITE, SITE } from './urls';
 
 const WITH_BOARD = [
   ['/play/free', SITE],
-  ['/play/training', DEV_SITE],
+  ['/play/training', SITE],
   ['/dev/review', DEV_SITE],
   ['/test', DEV_SITE],
 ] as const;
@@ -49,6 +49,9 @@ for (const [path, site] of WITH_BOARD) {
 }
 
 test('الضغط المزدوج على الرقعة ما يكبّر الصفحة', async ({ page }) => {
-  await openScreen(page, '/play/training', DEV_SITE);
+  // رقعة للعرض فقط، ورقعة اللعب: السحب عليها لا يمرر أيضًا
+  await openScreen(page, '/dev/review', DEV_SITE);
   await expect(page.locator('.board')).toHaveCSS('touch-action', 'manipulation');
+  await openScreen(page, '/play/training');
+  await expect(page.locator('.board')).toHaveCSS('touch-action', 'none');
 });

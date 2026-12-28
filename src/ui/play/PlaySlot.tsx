@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { moveCountText, outcomeText } from '../../coach/outcome';
 import { MODES } from '../../data/modes';
+import type { PlayMode } from '../../data/records';
 import { PROMOTION_PIECES, type Color } from '../../engine/game';
 import type { MatchView } from '../../engine/match';
 import { Piece } from '../board/Piece';
@@ -13,11 +14,14 @@ import type { PlayerMove } from './usePlayerMove';
 import './play-slot.css';
 
 interface PlaySlotProps {
+  mode: PlayMode;
   view: MatchView;
   move: PlayerMove;
   playerColor: Color;
   onRetry: () => void;
   onSeeResult: () => void;
+  /** إذا لا يوجد شيء ينتظر اللاعب */
+  idle: ReactNode;
 }
 
 /** سطران من النص وزر بجانبهما. */
@@ -49,15 +53,15 @@ export function PromotionChoices({ move, color }: { move: PlayerMove; color: Col
 
 /**
  * المكان الواحد تحت الرقعة: النتيجة، أو الترقية، أو التأكيد، أو فشل الخصم، أو التحميل،
- * أو تنبيه الحفظ، أو الجملة العادية. لا يظهر شيء منها فوق الرقعة، والرقعة لا تتحرك بينها.
+ * أو ما يخص الوضع (idle). لا يظهر شيء منها فوق الرقعة، والرقعة لا تتحرك بينها.
  */
-export function PlaySlot({ view, move, playerColor, onRetry, onSeeResult }: PlaySlotProps) {
-  const { saveFailed } = useSavedData();
+export function PlaySlot(props: PlaySlotProps) {
+  const { mode, view, move, playerColor, onRetry, onSeeResult, idle } = props;
   if (view.outcome) {
     return (
       <Notice
         title={outcomeText(view.outcome, playerColor)}
-        note={`${moveCountText(view.position.sans.length)}، ${MODES.free.name}`}
+        note={`${moveCountText(view.position.sans.length)}، ${MODES[mode].name}`}
       >
         <Button look="primary" onClick={onSeeResult}>
           شوف النتيجة
@@ -97,12 +101,16 @@ export function PlaySlot({ view, move, playerColor, onRetry, onSeeResult }: Play
       </div>
     );
   }
-  if (saveFailed) {
-    return (
-      <div className="page-end play-slot">
-        <SaveWarning />
-      </div>
-    );
-  }
-  return <p className="page-end quiet-note">{MODES.free.note}</p>;
+  return idle;
+}
+
+/** اللعب الحر: تنبيه الحفظ، أو الجملة العادية. */
+export function QuietSlot() {
+  const { saveFailed } = useSavedData();
+  if (!saveFailed) return <p className="page-end quiet-note">{MODES.free.note}</p>;
+  return (
+    <div className="page-end play-slot">
+      <SaveWarning />
+    </div>
+  );
 }

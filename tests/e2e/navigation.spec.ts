@@ -12,7 +12,7 @@ const expectPath = (page: Page, path: string) =>
 test('كل شاشة لعب لها عنوانها، و«خروج» يرجع للرئيسية', async ({ page }) => {
   for (const [path, title, site] of [
     ['/play/free', 'لعب حر', SITE],
-    ['/play/training', 'تدريب: حماية القطع', DEV_SITE],
+    ['/play/training', 'تدريب: حماية القطع', SITE],
     ['/play/rated', 'مصنفة', DEV_SITE],
     ['/test', 'اختبار المستوى', DEV_SITE],
   ] as const) {
@@ -25,16 +25,18 @@ test('كل شاشة لعب لها عنوانها، و«خروج» يرجع لل�
   }
 });
 
-test('الرئيسية: الحر هو الأساسي والتدريب والمصنفة معطّلان، والمدربين والإعدادات', async ({
+test('الرئيسية: التدريب هو الأساسي والمصنفة معطّلة، والمدربين والإعدادات', async ({
   page,
 }) => {
   await openScreen(page, '/');
-  const free = page.getByRole('button', { name: /^لعب حر/ });
-  await expect(free).toHaveClass(/choice--primary/);
+  const training = page.getByRole('button', { name: /^تدريب/ });
+  await expect(training).toHaveClass(/choice--primary/);
   await expect(page.locator('.choice--primary')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: /^تدريب/ })).toBeDisabled();
   await expect(page.getByRole('button', { name: /^مصنفة/ })).toBeDisabled();
-  await free.click();
+  await training.click();
+  await expectPath(page, '/play/training');
+  await press(page, 'خروج');
+  await press(page, /^لعب حر/);
   await expectPath(page, '/play/free');
   await press(page, 'خروج');
   await press(page, 'غيّر');
@@ -44,22 +46,6 @@ test('الرئيسية: الحر هو الأساسي والتدريب والمص
   await expectPath(page, '/settings');
   await press(page, 'رجوع');
   await expectPath(page, '/');
-});
-
-test('التدريب: «ليش؟» و«وش أسوي؟»، والإعدادات ترجع لنفس الحالة', async ({ page }) => {
-  await openScreen(page, '/play/training', DEV_SITE);
-  await expect(page.getByText('لعبت البيدق لسبب. وش أهدد الحين؟')).toBeVisible();
-  await expect(page.locator('.square--focus')).toHaveCount(0);
-
-  await press(page, 'ليش؟');
-  await expect(page.getByText('وين تحطه عشان يكون آمن؟')).toBeVisible();
-  await expect(page.locator('.square--focus')).toHaveAttribute('data-square', 'c4');
-
-  await press(page, 'وش أسوي؟');
-  await expect(page.getByText('أي قطعة نايمة؟', { exact: true })).toBeVisible();
-  await press(page, 'الإعدادات');
-  await press(page, 'رجوع');
-  await expect(page.getByText('أي قطعة نايمة؟', { exact: true })).toBeVisible();
 });
 
 test('المصنفة لها جملتها الخاصة', async ({ page }) => {
@@ -137,6 +123,10 @@ test('الإعدادات: المفاتيح وعدد التوقفات، والأ�
   await confirm.click();
   await expect(confirm).not.toBeChecked();
   await page.getByRole('combobox', { name: 'توقفات المدرب' }).selectOption('مرتين');
+  const words = page.getByRole('combobox', { name: 'كلام المدرب' });
+  await expect(words).toHaveValue('chatty');
+  await words.selectOption('هادي');
+  await expect(words).toHaveValue('calm');
 
   await press(page, 'رجوع');
   await press(page, /^لعب حر/);

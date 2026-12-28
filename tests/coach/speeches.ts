@@ -5,6 +5,7 @@ import {
   MATE_HINT,
   THINK_WORDS,
   THREAT_WORDS,
+  TRAINING_WORDS,
   type Speech,
 } from '../../src/coach/abuSaleh';
 import type { HisMove } from '../../src/coach/findings';
@@ -58,6 +59,9 @@ export function allSpeeches(): Speech[] {
     THINK_WORDS.wrongPlace(),
     MATE_HINT,
     BEFORE_FIRST_MOVE,
+    TRAINING_WORDS.greet(true),
+    TRAINING_WORDS.greet(false),
+    ...Object.values(TRAINING_WORDS).filter((words) => typeof words !== 'function'),
   ];
   return [...new Map(speeches.map((speech) => [speech.text, speech])).values()];
 }

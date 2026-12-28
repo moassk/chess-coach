@@ -1,11 +1,23 @@
 import { COACHES, type CoachId } from '../coach/coaches';
 import { STRENGTH } from '../coach/strength';
+import type { Question, TrainingLog } from '../coach/trainer';
+import type { Stop } from '../coach/stops';
 import { Game, otherColor, type EndReason, type Outcome } from '../engine/game';
-import { DEFAULT_CHOICES, type Choices, type GameRecord } from './records';
+import {
+  DEFAULT_CHOICES,
+  PLAY_MODES,
+  type Choices,
+  type GameRecord,
+  type PlayMode,
+  type Settings,
+} from './records';
 
 const APP = 'chess-coach';
-/** يزيد فقط إذا تغيّر شكل الملف بما لا تفهمه النسخ القديمة. */
-const VERSION = 1;
+/**
+ * يزيد فقط إذا تغيّر شكل الملف بما لا تفهمه النسخ القديمة.
+ * 2: مباريات التدريب وسجل توقفاتها. الإصدار 1 يُقرأ كما هو.
+ */
+const VERSION = 2;
 
 export interface Backup {
   games: GameRecord[];
@@ -80,19 +92,44 @@ function checkPlayed({ moves, outcome, playerColor }: GameRecord): void {
   }
 }
 
+const isCount = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+
+/** توقفات المدرب وأسئلته. أرقامها أرقام نقلات اللاعب. */
+function readTraining(value: unknown): TrainingLog {
+  check(isObject(value), 'سجل التدريب');
+  const { stops, questions } = value;
+  check(Array.isArray(stops) && Array.isArray(questions), 'سجل التدريب');
+  return {
+    stops: stops.map((stop: unknown): Stop => {
+      check(isObject(stop) && isCount(stop.n), 'التوقف');
+      const { kind, n, returned } = stop;
+      check(kind === 'threat' || kind === 'loss', 'نوع التوقف');
+      check(Array.isArray(returned) && returned.every((move) => typeof move === 'string'), 'التوقف');
+      return { kind, n: n as number, returned };
+    }),
+    questions: questions.map((question: unknown): Question => {
+      check(isObject(question) && isCount(question.n) && isCount(question.wrongTaps), 'السؤال');
+      const { n, right, wrongTaps } = question;
+      check(typeof right === 'boolean', 'جواب السؤال');
+      return { n: n as number, right, wrongTaps: wrongTaps as number };
+    }),
+  };
+}
+
 function readGame(value: unknown): GameRecord {
   check(isObject(value), 'المباراة');
   const { id, startedAt, savedAt, mode, coachId, strength, playerColor, moves } = value;
   check(typeof id === 'string' && id.length > 0 && id.length <= 100, 'المعرّف');
   check(isTime(startedAt) && isTime(savedAt), 'الوقت');
-  check(mode === 'free', 'الوضع');
+  check(PLAY_MODES.includes(mode as PlayMode), 'الوضع');
   check(isCoach(coachId), 'المدرب');
   check(isStrength(strength), 'القوة');
   check(playerColor === 'w' || playerColor === 'b', 'اللون');
   check(Array.isArray(moves) && moves.every((move) => typeof move === 'string'), 'النقلات');
   const outcome = readOutcome(value.outcome);
-  const base = { id, startedAt, savedAt, mode, coachId, strength, playerColor } as const;
-  const game: GameRecord = { ...base, moves, outcome };
+  const base = { id, startedAt, savedAt, coachId, strength, playerColor } as const;
+  const training = mode === 'training' ? { training: readTraining(value.training) } : {};
+  const game: GameRecord = { ...base, mode: mode as PlayMode, moves, outcome, ...training };
   checkPlayed(game);
   return game;
 }
@@ -106,9 +143,12 @@ function readChoices(value: unknown): Choices {
     check(isCoach(coach) && isStrength(strength), 'قوة المدرب');
   }
   check(isObject(settings), 'الإعدادات');
+  // الإصدار 1 بدون coachStyle
   const { coachStops, confirmMove, coordinates } = settings;
+  const coachStyle = settings.coachStyle ?? DEFAULT_CHOICES.settings.coachStyle;
   check(
     [1, 2, 3, 4].includes(coachStops as number) &&
+      (coachStyle === 'calm' || coachStyle === 'chatty') &&
       typeof confirmMove === 'boolean' &&
       typeof coordinates === 'boolean',
     'الإعدادات',
@@ -117,7 +157,7 @@ function readChoices(value: unknown): Choices {
     ...DEFAULT_CHOICES,
     coachId,
     strengths: strengths as Choices['strengths'],
-    settings: { coachStops: coachStops as number, confirmMove, coordinates } as Choices['settings'],
+    settings: { coachStops, coachStyle, confirmMove, coordinates } as Settings,
     welcomed: welcomed === true,
   };
 }

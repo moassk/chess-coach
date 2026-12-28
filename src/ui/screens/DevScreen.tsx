@@ -8,6 +8,7 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
     items: [
       ['أول دخول', '/welcome'],
       ['الرئيسية', '/'],
+      ['تدريب', '/play/training'],
       ['لعب حر', '/play/free'],
       ['نهاية آخر مباراة', '/result'],
       ['تحليل آخر مباراة', '/review'],
@@ -22,14 +23,6 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
       ['نهاية مباراة المثال', '/dev/result'],
       ['اختبار المستوى', '/test'],
       ['مصنفة', '/play/rated'],
-    ],
-  },
-  {
-    title: 'التدريب',
-    items: [
-      ['سؤال المدرب', '/play/training'],
-      ['بعد «ليش؟»', '/play/training?state=why'],
-      ['بعد «وش أسوي؟»', '/play/training?state=think'],
     ],
   },
   {

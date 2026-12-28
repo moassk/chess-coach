@@ -1,6 +1,12 @@
 import type { CoachId } from '../coach/coaches';
+import type { Chattiness } from '../coach/comment';
+import type { TrainingLog } from '../coach/trainer';
 import type { Color, Outcome } from '../engine/game';
 import type { PositionLines } from '../engine/stockfish/lines';
+
+/** الأوضاع التي تُلعب الآن. المصنفة في الخطوة 7. */
+export type PlayMode = 'free' | 'training';
+export const PLAY_MODES: readonly PlayMode[] = ['free', 'training'];
 
 /** سجل مباراة واحدة. كل ما بعده (النقاط والخطة والتحليل) يُحسب من هذه السجلات. */
 export interface GameRecord {
@@ -9,7 +15,7 @@ export interface GameRecord {
   /** وقت البداية وآخر حفظ، بصيغة ISO */
   startedAt: string;
   savedAt: string;
-  mode: 'free';
+  mode: PlayMode;
   coachId: CoachId;
   strength: number;
   playerColor: Color;
@@ -17,6 +23,8 @@ export interface GameRecord {
   moves: readonly string[];
   /** النتيجة وسببها. null يعني أن المباراة لم تنتهِ */
   outcome: Outcome | null;
+  /** في التدريب فقط: توقفات المدرب، وكل سؤال وجوابه */
+  training?: TrainingLog;
 }
 
 /**
@@ -33,6 +41,8 @@ export interface AnalysisRecord {
 
 export interface Settings {
   coachStops: number;
+  /** «هادي» يعلّق على المهم فقط */
+  coachStyle: Chattiness;
   confirmMove: boolean;
   coordinates: boolean;
 }
@@ -50,6 +60,6 @@ export interface Choices {
 export const DEFAULT_CHOICES: Choices = {
   coachId: 'abu-saleh',
   strengths: {},
-  settings: { coachStops: 4, confirmMove: true, coordinates: true },
+  settings: { coachStops: 4, coachStyle: 'chatty', confirmMove: true, coordinates: true },
   welcomed: false,
 };

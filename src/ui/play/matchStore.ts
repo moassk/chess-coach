@@ -1,0 +1,147 @@
+import type { CoachId } from '../../coach/coaches';
+import { EMPTY_LOG, Trainer } from '../../coach/trainer';
+import type { Analyses } from '../../data/analyses';
+import type { LocalData } from '../../data/localData';
+import { player } from '../../data/player';
+import type { GameRecord, PlayMode } from '../../data/records';
+import { MaiaOpponent } from '../../engine/maia/opponent';
+import { Match, type Opponent } from '../../engine/match';
+import { PriorityOpponent } from '../../engine/priority';
+
+export interface MatchSession {
+  id: string;
+  mode: PlayMode;
+  match: Match;
+  coachId: CoachId;
+  /** في التدريب فقط. اللعب الحر بلا مدرب أصلًا، فلا يقدر يتكلم */
+  trainer: Trainer | null;
+}
+
+interface NewMatch {
+  mode: PlayMode;
+  coachId: CoachId;
+  strength: number;
+}
+
+type GameStart = Omit<GameRecord, 'savedAt' | 'outcome'>;
+
+/** randomUUID تحتاج https. على http من الواي فاي (التطوير) نبنيه من أرقام عشوائية. */
+function newId(): string {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** المباراة المفتوحة. كل نقلة فيها تنحفظ، فإغلاق التطبيق لا يضيّعها. */
+export class MatchStore {
+  /** واحد لكل المباريات. رده قبل أي تحليل */
+  readonly #opponent: Opponent;
+  readonly #data: LocalData;
+  readonly #analyses: Analyses;
+  readonly #onChange: (session: MatchSession | null) => void;
+  #current: MatchSession | null = null;
+
+  constructor(
+    data: LocalData,
+    analyses: Analyses,
+    onChange: (session: MatchSession | null) => void,
+  ) {
+    this.#data = data;
+    this.#analyses = analyses;
+    this.#opponent = new PriorityOpponent(new MaiaOpponent(), analyses.hold);
+    this.#onChange = onChange;
+  }
+
+  /** يكمل مباراة هذا الوضع المفتوحة، أو المحفوظة الناقصة، أو يبدأ وحدة. */
+  open(options: NewMatch): void {
+    if (this.#current?.mode === options.mode) return;
+    this.leave();
+    const unfinished = this.#data.snapshot.unfinished[options.mode];
+    if (unfinished) this.#start(unfinished);
+    else this.startNew(options);
+  }
+
+  startNew({ mode, coachId, strength }: NewMatch): void {
+    this.leave();
+    this.#start({
+      id: newId(),
+      startedAt: new Date().toISOString(),
+      mode,
+      coachId,
+      strength,
+      playerColor: this.#data.nextColor(mode),
+      moves: [],
+    });
+  }
+
+  /** يغلق المباراة المفتوحة، وتبقى محفوظة. */
+  leave(): void {
+    if (!this.#current) return;
+    this.#current.match.abandon();
+    this.#current.trainer?.close();
+    this.#analyses.leave(this.#current.id);
+    this.#set(null);
+  }
+
+  #start(game: GameStart): void {
+    const { id, startedAt, mode, coachId, strength, playerColor, moves } = game;
+    const trainer = mode === 'training' ? this.#trainerFor(game) : null;
+    const match = new Match({
+      playerColor,
+      strength,
+      moves,
+      playerPoints: player.points,
+      opponent: this.#opponent,
+      ...(trainer ? { referee: trainer.judge } : {}),
+    });
+
+    let saved = { moves, outcome: match.view.outcome, log: trainer?.log };
+    const save = () => {
+      const { moves: played, outcome, position } = match.view;
+      const log = trainer?.log;
+      const gameChanged = played !== saved.moves || outcome !== saved.outcome;
+      if (!gameChanged && log === saved.log) return;
+      // جمود ينتظر قرار المدرب: لو حُفظ الآن وأُغلق التطبيق لصارت مباراة منتهية بلا نتيجة
+      if (position.outcome && !outcome) return this.#analyze(id, played, false);
+      saved = { moves: played, outcome, log };
+      const savedAt = new Date().toISOString();
+      const base = { id, startedAt, savedAt, mode, coachId, strength, playerColor };
+      const training = log ? { training: log } : {};
+      this.#data.saveGame({ ...base, moves: played, outcome, ...training });
+      if (gameChanged) this.#analyze(id, played, outcome !== null);
+    };
+    match.subscribe(save);
+    // مباراة محفوظة ناقصة: نلحق ما فات من تحليلها
+    if (moves.length > 0) this.#analyze(id, moves, match.view.outcome !== null);
+    if (trainer) {
+      // بعد save، لأن المدرب يسأل عن الموقف والتحليل لازم يعرف النقلة قبله
+      match.subscribe(() => trainer.follow());
+      trainer.subscribe(save);
+      trainer.attach(match);
+    }
+    this.#set({ id, mode, match, coachId, trainer });
+    match.start();
+  }
+
+  #trainerFor({ playerColor, training }: GameStart): Trainer {
+    const settings = () => this.#data.snapshot.choices.settings;
+    return new Trainer({
+      playerColor,
+      engine: this.#analyses,
+      limit: () => settings().coachStops,
+      style: () => settings().coachStyle,
+      log: training ?? EMPTY_LOG,
+    });
+  }
+
+  /** بصمت أثناء اللعب. الشاشات تقرأه بعد النهاية فقط. */
+  #analyze(id: string, moves: readonly string[], over: boolean): void {
+    if (over) this.#analyses.finish({ id, moves });
+    else this.#analyses.follow(id, moves);
+  }
+
+  #set(session: MatchSession | null): void {
+    this.#current = session;
+    this.#onChange(session);
+  }
+}

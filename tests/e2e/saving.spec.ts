@@ -114,7 +114,6 @@ test.describe('المباراة', () => {
     await button(page, 'خروج').click();
     const resume = page.getByRole('button', { name: /^كمّل مباراتك/ });
     await expect(resume).toContainText('ضد أبو صالح، نقلتين');
-    await expect(resume).toHaveClass(/choice--primary/);
     await page.screenshot({ path: `screenshots/${info.project.name}/save-resume.png` });
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
     expect(errors).toEqual([]);

@@ -168,8 +168,15 @@ export class Match {
     const { position } = this.#game;
     const { outcome } = position;
     const thinking = !outcome && position.turn !== this.playerColor;
+    const calm = { failed: false, stopped: false };
     this.#hiddenReply = null;
-    this.#update({ position, moves, outcome, thinking, failed: false, stopped: false });
+    // جمود بنقلتك: المدرب قد يرجّعها قبل أن تنتهي المباراة
+    if (this.#options.referee && outcome?.reason === 'stalemate' && position.turn !== this.playerColor) {
+      this.#update({ position, moves, outcome: null, thinking: true, ...calm });
+      void this.#askBeforeEnd(outcome);
+      return;
+    }
+    this.#update({ position, moves, outcome, thinking, ...calm });
     if (thinking) void this.#askOpponent(position.fen);
   }
 
@@ -191,6 +198,15 @@ export class Match {
     } catch {
       if (turn === this.#turn) this.#update({ thinking: false, failed: true, download: null });
     }
+  }
+
+  async #askBeforeEnd(outcome: Outcome): Promise<void> {
+    this.#turn += 1;
+    const turn = this.#turn;
+    const late = wait(MINIMUM_REPLY_MS).then(coachIsLate);
+    const stop = await Promise.race([this.#askReferee() ?? false, late]);
+    if (turn !== this.#turn) return;
+    this.#update(stop ? { thinking: false, stopped: true } : { thinking: false, outcome });
   }
 
   /** null بدون مدرب، أو إذا بدأ الخصم المباراة. خطأ المدرب لا يوقف اللعب. */

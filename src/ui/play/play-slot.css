@@ -23,7 +23,8 @@
   color: var(--text-muted);
 }
 
-.play-slot--confirm {
+.play-slot--confirm,
+.play-slot--leave {
   display: grid;
   grid-template-columns: 1.7fr 1fr;
   gap: calc(10 * var(--u));

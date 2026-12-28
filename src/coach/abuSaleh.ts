@@ -192,6 +192,18 @@ export const THREAT_WORDS = {
 };
 
 export const TRY_ANOTHER = 'جرّب غيرها.';
+/** كلام لا يتعلق بنقلة: البداية، والدور بلا تعليق، والتراجع، والنهاية. */
+export const TRAINING_WORDS = {
+  greet: (youStart: boolean): Speech => ({
+    text: youStart ? 'ابدأ أنت. خذ وقتك في كل نقلة.' : 'أنا أبدأ. طالع نقلتي قبل ما ترد.',
+  }),
+  resume: { text: 'رجعنا نكمل. طالع الرقعة قبل ما تلعب.' },
+  yourTurn: { text: 'دورك.' },
+  undone: { text: 'رجعنا نقلة. خذ وقتك.' },
+  over: { text: 'انتهت المباراة. نراجعها في التحليل.' },
+  /** المحرك لا يعمل، فلا نعرف شيئًا مثبتًا */
+  blind: { text: 'ما أقدر أحلّل الحين. كمّل لعبك.' },
+} satisfies Record<string, Speech | ((youStart: boolean) => Speech)>;
 export const MATE_HINT: Speech = { text: 'عندك كش مات في نقلة وحدة. جرّب كل كش بعينك.' };
 export const BEFORE_FIRST_MOVE: Speech = { text: 'العب أول نقلة، وبعدها أقول لك ليش لعبت.' };
 

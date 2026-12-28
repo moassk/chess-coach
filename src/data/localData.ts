@@ -1,14 +1,14 @@
 import { Game, otherColor, type Color } from '../engine/game';
 import { continues, type Backup } from './backup';
 import type { Database, SavedData } from './database';
-import { DEFAULT_CHOICES, type Choices, type GameRecord } from './records';
+import { DEFAULT_CHOICES, type Choices, type GameRecord, type PlayMode } from './records';
 
 export interface DataSnapshot {
   choices: Choices;
   /** من الأقدم إلى الأحدث */
   games: readonly GameRecord[];
-  /** المباراة اللي ما اكتملت، ويكملها زر «كمّل مباراتك» */
-  unfinished: GameRecord | null;
+  /** المباراة التي لم تكتمل في كل وضع، ويكملها زر الوضع في الرئيسية */
+  unfinished: Readonly<Record<PlayMode, GameRecord | null>>;
   /** آخر مباراة اكتملت، وتعرضها شاشة النهاية */
   lastFinished: GameRecord | null;
   /** فيه شي ما انحفظ على الجهاز */
@@ -138,9 +138,9 @@ export class LocalData {
     this.#save();
   }
 
-  /** أول مباراة بالأبيض، ثم عكس لون آخر مباراة. */
-  nextColor(): Color {
-    const last = this.#snapshot.games[this.#snapshot.games.length - 1];
+  /** أول مباراة في كل وضع بالأبيض، ثم عكس لون آخر مباراة فيه. */
+  nextColor(mode: PlayMode): Color {
+    const last = this.#snapshot.games.findLast((game) => game.mode === mode);
     return last ? otherColor(last.playerColor) : 'w';
   }
 
@@ -220,10 +220,13 @@ export class LocalData {
 
   #read(): DataSnapshot {
     const games = [...this.#games.values()].sort(byStart);
+    const unfinishedIn = (mode: PlayMode) =>
+      games.findLast((game) => game.mode === mode && !game.outcome && !this.#broken.has(game.id)) ??
+      null;
     return {
       choices: this.#choices,
       games,
-      unfinished: games.findLast(({ id, outcome }) => !outcome && !this.#broken.has(id)) ?? null,
+      unfinished: { free: unfinishedIn('free'), training: unfinishedIn('training') },
       lastFinished: games.findLast(({ outcome }) => outcome !== null) ?? null,
       saveFailed: this.#saveFailed,
     };

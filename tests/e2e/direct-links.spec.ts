@@ -41,7 +41,6 @@ test('كل شاشة منشورة تنفتح برابطها المباشر، وب
 
 test('الشاشات التجريبية غير منشورة: روابطها ترجع للرئيسية', async ({ page }) => {
   const hidden = [
-    '/play/training',
     '/play/rated',
     '/test',
     '/dev',

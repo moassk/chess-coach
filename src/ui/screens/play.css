@@ -2,20 +2,6 @@
   flex: none;
 }
 
-/* المدرب وكلامه */
-.coach-talk {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: calc(12 * var(--u));
-  row-gap: calc(6 * var(--u));
-  align-items: start;
-  padding: calc(8 * var(--u)) var(--page-x) calc(16 * var(--u));
-}
-
-.coach-talk .avatar {
-  grid-row: span 2;
-}
-
 .play-name {
   display: flex;
   align-items: baseline;
@@ -32,23 +18,6 @@
   color: var(--text-muted);
 }
 
-.speech {
-  padding: calc(12 * var(--u)) calc(14 * var(--u));
-  border-radius: calc(4 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u)) calc(16 * var(--u));
-  background: var(--surface);
-  font-size: calc(18 * var(--u));
-  line-height: 1.5;
-  font-weight: 500;
-}
-
-.speech-more {
-  margin-top: calc(4 * var(--u));
-  font-size: calc(15 * var(--u));
-  line-height: 1.6;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
 .player-row {
   display: flex;
   align-items: center;
@@ -59,80 +28,6 @@
 .player-row-note {
   font-size: calc(14 * var(--u));
   color: var(--text-muted);
-}
-
-.play-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: calc(10 * var(--u));
-}
-
-.play-actions .button--surface {
-  font-weight: 600;
-}
-
-/* خطوات «وش أسوي؟» */
-.steps {
-  display: flex;
-  flex-direction: column;
-  gap: calc(9 * var(--u));
-  margin: calc(14 * var(--u)) var(--page-x) 0;
-  padding: 0;
-  list-style: none;
-}
-
-.step {
-  display: flex;
-  align-items: center;
-  gap: calc(10 * var(--u));
-  font-size: calc(15 * var(--u));
-  color: var(--text-muted);
-}
-
-.step-number {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: calc(24 * var(--u));
-  height: calc(24 * var(--u));
-  border-radius: 50%;
-  background: var(--surface-2);
-  color: var(--text);
-  font-size: calc(13 * var(--u));
-  font-weight: 700;
-}
-
-.step--done .step-number {
-  background: var(--progress);
-  color: var(--text-on-light);
-}
-
-.step--current {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.step--current .step-number,
-.step-count {
-  background: var(--accent);
-  color: var(--text-on-light);
-}
-
-.step-count {
-  display: none;
-  flex: none;
-  padding: 1px calc(10 * var(--u));
-  border-radius: calc(12 * var(--u));
-  font-size: calc(14 * var(--u));
-  font-weight: 700;
-}
-
-.step-question {
-  flex: 1;
-}
-
-.step-answer {
-  font-size: calc(14 * var(--u));
 }
 
 /* اللعب الحر والمصنفة */
@@ -186,13 +81,6 @@
   color: var(--text-muted);
 }
 
-/* في «وش أسوي؟» على الجوال الخطوات مكان سطر «أنت» */
-@media (max-width: 999.98px) {
-  .play--think .player-row {
-    display: none;
-  }
-}
-
 @media (min-width: 1000px) {
   .play {
     grid-template:
@@ -201,18 +89,6 @@
       'actions board' auto
       'middle board' 1fr
       'you board' auto / minmax(0, 1fr) var(--desktop-board);
-  }
-
-  .coach-talk {
-    grid-area: coach;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    row-gap: calc(20 * var(--u));
-    padding: 0 0 calc(20 * var(--u));
-  }
-
-  .coach-talk .avatar {
-    grid-row: auto;
   }
 
   .play .avatar {
@@ -232,30 +108,6 @@
 
   .play .play-name-points {
     font-size: calc(15 * var(--u));
-  }
-
-  .speech {
-    grid-column: 1 / -1;
-    padding: calc(18 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(4 * var(--u)) calc(18 * var(--u)) calc(18 * var(--u)) calc(18 * var(--u));
-    font-size: calc(20 * var(--u));
-    line-height: 1.55;
-  }
-
-  .speech-more {
-    margin-top: calc(8 * var(--u));
-    font-size: calc(16 * var(--u));
-  }
-
-  .play-actions .button {
-    font-size: calc(17 * var(--u));
-    font-weight: 700;
-  }
-
-  .steps {
-    grid-area: middle;
-    align-self: start;
-    margin: calc(20 * var(--u)) 0 0;
   }
 
   /*

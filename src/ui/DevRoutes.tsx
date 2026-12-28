@@ -4,14 +4,12 @@ import { HomeScreen } from './screens/HomeScreen';
 import { PlacementScreen } from './screens/PlacementScreen';
 import { RatedScreen } from './screens/RatedScreen';
 import { SampleResultScreen, SampleReviewScreen } from './screens/SampleScreens';
-import { TrainingScreen } from './screens/TrainingScreen';
 
 /** شاشات ببيانات تجريبية، في وضع التطوير فقط. كل واحدة تنتقل إلى ROUTES في خطوتها. */
 const DEV_SCREENS: Record<string, ReactNode> = {
   '/dev': <DevScreen />,
   '/dev/result': <SampleResultScreen />,
   '/dev/review': <SampleReviewScreen />,
-  '/play/training': <TrainingScreen />,
   '/play/rated': <RatedScreen />,
   '/test': <PlacementScreen />,
 };

@@ -1,17 +1,16 @@
-import { analysesOf } from '../games';
-import { expect, savedState, test } from './fixtures';
+import { expect, test } from './fixtures';
 import { openScreen } from './inspect';
-import { SCREENS, siteOf } from './screens';
+import { openCase, SCREENS, stateOf } from './screens';
 import { DEV_SITE } from './urls';
 
 /** على الجوال: الرقعة كاملة وأزرار الأسفل معًا بدون تمرير. */
 for (const screen of SCREENS.filter(({ fits }) => fits)) {
-  const { name, path, games } = screen;
+  const { name } = screen;
   test.describe(name, () => {
-    test.use({ storageState: savedState({ welcomed: true }, games, analysesOf(games)) });
+    test.use({ storageState: stateOf(screen) });
     test('بدون تمرير، والرقعة بعرض الشاشة', async ({ page, viewport }) => {
       if (!viewport) throw new Error('بدون مقاس');
-      await openScreen(page, path, siteOf(screen));
+      await openCase(page, screen);
       const overflow = await page.locator('.fit').evaluate((fit) => ({
         fit: fit.scrollHeight - fit.clientHeight,
         page: document.documentElement.scrollHeight - innerHeight,
@@ -30,12 +29,8 @@ test('المقاس القصير يخفي الثانوي ويعرض العدّا�
 }) => {
   const short = viewport?.height === 664;
 
-  await openScreen(page, '/play/training', DEV_SITE);
+  await openScreen(page, '/play/training');
   await expect(page.locator('.recent-moves')).toBeVisible({ visible: !short });
-
-  await openScreen(page, '/play/training?state=think', DEV_SITE);
-  await expect(page.locator('.step:visible')).toHaveCount(short ? 1 : 4);
-  await expect(page.getByText('3 من 4')).toBeVisible({ visible: short });
 
   await openScreen(page, '/dev/review', DEV_SITE);
   await expect(page.locator('.moments')).toBeVisible({ visible: !short });

@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { EMPTY_LOG } from '../../src/coach/trainer';
 import { analysesOf, LONG_GAME, longGame, LOST, WON } from '../games';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
@@ -129,19 +130,19 @@ for (const viewport of WINDOWS) {
   test.describe(`${viewport.width}x${viewport.height}، شاشات الخطوات القادمة`, () => {
     test.use({ viewport });
 
-    test('التدريب: قائمة من 63 نقلة لا تمدّد الصفحة', async ({ page }) => {
-      for (const state of ['question', 'why']) {
-        await openScreen(page, `/play/training?state=${state}`, DEV_SITE);
-        // موقف التدريب ثابت بخمس نقلات، فنكرر صفوفه نفسها
-        await page.locator('.moves-table tbody').evaluate((body) => {
-          const originals = [...body.children];
-          for (let i = originals.length; i < 63; i += 1) {
-            body.append(originals[i % originals.length]?.cloneNode(true) ?? '');
-          }
-        });
+    test.describe('التدريب', () => {
+      const game = { ...longGame(63), mode: 'training' as const, training: EMPTY_LOG };
+      test.use({ storageState: savedState({ welcomed: true }, [game]) });
+      test('قائمة من 63 نقلة لا تمدّد الصفحة', async ({ page }) => {
+        await openScreen(page, '/play/training');
+        await expect(page.locator('.speech-text')).not.toBeEmpty();
         await expectFits(page);
         await expectLastMoveShown(page, 63);
-      }
+        // سؤال الخروج مكان الأزرار نفسه
+        await button(page, 'خروج').click();
+        await expect(button(page, 'أنهيها')).toBeVisible();
+        await expectFits(page);
+      });
     });
 
     test('التحليل: الجدول لا يمدّد الصفحة، والنقلة الحالية ظاهرة فيه', async ({ page }) => {

@@ -1,5 +1,9 @@
 import type { GameAnalyzer } from '../engine/analyzer';
-import { ANALYSIS_ENGINE, type PositionLines } from '../engine/stockfish/lines';
+import {
+  ANALYSIS_ENGINE,
+  type PositionLines,
+  type SearchLimit,
+} from '../engine/stockfish/lines';
 import type { AnalysisDatabase } from './database';
 import type { AnalysisRecord, GameRecord } from './records';
 
@@ -46,6 +50,16 @@ export class Analyses {
   /** مباراة جارية: تحليل صامت. */
   follow(id: string, moves: readonly string[]): void {
     this.#analyzer.follow(id, moves);
+  }
+
+  /** لمدرب التدريب فقط: موقف من المباراة الجارية. null إذا تغيّرت أو تعطل المحرك. */
+  position(ply: number): Promise<PositionLines | null> {
+    return this.#analyzer.position(ply);
+  }
+
+  /** لمدرب التدريب فقط: موقف خارج المباراة. */
+  probe(fen: string, limit?: SearchLimit): Promise<PositionLines | null> {
+    return this.#analyzer.probe(fen, limit);
   }
 
   /** انتهت الآن: ما بقي منها يكمل، ثم يُحفظ. */

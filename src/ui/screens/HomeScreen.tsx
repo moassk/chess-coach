@@ -23,7 +23,7 @@ export function HomeScreen() {
   const { coachId } = useAppState();
   const coach = COACHES[coachId];
   const modes = Object.values(MODES);
-  // الزر الأساسي هو أول وضع جاهز: الحر الآن، والتدريب من الخطوة 6
+  // الزر الأساسي هو أول وضع جاهز
   const main = modes.find((mode) => mode.ready);
   const gamesLeft = ratedGamesLeft(player.ratedGames);
   return (
@@ -53,16 +53,19 @@ export function HomeScreen() {
       </section>
       <SaveWarning />
       <div className="page-end home-modes">
-        {modes.map((mode) => (
-          <ChoiceButton
-            key={mode.path}
-            primary={mode === main}
-            disabled={!mode.ready}
-            title={mode === MODES.free && unfinished ? 'كمّل مباراتك' : mode.name}
-            note={mode === MODES.free && unfinished ? unfinishedNote(unfinished) : mode.homeLine}
-            onClick={() => navigate(mode.path)}
-          />
-        ))}
+        {modes.map((mode) => {
+          const game = 'resume' in mode ? unfinished[mode.id] : null;
+          return (
+            <ChoiceButton
+              key={mode.path}
+              primary={mode === main}
+              disabled={!mode.ready}
+              title={game && 'resume' in mode ? mode.resume : mode.name}
+              note={game ? unfinishedNote(game) : mode.homeLine}
+              onClick={() => navigate(mode.path)}
+            />
+          );
+        })}
       </div>
     </main>
   );

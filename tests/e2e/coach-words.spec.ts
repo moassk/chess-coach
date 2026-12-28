@@ -1,15 +1,14 @@
 import { allSpeeches } from '../coach/speeches';
 import { expect, test } from './fixtures';
 import { openScreen } from './inspect';
-import { DEV_SITE } from './urls';
 
-/** إلى أن تُبنى شاشة التدريب (الجزء 5) نقيس الجمل في مكانها على الشاشة التجريبية. */
+/** على شاشة التدريب نفسها، في مكان الكلام. */
 test('كل جمل أبو صالح سطران أو أقل، بلا قص', async ({ page }) => {
-  await openScreen(page, '/play/training', DEV_SITE);
+  await openScreen(page, '/play/training');
   await page.evaluate(() => document.fonts.ready.then(() => true));
   const texts = allSpeeches().map(({ text }) => text);
   expect(texts.length).toBeGreaterThan(300);
-  const bad = await page.locator('.speech p').evaluate((p, all) => {
+  const bad = await page.locator('.speech-text').evaluate((p, all) => {
     const problems: string[] = [];
     for (const text of all) {
       p.textContent = text;

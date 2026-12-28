@@ -26,6 +26,8 @@ export interface PlayerMove {
   /** «رجّعها» */
   takeBack: () => void;
   promote: (piece: PromotionPiece) => void;
+  /** يلغي القطعة المختارة والنقلة المنتظرة */
+  reset: () => void;
 }
 
 /** يحوّل الضغط والسحب إلى نقلات، ويعرض النقلة قبل تأكيدها. */
@@ -39,6 +41,12 @@ export function usePlayerMove(
   const [pending, setPending] = useState<PendingMove | null>(null);
   // نقلة ظهرت مكانها من قبل (سحب أو تأكيد أو رجوع)، فلا تنزلق مرة ثانية
   const [settledPly, setSettledPly] = useState(position.sans.length);
+  const [seenPly, setSeenPly] = useState(position.sans.length);
+  if (seenPly !== position.sans.length) {
+    setSeenPly(position.sans.length);
+    // رجعت نقلات: آخر نقلة للخصم شفتها من قبل
+    if (position.sans.length < seenPly) setSettledPly(position.sans.length);
+  }
 
   const myTurn = !outcome && position.turn === match.playerColor;
   const movesFrom = (square: string) => position.legal.filter((move) => move.from === square);
@@ -111,6 +119,10 @@ export function usePlayerMove(
       if (pending && !pending.promotion) play(`${pending.from}${pending.to}`, true);
     },
     takeBack: () => setPending(null),
+    reset: () => {
+      setPending(null);
+      setSelected(null);
+    },
     promote: (piece) => {
       if (pending?.promotion) play(`${pending.from}${pending.to}${piece}`, true);
     },

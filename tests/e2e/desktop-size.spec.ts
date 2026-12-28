@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { analysesOf, WON } from '../games';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
-import { DEV_SITE, SITE } from './urls';
+import { SITE } from './urls';
 
 /** scale: كم يكبر كل شيء عن الصورة. board: عرض رقعة اللعب، وفي الصورة 660. */
 const WINDOWS = [
@@ -19,7 +19,7 @@ const WINDOWS = [
 /** full: رقعتها هي رقعة اللعب. النهاية رقعتها أصغر، وتكبر بالنسبة نفسها. */
 const SCREENS = [
   { name: 'اللعب', path: '/play/free', site: SITE, full: true, text: '.play-name-text' },
-  { name: 'التدريب', path: '/play/training?state=why', site: DEV_SITE, full: true, text: '.speech p' },
+  { name: 'التدريب', path: '/play/training', site: SITE, full: true, text: '.speech-text' },
   { name: 'النهاية', path: '/result', site: SITE, full: false, text: '.result-header h1' },
   { name: 'التحليل', path: '/review', site: SITE, full: true, text: '.verdict h2' },
 ];

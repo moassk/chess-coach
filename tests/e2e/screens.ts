@@ -1,5 +1,9 @@
+import type { Page } from '@playwright/test';
 import type { GameRecord } from '../../src/data/records';
-import { DRAWN, LOST, WON } from '../games';
+import { analysesOf, DRAWN, LOST, WON } from '../games';
+import { playMove, THREAT_MOVES, THREAT_SCRIPT, trainingGame } from '../training';
+import { savedState, setOpponent, type FakeOpponent } from './fixtures';
+import { openScreen } from './inspect';
 import { DEV_SITE, SITE } from './urls';
 
 /** كل شاشة وحالة لها صورة. الاسم هو اسم ملف الصورة في screenshots/. */
@@ -16,11 +20,26 @@ export interface ScreenCase {
   devOnly?: boolean;
   /** المباريات المحفوظة قبل فتحها، ومعها تحليلها */
   games?: GameRecord[];
+  opponent?: FakeOpponent;
+  /** بعد الفتح: يوصل الشاشة إلى حالتها */
+  prepare?: (page: Page) => Promise<void>;
 }
 
+/** يلعب 5.d3، والخصم يرد b5 ويسأل. */
+async function askThreat(page: Page): Promise<void> {
+  await playMove(page, 'd2d3');
+  await page.getByText('وش أهدد الحين؟').waitFor();
+}
+const TRAINING = {
+  path: '/play/training',
+  games: [trainingGame(THREAT_MOVES)],
+  opponent: THREAT_SCRIPT,
+  fits: true,
+};
+
 export const SCREENS: ScreenCase[] = [
-  { name: '01-training', path: '/play/training', devOnly: true, disabled: ['تراجع'], fits: true },
-  { name: '02-what-to-do', path: '/play/training?state=think', devOnly: true, disabled: ['تراجع'], fits: true },
+  { ...TRAINING, name: '01-training', disabled: ['وش أسوي؟'], prepare: askThreat },
+  { name: '01-training-start', path: '/play/training', disabled: ['وش أسوي؟', 'تراجع'], fits: true },
   { name: '03-free-play', path: '/play/free', disabled: [], fits: true },
   { name: '03-rated', path: '/play/rated', devOnly: true, disabled: ['استسلام'], fits: true },
   { name: '04-sample-result', path: '/dev/result', devOnly: true, disabled: [] },
@@ -47,7 +66,7 @@ export const SCREENS: ScreenCase[] = [
   { name: '05-review-all', path: '/dev/review?view=all', devOnly: true, disabled: [], fits: true },
   { name: '06-welcome', path: '/', disabled: ['اعرف مستواي'], firstVisit: true },
   { name: '07-placement', path: '/test', devOnly: true, disabled: ['ما أدري، التالي'] },
-  { name: '08-home', path: '/', disabled: ['تدريب', 'مصنفة'] },
+  { name: '08-home', path: '/', disabled: ['مصنفة'] },
   { name: '09-coaches', path: '/coaches', disabled: [] },
   {
     name: '10-settings',
@@ -55,7 +74,30 @@ export const SCREENS: ScreenCase[] = [
     disabled: [],
   },
   { name: 'speed', path: '/speed', disabled: [] },
-  { name: '11-training-why', path: '/play/training?state=why', devOnly: true, disabled: ['تراجع'], fits: true },
+  {
+    ...TRAINING,
+    name: '11-training-why',
+    disabled: ['وش أسوي؟'],
+    prepare: async (page) => {
+      await askThreat(page);
+      await page.getByRole('button', { name: 'ليش؟' }).click();
+      await page.locator('.square--focus').waitFor();
+    },
+  },
 ];
 
 export const siteOf = ({ devOnly }: ScreenCase) => (devOnly ? DEV_SITE : SITE);
+
+/** ما على الجهاز قبل فتح الشاشة. */
+export const stateOf = ({ firstVisit, games = [] }: ScreenCase) => {
+  // الناقصة بلا تحليل محفوظ
+  const finished = games.filter(({ outcome }) => outcome !== null);
+  return savedState(firstVisit ? null : { welcomed: true }, games, analysesOf(finished));
+};
+
+/** يفتح الشاشة ويوصلها إلى حالتها. */
+export async function openCase(page: Page, screen: ScreenCase): Promise<void> {
+  if (screen.opponent) await setOpponent(page, screen.opponent);
+  await openScreen(page, screen.path, siteOf(screen));
+  await screen.prepare?.(page);
+}

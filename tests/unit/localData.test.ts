@@ -60,11 +60,11 @@ describe('أول تشغيل والقراءة', () => {
     expect(data.snapshot).toEqual({
       choices: DEFAULT_CHOICES,
       games: [],
-      unfinished: null,
+      unfinished: { free: null, training: null },
       lastFinished: null,
       saveFailed: false,
     });
-    expect(data.nextColor()).toBe('w');
+    expect(data.nextColor('free')).toBe('w');
   });
 
   it('المباراة الناقصة ترجع، واللون عكس آخر مباراة', async () => {
@@ -73,15 +73,27 @@ describe('أول تشغيل والقراءة', () => {
     database.games.set('1', game('1', { outcome: lost }));
     const { data } = await open(database);
     expect(data.snapshot.games.map(({ id }) => id)).toEqual(['1', '2']);
-    expect(data.snapshot.unfinished?.id).toBe('2');
-    expect(data.nextColor()).toBe('w');
+    expect(data.snapshot.unfinished.free?.id).toBe('2');
+    expect(data.nextColor('free')).toBe('w');
+  });
+
+  it('مباراة ناقصة لكل وضع، وكل وضع يبدّل لونه وحده', async () => {
+    const { data } = await open();
+    data.saveGame(game('1'));
+    data.saveGame(game('2', { mode: 'training' }));
+    data.saveGame(game('3', { mode: 'training', playerColor: 'b' }));
+    expect(data.snapshot.unfinished.free?.id).toBe('1');
+    expect(data.snapshot.unfinished.training?.id).toBe('3');
+    expect([data.nextColor('free'), data.nextColor('training')]).toEqual(['b', 'w']);
+    data.saveGame(game('3', { mode: 'training', playerColor: 'b', outcome: lost }));
+    expect(data.snapshot.unfinished.free?.id).toBe('1');
   });
 
   it('سجل خربان لا يوقف التطبيق ولا يُحذف', async () => {
     const database = new FakeDatabase();
     database.games.set('1', game('1', { moves: ['e2e5'] }));
     const { data } = await open(database);
-    expect(data.snapshot.unfinished).toBeNull();
+    expect(data.snapshot.unfinished.free).toBeNull();
     expect(data.snapshot.games).toHaveLength(1);
   });
 
@@ -92,6 +104,7 @@ describe('أول تشغيل والقراءة', () => {
     expect(data.snapshot.choices).toMatchObject({ coachId: 'noura', welcomed: false, strengths: {} });
     expect(data.snapshot.choices.settings).toEqual({
       coachStops: 2,
+      coachStyle: 'chatty',
       confirmMove: true,
       coordinates: true,
     });
@@ -150,7 +163,7 @@ describe('الحفظ', () => {
     data.saveGame(game('1'));
     await data.settled();
     expect(data.snapshot.saveFailed).toBe(true);
-    expect(data.snapshot.unfinished?.id).toBe('1');
+    expect(data.snapshot.unfinished.free?.id).toBe('1');
 
     // نجاح حفظ الاختيارات وحدها ما يخفي فشل المباراة: الاثنان ينكتبان معًا
     database.broken = false;
@@ -198,7 +211,7 @@ describe('قاعدة معطّلة عند الفتح', () => {
     await data.settled();
     expect(database.choices).toMatchObject({ coachId: 'noura', welcomed: true });
     expect(database.choices).toMatchObject({ strengths: { noura: 1200 } });
-    expect(data.snapshot.unfinished?.id).toBe('1');
+    expect(data.snapshot.unfinished.free?.id).toBe('1');
     expect(data.snapshot.saveFailed).toBe(false);
   });
 

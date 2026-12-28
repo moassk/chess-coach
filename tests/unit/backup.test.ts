@@ -25,6 +25,18 @@ function problemOf(text: string): string {
   return 'accepted';
 }
 
+const TRAINED: GameRecord = {
+  ...UNFINISHED,
+  mode: 'training',
+  training: {
+    stops: [
+      { kind: 'threat', n: 4, returned: [] },
+      { kind: 'loss', n: 9, returned: ['e2e4', 'd2d4'] },
+    ],
+    questions: [{ n: 4, right: true, wrongTaps: 1 }],
+  },
+};
+
 const emptyDatabase = {
   readAll: async () => ({ games: [], choices: null }),
   write: async () => undefined,
@@ -67,7 +79,29 @@ describe('ملف النسخة', () => {
   });
 
   it('ملف من نسخة أحدث له رسالته', () => {
-    expect(problemOf(tamper((file) => (file.version = 2)))).toBe('newer');
+    expect(problemOf(tamper((file) => (file.version = 3)))).toBe('newer');
+  });
+
+  it('نسخة الإصدار 1 تُقرأ: مباريات حرة، بلا إعداد «كلام المدرب»', () => {
+    const old = tamper((file) => {
+      file.version = 1;
+      delete file.choices.settings.coachStyle;
+    });
+    expect(readBackup(old)).toEqual({ games: [WON, UNFINISHED], choices });
+  });
+
+  it('مباراة التدريب بتوقفاتها وأسئلتها: نفسها ذهابًا وإيابًا', () => {
+    expect(readBackup(fileOf([TRAINED]))).toEqual({ games: [TRAINED], choices });
+  });
+
+  it.each([
+    ['بلا سجل', (game: any) => delete game.training],
+    ['نوع توقف غير معروف', (game: any) => (game.training.stops[0].kind = 'x')],
+    ['رقم نقلة غلط', (game: any) => (game.training.stops[0].n = -1)],
+    ['سؤال بلا جواب', (game: any) => delete game.training.questions[0].right],
+    ['وضع غير معروف', (game: any) => (game.mode = 'rated')],
+  ])('يرفض سجل تدريب خربان: %s', (_, change) => {
+    expect(problemOf(tamper((file) => change(file.games[0]), [TRAINED]))).toBe('damaged');
   });
 });
 
@@ -101,11 +135,11 @@ describe('الاسترجاع', () => {
     const older = { ...UNFINISHED, moves: UNFINISHED.moves.slice(0, 8) };
     const data = await deviceWith([UNFINISHED]);
     expect(data.restore({ games: [older], choices })).toEqual({ added: 0, kept: 1 });
-    expect(data.snapshot.unfinished?.moves).toHaveLength(20);
+    expect(data.snapshot.unfinished.free?.moves).toHaveLength(20);
 
     const behind = await deviceWith([older]);
     expect(behind.restore({ games: [UNFINISHED], choices })).toEqual({ added: 1, kept: 0 });
-    expect(behind.snapshot.unfinished?.moves).toHaveLength(20);
+    expect(behind.snapshot.unfinished.free?.moves).toHaveLength(20);
     // نفس المعرّف بنقلات مختلفة: يبقى الموجود
     const other = { ...UNFINISHED, moves: DRAWN.moves, outcome: DRAWN.outcome };
     expect(behind.restore({ games: [other], choices })).toEqual({ added: 0, kept: 1 });

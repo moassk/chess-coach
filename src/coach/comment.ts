@@ -1,5 +1,6 @@
 import { Scene } from '../engine/scene';
 import type { PositionLines } from '../engine/stockfish/lines';
+import { isOpen } from './accuracy';
 import { LIMITS } from './classify';
 import { provenMate } from './explain';
 import type { MoveLines } from './facts';
@@ -28,6 +29,21 @@ const CALM: ReadonlySet<CoachFinding['kind']> = new Set([
   'missed-fork',
   'missed-attack',
   'missed-gain',
+  'still-there',
+]);
+
+/**
+ * الموقف محسوم: لا يعلّق على كل كش وأكل في النهاية، ويكتفي بما يغيّر النتيجة أو يخسّرك قطعة.
+ */
+const WHEN_DECIDED: ReadonlySet<CoachFinding['kind']> = new Set([
+  'mate-in-one',
+  'threat',
+  'stalemated',
+  'allowed-mate',
+  'hung-piece',
+  'losing-trade',
+  'ignored-threat',
+  'missed-mate',
   'still-there',
 ]);
 
@@ -100,14 +116,19 @@ export const whyHePlayed = ({ yours, his, now, ifPass }: Round): HisMove =>
 /**
  * تعليق واحد للدور كله، بعد رد الخصم: قبله يختفي بعد نص ثانية.
  * نقلته المهمة (تهديد، أكل، كش) تسبق الكلام عن نقلتك، وبقية نقلاته بعدها.
- * null: ما عنده شيء مثبت، أو «هادي» والموضوع غير مهم.
+ * null: ما عنده شيء مثبت، أو الموضوع غير مهم لـ«هادي» أو لموقف محسوم.
  */
 export function commentOnRound(round: Round, style: Chattiness): CoachFinding | null {
   const position = new Scene(round.his.fenBefore).after(round.his.uci);
   if (!position) return null;
   const his = whyHePlayed(round);
   const yours = yourSide(round, position);
-  const mate = round.now[0] && provenMate(position, round.now[0]) === 1;
+  const [best] = round.now;
+  const mate = best && provenMate(position, best) === 1;
+  // محسوم الآن وقبل نقلتك أيضًا. وإلا فالأكل هو الذي حسمه، وهذا مهم
+  const isDecided = [best, round.yours?.before[0] ?? best].every(
+    (line) => line !== undefined && !isOpen(winChance(line.score)),
+  );
   const hisIsUrgent = his.kind === 'threat' || his.kind === 'took' || his.kind === 'checked';
   const ordered: (CoachFinding | null | false | undefined)[] = [
     mate && { kind: 'mate-in-one', focus: [] },
@@ -120,7 +141,8 @@ export function commentOnRound(round: Round, style: Chattiness): CoachFinding | 
       (finding): finding is CoachFinding =>
         Boolean(finding) &&
         !round.asked?.includes((finding as CoachFinding).kind) &&
-        (style === 'chatty' || CALM.has((finding as CoachFinding).kind)),
+        (style === 'chatty' || CALM.has((finding as CoachFinding).kind)) &&
+        (!isDecided || WHEN_DECIDED.has((finding as CoachFinding).kind)),
     ) ?? null
   );
 }

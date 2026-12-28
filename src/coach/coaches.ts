@@ -39,4 +39,7 @@ export const COACHES: Record<CoachId, Coach> = {
   },
 };
 
+/** التدريب مع أبو صالح وحده، إلى أن تتكلم نورة في الخطوة 8. */
+export const TRAINING_COACH: CoachId = 'abu-saleh';
+
 export const COACH_LIST = Object.values(COACHES);

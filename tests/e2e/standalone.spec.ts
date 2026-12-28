@@ -1,19 +1,18 @@
-import { analysesOf } from '../games';
-import { expect, savedState, test } from './fixtures';
+import { expect, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
-import { SCREENS, siteOf } from './screens';
+import { openCase, SCREENS, stateOf } from './screens';
 import { DEV_SITE } from './urls';
 
 const SAFE = { top: 59, bottom: 34 };
 
 /** كل شاشة كما تفتح من الشاشة الرئيسية للآيفون، بحواف 59 فوق و34 تحت. */
 for (const screen of SCREENS) {
-  const { name, path, fits, firstVisit, games } = screen;
+  const { name, fits } = screen;
   test.describe(name, () => {
-    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }, games, analysesOf(games)) });
+    test.use({ storageState: stateOf(screen) });
     test('داخل الحواف', async ({ page, viewport }, info) => {
     if (!viewport) throw new Error('بدون مقاس');
-    await openScreen(page, path, siteOf(screen));
+    await openCase(page, screen);
     await page.addStyleTag({
       content: `:root { --safe-top: ${SAFE.top}px; --safe-bottom: ${SAFE.bottom}px; }`,
     });
@@ -58,12 +57,7 @@ test('حوالي 760 متاح: الفراغات تصغر ولا يختفي شي'
     page.addStyleTag({
       content: `:root { --safe-top: ${SAFE.top}px; --safe-bottom: ${SAFE.bottom}px; }`,
     });
-  await openScreen(page, '/play/training?state=think', DEV_SITE);
-  await addInsets();
-  await expect(page.locator('.step:visible')).toHaveCount(4);
-  await expect(page.locator('.step-count')).toBeHidden();
-
-  await openScreen(page, '/play/training?state=why', DEV_SITE);
+  await openScreen(page, '/play/training');
   await addInsets();
   await expect(page.locator('.recent-moves')).toBeVisible();
 

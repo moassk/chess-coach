@@ -1,15 +1,14 @@
-import { analysesOf } from '../games';
 import { expect, savedState, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
-import { SCREENS, siteOf } from './screens';
+import { openCase, SCREENS, stateOf } from './screens';
 
 for (const screen of SCREENS) {
-  const { name, path, disabled, firstVisit, games } = screen;
+  const { name, disabled } = screen;
   test.describe(name, () => {
-    test.use({ storageState: savedState(firstVisit ? null : { welcomed: true }, games, analysesOf(games)) });
+    test.use({ storageState: stateOf(screen) });
     test('سليمة', async ({ page }, info) => {
     const errors = watchErrors(page);
-    await openScreen(page, path, siteOf(screen));
+    await openCase(page, screen);
     await page.screenshot({
       path: `screenshots/${info.project.name}/${name}.png`,
       fullPage: true,

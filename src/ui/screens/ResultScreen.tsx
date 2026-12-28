@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { COACHES } from '../../coach/coaches';
+import { COACHES, TRAINING_COACH } from '../../coach/coaches';
 import { moveCountText, outcomeText } from '../../coach/outcome';
 import { MODES } from '../../data/modes';
 import type { GameRecord } from '../../data/records';
@@ -60,8 +60,10 @@ function FinishedGame({ game }: { game: GameRecord }) {
       }
       reviewPath="/review"
       onNewGame={() => {
-        store.startNew({ coachId, strength: strengthOf(coachId).value });
-        navigate('/play/free');
+        // في الوضع نفسه
+        const next = game.mode === 'training' ? TRAINING_COACH : coachId;
+        store.startNew({ mode: game.mode, coachId: next, strength: strengthOf(next).value });
+        navigate(MODES[game.mode].path);
       }}
     />
   );
