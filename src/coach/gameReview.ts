@@ -1,0 +1,101 @@
+import type { PositionLines } from '../engine/stockfish/lines';
+import { classifyGame, LIMITS } from './classify';
+import { timesText } from './countText';
+import { explainMistake, type Explanation, type ReasonKind } from './explain';
+import type { AnalyzedMove, Side } from './moves';
+import { summarizeSide, type SideSummary } from './summary';
+import { winChance } from './winChance';
+
+/** نقلة للاعب في شاشة التحليل، ومعها سببها إذا ثبت. */
+export interface ReviewedMove extends AnalyzedMove {
+  explanation: Explanation | null;
+  /** الموقف قبلها، لـ«جرّبها بنفسك» */
+  fenBefore: string;
+  /** نقلة ثانية قريبة من الأفضل، تُقبل في «جرّبها بنفسك» */
+  alsoGood: string | null;
+}
+
+export interface GameReview {
+  /** كل نقلات المباراة للونين */
+  moves: AnalyzedMove[];
+  /** نقلات اللاعب فقط */
+  mine: ReviewedMove[];
+  /** أهم اللحظات بترتيب المباراة. 5 أو أقل */
+  moments: ReviewedMove[];
+  summary: Record<Side, SideSummary>;
+  /** null إذا لم يثبت سبب لأي خطأ */
+  lesson: string | null;
+}
+
+export const MOMENTS = 5;
+
+const MISTAKES = new Set(['weak', 'miss', 'mistake', 'blunder']);
+export const isMistake = ({ label }: AnalyzedMove): boolean => MISTAKES.has(label);
+
+/** أكبر الأخطاء، ومعها أفضل «رائع» إن وُجدت. */
+function pickMoments(mine: readonly ReviewedMove[], gaps: ReadonlyMap<number, number>) {
+  const [great] = mine
+    .filter(({ label }) => label === 'great')
+    .sort((a, b) => (gaps.get(b.n) ?? 0) - (gaps.get(a.n) ?? 0));
+  const mistakes = mine
+    .filter(isMistake)
+    .sort((a, b) => b.loss - a.loss || a.n - b.n)
+    .slice(0, great ? MOMENTS - 1 : MOMENTS);
+  return [...mistakes, ...(great ? [great] : [])].sort((a, b) => a.n - b.n);
+}
+
+/** جملة لكل نوع: كم مرة، ثم عادة تمنعه. */
+const LESSONS: Record<ReasonKind, (times: string) => string> = {
+  'allowed-mate': (times) => `سمحت لخصمك بكش مات ${times}. قبل ما تلعب، شوف وش كشاته عليك.`,
+  'missed-mate': (times) => `فاتك كش مات ${times}. إذا ملكه مكشوف، جرّب كل كش بعينك أول.`,
+  'hung-piece': (times) => `تركت قطعة بلا حماية ${times}. قبل ما تلعب، شوف وش يقدر ياخذ خصمك.`,
+  'missed-capture': (times) => `فاتك أكل مجاني ${times}. كل نقلة، دوّر على قطعة له بلا حماية.`,
+  'missed-fork': (times) => `فاتتك شوكة ${times}. دوّر على نقلة تهاجم قطعتين مع بعض.`,
+  'missed-attack': (times) => `فاتك هجوم على قطعة أغلى ${times}. دوّر على قطعة غالية تقدر تهاجمها بأرخص منها.`,
+};
+
+/** أكثر سبب مثبت تكرر في أخطاء اللاعب. إذا تساوى سببان، فالأكثر خسارة. */
+export function lessonOf(mine: readonly ReviewedMove[]): string | null {
+  const totals = new Map<ReasonKind, { times: number; loss: number }>();
+  for (const move of mine.filter(isMistake)) {
+    if (!move.explanation) continue;
+    const { kind } = move.explanation;
+    const { times, loss } = totals.get(kind) ?? { times: 0, loss: 0 };
+    totals.set(kind, { times: times + 1, loss: loss + move.loss });
+  }
+  const [most] = [...totals].sort(([, a], [, b]) => b.times - a.times || b.loss - a.loss);
+  return most ? LESSONS[most[0]](timesText(most[1].times)) : null;
+}
+
+/** كل ما تعرضه شاشتا النهاية والتحليل عن مباراة حقيقية. */
+export function reviewGame(
+  uciMoves: readonly string[],
+  lines: readonly PositionLines[],
+  player: Side,
+): GameReview {
+  const moves = classifyGame(uciMoves, lines);
+  const gaps = new Map<number, number>();
+  const mine = moves.flatMap((move, ply): ReviewedMove[] => {
+    if (move.side !== player || !move.fenBefore) return [];
+    const [before, after] = [lines[ply] ?? [], lines[ply + 1] ?? []];
+    const [best, second] = before;
+    const gap = best && second ? winChance(best.score) - winChance(second.score) : null;
+    gaps.set(move.n, gap ?? 0);
+    const { fenBefore, uci } = move;
+    return [
+      {
+        ...move,
+        fenBefore,
+        explanation: isMistake(move) ? explainMistake({ fenBefore, uci, before, after }) : null,
+        alsoGood: second && gap !== null && gap < LIMITS.weak ? (second.pv[0] ?? null) : null,
+      },
+    ];
+  });
+  return {
+    moves,
+    mine,
+    moments: pickMoments(mine, gaps),
+    summary: { w: summarizeSide(moves, 'w'), b: summarizeSide(moves, 'b') },
+    lesson: lessonOf(mine),
+  };
+}

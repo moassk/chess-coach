@@ -1,0 +1,100 @@
+import { Chess, type Square } from 'chess.js';
+import type { Color } from './game';
+import type { PieceCode } from './fen';
+
+export interface ScenePiece {
+  square: string;
+  kind: PieceCode;
+  color: Color;
+}
+
+/** قيمة القطع بالبيادق. الملك لا يؤكل، وقيمته هنا للمقارنة فقط. */
+export const PIECE_VALUES: Record<PieceCode, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+
+export const valueOf = ({ kind }: { kind: PieceCode }): number => PIECE_VALUES[kind];
+
+const ORDER: PieceCode[] = ['q', 'r', 'b', 'n', 'p'];
+
+/**
+ * موقف للقراءة: القطع، ومن يهاجم ماذا، وماذا يحصل بعد نقلة.
+ * كل ما يقوله المدرب عن الرقعة يأتي من هنا، فلا يذكر قطعة غير موجودة.
+ */
+export class Scene {
+  readonly fen: string;
+  readonly #chess: Chess;
+
+  constructor(fen: string) {
+    this.fen = fen;
+    this.#chess = new Chess(fen);
+  }
+
+  get turn(): Color {
+    return this.#chess.turn();
+  }
+
+  get isCheckmate(): boolean {
+    return this.#chess.isCheckmate();
+  }
+
+  at(square: string): ScenePiece | null {
+    const piece = this.#chess.get(square as Square);
+    return piece ? { square, kind: piece.type, color: piece.color } : null;
+  }
+
+  /** قطع اللون من الأغلى. */
+  pieces(color: Color): ScenePiece[] {
+    return this.#chess
+      .board()
+      .flat()
+      .flatMap((piece) =>
+        piece?.color === color ? [{ square: piece.square, kind: piece.type, color }] : [],
+      )
+      .sort((a, b) => valueOf(b) - valueOf(a));
+  }
+
+  /** قطع اللون التي تهاجم المربع (أو تحميه إذا كان عليه قطعة لها). */
+  attackers(square: string, color: Color): ScenePiece[] {
+    return this.#chess
+      .attackers(square as Square, color)
+      .flatMap((from) => this.at(from) ?? [])
+      .sort((a, b) => valueOf(a) - valueOf(b));
+  }
+
+  /** قطع صاحب الدور التي تقدر تنتقل قانونيًا إلى المربع وتأكل ما عليه. */
+  capturers(square: string): ScenePiece[] {
+    const from = this.#chess
+      .moves({ verbose: true })
+      .filter((move) => move.to === square && move.captured !== undefined)
+      .map((move) => move.from);
+    return [...new Set(from)].flatMap((name) => this.at(name) ?? []);
+  }
+
+  /** القطعة التي تأكلها هذه النقلة، ومنها الأخذ بالمرور. */
+  captured(uci: string): ScenePiece | null {
+    const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
+    const target = this.at(to);
+    if (target) return target.color === this.turn ? null : target;
+    const isPawn = this.at(from)?.kind === 'p';
+    return isPawn && from.charAt(0) !== to.charAt(0) ? this.at(`${to.charAt(0)}${from.charAt(1)}`) : null;
+  }
+
+  /** الموقف بعد نقلة، أو null إذا كانت غير قانونية هنا. */
+  after(uci: string): Scene | null {
+    const next = new Chess(this.fen);
+    try {
+      const promotion = uci.slice(4);
+      next.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), ...(promotion ? { promotion } : {}) });
+    } catch {
+      return null;
+    }
+    return new Scene(next.fen());
+  }
+
+  /** مجموع قطع اللون ناقص قطع خصمه، بالبيادق. */
+  balance(color: Color): number {
+    return ORDER.reduce((sum, kind) => {
+      const count = (side: Color) => this.#chess.findPiece({ type: kind, color: side }).length;
+      return sum + PIECE_VALUES[kind] * (count(color) - count(color === 'w' ? 'b' : 'w'));
+    }, 0);
+  }
+}

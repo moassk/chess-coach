@@ -26,6 +26,8 @@ export interface AnalyzedMove {
   loss: number;
   bestSan: string;
   bestUci: string;
+  /** غير موجود في مباراة المثال */
+  fenBefore?: string;
   fenAfter: string;
 }
 

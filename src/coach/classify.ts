@@ -1,0 +1,122 @@
+import { Game } from '../engine/game';
+import { replay, sanOf, type ReplayedMove } from '../engine/replay';
+import { Scene } from '../engine/scene';
+import type { PositionLines } from '../engine/stockfish/lines';
+import type { AnalyzedMove, MoveLabel } from './moves';
+import { winChance } from './winChance';
+
+/** حدود التصنيف بالنقاط المئوية من فرصة الفوز. الجدول في DESIGN.md. */
+export const LIMITS = {
+  /** أقل من weak: جيد. أقل من mistake: ضعيفة. أقل من blunder: خطأ */
+  weak: 5,
+  mistake: 10,
+  blunder: 20,
+  /** «رائع»: البديل أضعف بهذا أو أكثر، وفرصتك قبلها أقل من great.below */
+  great: { gap: 10, below: 97 },
+  /** «فرصة ضائعة»: خسارة خصمك قبلها، وخسارتك، وما بقي لك بعدها */
+  miss: { theirLoss: 10, myLoss: 10, left: 40 },
+} as const;
+
+export interface MoveFacts {
+  isBest: boolean;
+  givesMate: boolean;
+  /** كم نقصت فرصة فوزي */
+  loss: number;
+  /** كم نقصت فرصة خصمي في نقلته قبلها. صفر في أول نقلة */
+  theirLoss: number;
+  chanceBefore: number;
+  chanceAfter: number;
+  /** فرق الأفضل عن البديل الثاني. null إذا لا يوجد بديل */
+  gap: number | null;
+  /** أكل قطعة بلا حماية، أو ردّ أكل */
+  plainCapture: boolean;
+}
+
+export function labelOf(facts: MoveFacts): MoveLabel {
+  const { isBest, givesMate, loss, theirLoss, chanceBefore, chanceAfter, gap } = facts;
+  if (givesMate) return 'best';
+  if (isBest) {
+    const { gap: needed, below } = LIMITS.great;
+    const great = gap !== null && gap >= needed && !facts.plainCapture && chanceBefore < below;
+    return great ? 'great' : 'best';
+  }
+  const { miss } = LIMITS;
+  if (theirLoss >= miss.theirLoss && loss >= miss.myLoss && chanceAfter >= miss.left) return 'miss';
+  if (loss < LIMITS.weak) return 'good';
+  if (loss < LIMITS.mistake) return 'weak';
+  return loss < LIMITS.blunder ? 'mistake' : 'blunder';
+}
+
+/** أكل قطعة لا يحميها أحد، أو أكل على المربع الذي أكل عليه الخصم للتو. */
+export function isPlainCapture(move: ReplayedMove, previous: ReplayedMove | undefined): boolean {
+  const scene = new Scene(move.fenBefore);
+  if (!scene.captured(move.uci)) return false;
+  const square = move.uci.slice(2, 4);
+  const answersCapture =
+    previous !== undefined &&
+    previous.uci.slice(2, 4) === square &&
+    new Scene(previous.fenBefore).captured(previous.uci) !== null;
+  return answersCapture || new Scene(move.fenAfter).capturers(square).length === 0;
+}
+
+/** فرصة صاحب الدور بعد آخر نقلة. المات خسارة له، وأي نهاية ثانية على الرقعة تعادل. */
+function finalChance(moves: readonly string[], lines: PositionLines): number {
+  const { outcome } = new Game(moves).position;
+  if (outcome) return outcome.winner === null ? 50 : 0;
+  // استسلام: الموقف نفسه له تقييم
+  return chanceOf(lines);
+}
+
+function chanceOf(lines: PositionLines): number {
+  const [best] = lines;
+  if (!best) throw new Error('موقف بدون تحليل');
+  return winChance(best.score);
+}
+
+/**
+ * يصنّف كل نقلات المباراة. lines[i] تحليل الموقف بعد i نقلة، فعددها أكثر من النقلات بواحد.
+ * المصدر الوحيد لتصنيف النقلات وخسارتها.
+ */
+export function classifyGame(
+  moves: readonly string[],
+  lines: readonly PositionLines[],
+): AnalyzedMove[] {
+  if (lines.length !== moves.length + 1) throw new Error('التحليل لا يخص هذه المباراة');
+  const played = replay(moves);
+  // chance[i] فرصة صاحب الدور في الموقف رقم i
+  const chance = lines.map((position, i) =>
+    i === moves.length ? finalChance(moves, position) : chanceOf(position),
+  );
+  let theirLoss = 0;
+  return played.map((move, i) => {
+    const [best, second] = lines[i] as PositionLines;
+    const bestUci = best?.pv[0] as string;
+    const chanceBefore = chance[i] as number;
+    const chanceAfter = 100 - (chance[i + 1] as number);
+    const isBest = move.uci === bestUci;
+    const loss = isBest ? 0 : Math.max(0, chanceBefore - chanceAfter);
+    const label = labelOf({
+      isBest,
+      givesMate: move.san.endsWith('#'),
+      loss,
+      theirLoss,
+      chanceBefore,
+      chanceAfter,
+      gap: second ? chanceBefore - winChance(second.score) : null,
+      plainCapture: isPlainCapture(move, played[i - 1]),
+    });
+    theirLoss = loss;
+    return {
+      n: Math.floor(i / 2) + 1,
+      side: move.color,
+      san: move.san,
+      uci: move.uci,
+      label,
+      loss,
+      bestSan: isBest ? move.san : sanOf(move.fenBefore, bestUci),
+      bestUci,
+      fenBefore: move.fenBefore,
+      fenAfter: move.fenAfter,
+    };
+  });
+}
