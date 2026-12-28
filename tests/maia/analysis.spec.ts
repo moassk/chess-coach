@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { isReason } from '../../src/coach/explain';
-import { reviewGame } from '../../src/coach/gameReview';
+import { isMistake, reviewGame } from '../../src/coach/gameReview';
+import { openingTalk } from '../../src/coach/talk/gameTalk';
+import { talkAbout } from '../../src/coach/talk/moveTalk';
 import type { AnalysisRecord, GameRecord } from '../../src/data/records';
 import { seededRandom } from '../../src/engine/pick';
 import { legalMoves } from '../../src/engine/rules';
-import { analyzeGame } from '../engine/stockfish';
+import { talkGameOf } from '../coach/talkGame';
+import { analyzeGame, loadStockfish } from '../engine/stockfish';
 import { readDatabase } from '../e2e/database';
 import { savedState } from '../e2e/fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from '../e2e/inspect';
@@ -65,15 +67,22 @@ for (const [name, color, before] of [
       expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
       await page.screenshot({ path: `screenshots/real-result-${color}-${info.project.name}.png` });
 
+      // «ناقشني» بالمحركين: كلامه يطابق المحسوب في Node، ومعه تهديدات مؤكدة بـ«لو مرّرت دورك»
       await page.getByRole('button', { name: 'حلّل المباراة' }).click();
-      await expect(
-        page.getByRole('button', { name: `كل النقلات ${expected.mine.length}` }),
-      ).toBeVisible();
-      // تفتح على أول سبب مثبت، وإلا على أول لحظة
-      const { moments } = expected;
-      const first = moments.find(({ explanation }) => isReason(explanation)) ?? moments[0];
-      if (!first) throw new Error('مباراة عشوائية بلا أي لحظة');
-      await expect(page.locator('.verdict p')).toHaveText(first.explanation?.text ?? '');
+      const engine = await loadStockfish();
+      const talk = await talkGameOf(engine, game, await analyzeGame(game.moves, engine));
+      if (!game.outcome) throw new Error('المباراة لم تنتهِ');
+      const says = page.locator('.talk p');
+      await expect(says).toHaveText(openingTalk(talk, game.outcome)[0]?.text ?? '', { timeout: 15_000 });
+      await page.getByRole('button', { name: /^كل النقلات/ }).click();
+      for (const ply of talk.review.moves.keys()) {
+        await page.getByRole('button', { name: 'التالي' }).click();
+        await expect(says).toHaveText(talkAbout(talk, ply)[0]?.text ?? '');
+      }
+      const mistake = talk.review.moves.findIndex((move) => move.side === color && isMistake(move));
+      if (mistake < 0) throw new Error('مباراة عشوائية بلا أي خطأ');
+      await openScreen(page, `/review?view=all&at=${mistake + 1}`);
+      await expect(says).toHaveText(talkAbout(talk, mistake)[0]?.text ?? '');
       expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
       await page.screenshot({ path: `screenshots/real-review-${color}-${info.project.name}.png` });
       expect(errors).toEqual([]);

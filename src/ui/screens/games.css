@@ -1,0 +1,65 @@
+/* القائمة تتمرر داخل مكانها، والعنوان و«خروج» ثابتان */
+.games {
+  height: 100dvh;
+  padding-bottom: 0;
+}
+
+.games-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px var(--page-x) var(--page-bottom);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.games-row {
+  display: grid;
+  grid-template: 'title accuracy' auto 'note accuracy' auto / minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  margin-bottom: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+}
+
+.games-title {
+  grid-area: title;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.games-row > .games-note {
+  grid-area: note;
+}
+
+.games-note {
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.games-accuracy {
+  grid-area: accuracy;
+  display: grid;
+  justify-items: center;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.games-empty {
+  padding: 24px var(--page-x);
+  color: var(--text-muted);
+}
+
+@media (min-width: 1000px) {
+  .games {
+    height: min(100dvh, 844px);
+  }
+}

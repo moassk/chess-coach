@@ -1,0 +1,216 @@
+/* «ناقشني»: فوق تنسيق شاشة التحليل (review.css). المكان نفسه، فالرقعة لا تتحرك */
+.talk > div:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ارتفاع واحد مع شارة التصنيف وبدونها */
+.talk-title {
+  display: flex;
+  align-items: center;
+  height: calc(27 * var(--u));
+  justify-content: space-between;
+  gap: calc(8 * var(--u));
+}
+
+.talk .talk-title h2 {
+  display: flex;
+  align-items: center;
+  gap: calc(7 * var(--u));
+  min-width: 0;
+  font-size: calc(18 * var(--u));
+  line-height: calc(27 * var(--u));
+  white-space: nowrap;
+}
+
+.talk-move {
+  font-size: calc(15 * var(--u));
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.talk-count {
+  flex: none;
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* فرصتك على طول المباراة */
+.chart {
+  flex: none;
+  margin: calc(12 * var(--u)) var(--page-x) 0;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.chart-area {
+  position: relative;
+  height: calc(52 * var(--u));
+  margin-inline: calc(8 * var(--u));
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.chart-fill {
+  fill: var(--surface-2);
+}
+
+.chart-line,
+.chart-half {
+  fill: none;
+  stroke: var(--progress);
+  stroke-width: calc(2 * var(--u));
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.chart-half {
+  stroke: var(--border);
+  stroke-width: 1px;
+  stroke-dasharray: 3 4;
+}
+
+.chart-now {
+  position: absolute;
+  inset-block: 0;
+  width: calc(2 * var(--u));
+  margin-left: calc(-1 * var(--u));
+  background: var(--accent);
+}
+
+.chart-dot {
+  position: absolute;
+  width: calc(10 * var(--u));
+  height: calc(10 * var(--u));
+  margin: calc(-5 * var(--u));
+  border: calc(1.5 * var(--u)) solid var(--surface);
+  border-radius: 50%;
+}
+
+/* الأزرار: «اشرح» و«الأفضل» و«التالي» */
+.talk-actions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: calc(10 * var(--u));
+}
+
+.talk-actions .button {
+  padding-inline: calc(6 * var(--u));
+  font-size: calc(16 * var(--u));
+}
+
+.talk-actions .button[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--text-on-light);
+}
+
+/* الأجوبة الخمسة في صفين */
+.talk-answers {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: calc(8 * var(--u));
+}
+
+.talk-answers .button {
+  grid-column: span 2;
+  padding-inline: calc(6 * var(--u));
+  font-size: calc(16 * var(--u));
+}
+
+.talk-answers .talk-answer--missed-threat {
+  grid-column: span 3;
+  order: 1;
+}
+
+.talk-answers .talk-answer--skip {
+  grid-column: span 3;
+  order: 2;
+  color: var(--text-muted);
+}
+
+.review-preparing {
+  padding: calc(16 * var(--u)) 0;
+  font-size: calc(16 * var(--u));
+  color: var(--text-muted);
+}
+
+@container fit (height < calc(min(100vw, 480px) + 345px)) {
+  .talk-title {
+    height: 23px;
+  }
+
+  .talk .talk-title h2 {
+    font-size: 17px;
+    line-height: 23px;
+  }
+
+  .chart {
+    margin-top: 6px;
+  }
+
+  .chart-area {
+    height: 44px;
+  }
+
+  /* وقت السؤال: الأجوبة مكان الرسم والأزرار */
+  .review:has(.talk-answers) .chart {
+    display: none;
+  }
+
+  .talk-answers {
+    gap: 6px;
+  }
+}
+
+@media (min-width: 1000px) {
+  .talk .avatar {
+    --avatar: calc(52 * var(--u));
+    font-size: calc(24 * var(--u));
+  }
+
+  .talk-title {
+    height: calc(32 * var(--u));
+  }
+
+  .talk .talk-title h2 {
+    font-size: calc(22 * var(--u));
+    line-height: calc(32 * var(--u));
+  }
+
+  .verdict.talk .badge {
+    --badge: calc(26 * var(--u));
+    --icon: calc(15 * var(--u));
+    font-size: calc(14 * var(--u));
+  }
+
+  .talk-count {
+    font-size: calc(15 * var(--u));
+  }
+
+  .chart {
+    grid-area: cards;
+    margin: calc(16 * var(--u)) 0 0;
+  }
+
+  .chart-area {
+    height: calc(72 * var(--u));
+  }
+
+  .talk-actions,
+  .talk-answers {
+    padding-top: calc(16 * var(--u));
+  }
+
+  .talk-actions .button,
+  .talk-answers .button {
+    min-height: calc(52 * var(--u));
+  }
+}

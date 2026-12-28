@@ -24,7 +24,7 @@ const SCREENS = [
   { name: 'التحليل', path: '/review', site: SITE, full: true, text: '.verdict h2' },
 ];
 /** مقاس النص نفسه على 1280×800، كما في الصور. */
-const TEXT_SIZE: Record<string, number> = { اللعب: 18, التدريب: 20, النهاية: 34, التحليل: 26 };
+const TEXT_SIZE: Record<string, number> = { اللعب: 18, التدريب: 20, النهاية: 34, التحليل: 22 };
 
 const box = async (page: Page, selector: string) => {
   const found = await page.locator(selector).first().boundingBox();

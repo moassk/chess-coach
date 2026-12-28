@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { GameRecord } from '../../src/data/records';
-import { analysesOf, DRAWN, LOST, WON } from '../games';
+import { analysesOf, DRAWN, LOST, USER_A, WON } from '../games';
 import {
   playMove,
   QUIET_MOVES,
@@ -28,6 +28,8 @@ export interface ScreenCase {
   /** المباريات المحفوظة قبل فتحها، ومعها تحليلها */
   games?: GameRecord[];
   opponent?: FakeOpponent;
+  /** عنصر يظهر بعد أن تجهز الشاشة */
+  shows?: string;
   /** بعد الفتح: يوصل الشاشة إلى حالتها */
   prepare?: (page: Page) => Promise<void>;
 }
@@ -37,6 +39,7 @@ async function askThreat(page: Page): Promise<void> {
   await playMove(page, 'd2d3');
   await page.getByText('وش أهدد الحين؟').waitFor();
 }
+const TALK = { games: [USER_A], disabled: [], fits: true };
 const TRAINING = {
   path: '/play/training',
   games: [trainingGame(THREAT_MOVES)],
@@ -64,15 +67,13 @@ export const SCREENS: ScreenCase[] = [
   { name: '04-won', path: '/result', games: [WON], disabled: [] },
   { name: '04-lost', path: '/result', games: [LOST], disabled: [] },
   { name: '04-draw', path: '/result', games: [DRAWN], disabled: [] },
-  { name: '05-real-white', path: '/review', games: [WON], disabled: ['السابق'], fits: true },
-  { name: '05-real-black', path: '/review', games: [LOST], disabled: ['السابق'], fits: true },
-  {
-    name: '05-real-all',
-    path: '/review?view=all&move=20',
-    games: [WON],
-    disabled: [],
-    fits: true,
-  },
+  { ...TALK, name: '05-talk-start', path: '/review' },
+  { ...TALK, name: '05-talk-ask', path: '/review?view=key&at=16', shows: '.talk-answers' },
+  { ...TALK, name: '05-talk-explain', path: '/review?view=all&at=16' },
+  { ...TALK, name: '05-talk-his-move', path: '/review?view=all&at=17' },
+  { ...TALK, name: '05-talk-end', path: '/review?at=end' },
+  { name: '05-talk-white', path: '/review?view=all&at=39', games: [WON], disabled: [], fits: true },
+  { name: 'games', path: '/games', games: [WON], disabled: [] },
   { name: '05-review', path: '/dev/review', devOnly: true, disabled: [], fits: true },
   {
     name: '05-review-no-text',
@@ -117,5 +118,8 @@ export const stateOf = ({ firstVisit, games = [] }: ScreenCase) => {
 export async function openCase(page: Page, screen: ScreenCase): Promise<void> {
   if (screen.opponent) await setOpponent(page, screen.opponent);
   await openScreen(page, screen.path, siteOf(screen));
+  await page.locator(screen.shows ?? 'main').first().waitFor();
+  // «ناقشني» يجهّز كلامه أولًا
+  if (screen.path.startsWith('/review')) await page.locator('.talk').waitFor();
   await screen.prepare?.(page);
 }

@@ -8,20 +8,27 @@ import { toPgn } from '../../engine/pgn';
 import { useGameAnalysis } from '../analyses';
 import { AnalysisStatus } from '../components/AnalysisStatus';
 import { GameBoard } from '../components/GameBoard';
-import { useSavedData } from '../data';
+import { useFinishedGame } from '../finished';
 import { useMatchStore } from '../play/MatchProvider';
 import { navigate } from '../router';
 import { useAppState } from '../state';
 import { ResultView } from './ResultView';
 
-/** نهاية آخر مباراة مكتملة. بدونها يرجع App للرئيسية. */
+/** نهاية المباراة التي في الرابط، أو آخر مباراة مكتملة. بدونها يرجع App للرئيسية. */
 export function ResultScreen() {
-  const { lastFinished } = useSavedData();
-  return lastFinished && <FinishedGame key={lastFinished.id} game={lastFinished} />;
+  const { game, exit, pathTo } = useFinishedGame();
+  if (!game) return null;
+  return <FinishedGame key={game.id} game={game} onExit={exit} reviewPath={pathTo('/review')} />;
+}
+
+interface FinishedGameProps {
+  game: GameRecord;
+  onExit: () => void;
+  reviewPath: string;
 }
 
 /** النتيجة ظاهرة دائمًا، والجدول والدرس يظهران لما يكتمل التحليل. */
-function FinishedGame({ game }: { game: GameRecord }) {
+function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
   const { store } = useMatchStore();
   const { coachId, strengthOf } = useAppState();
   const { state, review, retry } = useGameAnalysis(game);
@@ -58,7 +65,8 @@ function FinishedGame({ game }: { game: GameRecord }) {
           flipped={playerColor === 'b'}
         />
       }
-      reviewPath="/review"
+      reviewPath={reviewPath}
+      onExit={onExit}
       onNewGame={() => {
         // في الوضع نفسه
         const next = game.mode === 'training' ? TRAINING_COACH : coachId;

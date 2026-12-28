@@ -6,6 +6,7 @@ import { autoStrength, strengthText } from '../../src/coach/strength';
 import { sampleGame } from '../../src/data/sampleGame';
 import { pairMoves } from '../../src/engine/moveList';
 import { toPgn } from '../../src/engine/pgn';
+import { dateText } from '../../src/ui/format';
 
 describe('قوة المدرب', () => {
   it('تلقائي هو أقرب 100 لنقاطك، بين 600 و1600', () => {
@@ -95,4 +96,10 @@ describe('التنقل في التحليل', () => {
     expect(tableWindow(39, 39)).toEqual([32, 39]);
     expect(tableWindow(3, 5)).toEqual([1, 5]);
   });
+});
+
+it('تاريخ المباراة: بلا سنة في السنة نفسها', () => {
+  const now = new Date('2026-12-28T12:00:00Z');
+  expect(dateText('2026-12-25T09:00:00.000Z', now)).toBe('25 ديسمبر');
+  expect(dateText('2025-01-07T09:00:00.000Z', now)).toBe('7 يناير 2025');
 });

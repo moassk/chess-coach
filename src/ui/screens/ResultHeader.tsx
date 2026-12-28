@@ -1,6 +1,5 @@
 import { SmallButton } from '../components/Button';
 import { CloseButton } from '../components/TopBar';
-import { navigate } from '../router';
 
 interface ResultHeaderProps {
   title: string;
@@ -8,13 +7,14 @@ interface ResultHeaderProps {
   note: string;
   copy: () => void;
   copyText: string;
+  onExit: () => void;
 }
 
-/** أعلى شاشة النتيجة: «خروج» للرئيسية، والنتيجة، و«نسخ المباراة» على الجوال. */
-export function ResultHeader({ title, note, copy, copyText }: ResultHeaderProps) {
+/** أعلى شاشة النتيجة: «خروج»، والنتيجة، و«نسخ المباراة» على الجوال. */
+export function ResultHeader({ title, note, copy, copyText, onExit }: ResultHeaderProps) {
   return (
     <header className="result-header">
-      <CloseButton label="خروج" onClick={() => navigate('/')} />
+      <CloseButton label="خروج" onClick={onExit} />
       <div className="result-title">
         <h1>{title}</h1>
         <p>{note}</p>

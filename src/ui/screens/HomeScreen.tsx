@@ -28,7 +28,8 @@ export function HomeScreen() {
   const gamesLeft = ratedGamesLeft(player.ratedGames);
   return (
     <main className="page home">
-      <div className="home-settings">
+      <div className="home-top">
+        <SmallButton onClick={() => navigate('/games')}>مبارياتي</SmallButton>
         <SettingsButton />
       </div>
       <header className="home-header">

@@ -61,7 +61,7 @@ test('الشاشات التجريبية غير منشورة: روابطها تر
 test('الحالة في الرابط تبقى بعد التحديث', async ({ page }) => {
   await page.goto(`${SITE}/review?view=all&move=22`);
   await page.reload();
-  await expect(page.getByText('الحصان إلى f5')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2 })).toContainText('نقلتك 22: Nf5');
   await expect(page.getByRole('button', { name: 'كل النقلات 39' })).toHaveAttribute(
     'aria-pressed',
     'true',

@@ -119,7 +119,12 @@ for (const viewport of WINDOWS) {
           expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
           await page.screenshot({ path: `screenshots/windows/${size}-result-${name}.png` });
           await openScreen(page, '/review');
-          await expectFits(page, ['.verdict', '.moments', '.move-cards']);
+          await expect(page.locator('.talk')).toBeVisible();
+          await expectFits(page, ['.talk', '.chart', '.moments']);
+          // وقت السؤال صفّان من الأزرار
+          await button(page, 'التالي').click();
+          await expect(page.locator('.talk-answers')).toBeVisible();
+          await expectFits(page, ['.talk', '.chart', '.moments']);
           expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
           await page.screenshot({ path: `screenshots/windows/${size}-review-${name}.png` });
         });

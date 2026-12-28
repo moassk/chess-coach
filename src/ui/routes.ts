@@ -10,6 +10,7 @@ export const ROUTES = [
   '/play/training',
   '/result',
   '/review',
+  '/games',
   '/coaches',
   '/settings',
   '/speed',

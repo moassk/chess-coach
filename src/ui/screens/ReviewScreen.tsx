@@ -1,30 +1,59 @@
 import type { GameRecord } from '../../data/records';
-import { useGameAnalysis } from '../analyses';
+import { useAnalyses, useGameAnalysis } from '../analyses';
 import { AnalysisStatus } from '../components/AnalysisStatus';
-import { useSavedData } from '../data';
+import { useLocalData } from '../data';
+import { useFinishedGame } from '../finished';
+import { navigate } from '../router';
 import { ReviewFrame } from './ReviewFrame';
-import { ReviewView } from './ReviewView';
+import { TalkView } from './talk/TalkView';
+import { useTalkGame } from './talk/useTalkGame';
 
-/** تحليل آخر مباراة مكتملة. بدونها يرجع App للرئيسية. */
+/** «ناقشني»: المباراة التي في الرابط، أو آخر مباراة مكتملة. بدونها يرجع App للرئيسية. */
 export function ReviewScreen() {
-  const { lastFinished } = useSavedData();
-  return lastFinished && <FinishedReview key={lastFinished.id} game={lastFinished} />;
+  const { game, exit, pathTo } = useFinishedGame();
+  if (!game) return null;
+  const done = () => navigate(pathTo('/result'));
+  return <FinishedReview key={game.id} game={game} onExit={exit} onDone={done} />;
 }
 
-function FinishedReview({ game }: { game: GameRecord }) {
-  const { state, review, retry } = useGameAnalysis(game);
-  if (review && review.mine.length > 0) {
-    return <ReviewView review={review} player={game.playerColor} />;
+interface FinishedReviewProps {
+  game: GameRecord;
+  onExit: () => void;
+  onDone: () => void;
+}
+
+function FinishedReview({ game, onExit, onDone }: FinishedReviewProps) {
+  const data = useLocalData();
+  const analyses = useAnalyses();
+  const analysis = useGameAnalysis(game);
+  const talk = useTalkGame(game, analysis);
+  if (talk && talk.review.mine.length > 0) {
+    return (
+      <TalkView
+        game={talk}
+        record={game}
+        probe={(fen) => analyses.study(game, talk.lines, fen)}
+        onAnswer={(answer) => data.saveAnswer(game.id, answer)}
+        onExit={onExit}
+        onDone={onDone}
+      />
+    );
   }
+  const { state, review, retry } = analysis;
+  const waiting = () => {
+    if (!review) return <AnalysisStatus state={state} retry={retry} />;
+    if (review.mine.length === 0) {
+      return <p className="review-empty">المباراة انتهت قبل أول نقلة لك.</p>;
+    }
+    return (
+      <p className="review-preparing" role="status">
+        أجهّز كلامي عن المباراة…
+      </p>
+    );
+  };
   return (
-    <ReviewFrame>
-      <div className="review-waiting">
-        {review ? (
-          <p className="review-empty">المباراة انتهت قبل أول نقلة لك.</p>
-        ) : (
-          <AnalysisStatus state={state} retry={retry} />
-        )}
-      </div>
+    <ReviewFrame onExit={onExit}>
+      <div className="review-waiting">{waiting()}</div>
     </ReviewFrame>
   );
 }

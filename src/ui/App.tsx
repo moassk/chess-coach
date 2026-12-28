@@ -8,6 +8,7 @@ import { replacePath, usePath } from './router';
 import type { Route } from './routes';
 import { CoachesScreen } from './screens/CoachesScreen';
 import { FreePlayScreen } from './screens/FreePlayScreen';
+import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
@@ -25,6 +26,7 @@ const SCREENS: Record<Route, ReactNode> = {
   '/play/training': <TrainingScreen />,
   '/result': <ResultScreen />,
   '/review': <ReviewScreen />,
+  '/games': <GamesScreen />,
   '/coaches': <CoachesScreen />,
   '/settings': <SettingsScreen />,
   '/speed': <SpeedScreen />,

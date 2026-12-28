@@ -6,11 +6,13 @@
   gap: 16px;
 }
 
-/* نفس مكان زر الإعدادات في شاشة التدريب */
-.home-settings {
+/* الإعدادات في مكانها من شاشة التدريب، و«مبارياتي» جنبها */
+.home-top {
   position: absolute;
   top: calc(12px + var(--safe-top));
   left: var(--page-x);
+  display: flex;
+  gap: 10px;
 }
 
 .home-header {

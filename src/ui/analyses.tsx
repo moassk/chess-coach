@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { reviewGame, type GameReview } from '../coach/gameReview';
+import { reviewGame, type RealReview } from '../coach/gameReview';
 import type { Analyses, AnalysisState } from '../data/analyses';
 import type { GameRecord } from '../data/records';
 
@@ -31,7 +31,7 @@ export function useAnalyses(): Analyses {
 export interface GameAnalysis {
   state: AnalysisState;
   /** null إلى أن يكتمل التحليل */
-  review: GameReview | null;
+  review: RealReview | null;
   retry: () => void;
 }
 
@@ -45,7 +45,8 @@ export function useGameAnalysis(game: GameRecord): GameAnalysis {
       state.status === 'ready'
         ? reviewGame(game.moves, state.lines, game.playerColor, game.strength)
         : null,
-    [state, game],
+    // جواب جديد في المراجعة يغيّر السجل، ولا يغيّر التحليل
+    [state, game.id],
   );
   return { state, review, retry: () => analyses.retry(game) };
 }

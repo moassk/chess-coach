@@ -25,15 +25,18 @@ interface ResultViewProps {
   board: ReactNode;
   reviewPath: string;
   onNewGame: () => void;
+  /** «خروج». بدونه للرئيسية */
+  onExit?: () => void;
 }
 
 /** شاشة النهاية كما في الصورتين 04 و13، للمباراة الحقيقية ومباراة المثال. */
 export function ResultView(props: ResultViewProps) {
   const { title, note, pgn, coach, player, review, waiting, board, reviewPath, onNewGame } = props;
+  const { onExit = () => navigate('/') } = props;
   const { copy, text } = useCopyGame(pgn);
   return (
     <main className="page result">
-      <ResultHeader title={title} note={note} copy={copy} copyText={text} />
+      <ResultHeader title={title} note={note} copy={copy} copyText={text} onExit={onExit} />
       <div className="result-main">
         {review ? (
           <ResultTable
