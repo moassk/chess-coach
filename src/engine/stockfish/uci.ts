@@ -3,6 +3,8 @@ import { ANALYSIS_LIMIT, parseInfo, type EngineLine, type PositionLines } from '
 /** يحلل موقفًا واحدًا كل مرة. null إذا أوقفه stop قبل أن يكمل. */
 export interface AnalysisEngine {
   analyze(moves: readonly string[]): Promise<PositionLines | null>;
+  /** موقف مباشر خارج المباراة، مثل «لو مرّرت دورك». lines عدد النقلات المطلوبة */
+  probe(fen: string, lines?: number): Promise<PositionLines | null>;
   /** المحرك ينتبه كل فترة، فالموقف القصير قد يكمل بدل أن يتوقف. */
   stop(): void;
 }
@@ -13,6 +15,7 @@ export class UciEngine implements AnalysisEngine {
   #onLine: (line: string) => void = () => undefined;
   #stopped = false;
   #searching = false;
+  #lineCount = 0;
 
   constructor(send: (command: string) => void) {
     this.#send = send;
@@ -25,20 +28,30 @@ export class UciEngine implements AnalysisEngine {
 
   async prepare(): Promise<void> {
     await this.#ask(['uci'], 'uciok');
-    await this.#ask([`setoption name MultiPV value ${ANALYSIS_LIMIT.lines}`, 'isready'], 'readyok');
+    await this.#ask(['isready'], 'readyok');
   }
 
   /** النقلات من بداية المباراة، عشان المحرك يعرف تكرار الموقف. */
-  async analyze(moves: readonly string[]): Promise<PositionLines | null> {
-    this.#stopped = false;
-    // نمسح ذاكرته، فنفس الموقف يعطي نفس الجواب دائمًا مهما كان الذي قبله
-    await this.#ask(['ucinewgame', 'isready'], 'readyok');
-    if (this.#stopped) return null;
+  analyze(moves: readonly string[]): Promise<PositionLines | null> {
     const played = moves.length > 0 ? ` moves ${moves.join(' ')}` : '';
+    return this.#search(`startpos${played}`, ANALYSIS_LIMIT.lines);
+  }
+
+  probe(fen: string, lines: number = ANALYSIS_LIMIT.lines): Promise<PositionLines | null> {
+    return this.#search(`fen ${fen}`, lines);
+  }
+
+  async #search(position: string, lineCount: number): Promise<PositionLines | null> {
+    this.#stopped = false;
+    const setup = lineCount === this.#lineCount ? [] : [`setoption name MultiPV value ${lineCount}`];
+    this.#lineCount = lineCount;
+    // نمسح ذاكرته، فنفس الموقف يعطي نفس الجواب دائمًا مهما كان الذي قبله
+    await this.#ask([...setup, 'ucinewgame', 'isready'], 'readyok');
+    if (this.#stopped) return null;
     const lines: EngineLine[] = [];
     this.#searching = true;
     await this.#ask(
-      [`position startpos${played}`, `go depth ${ANALYSIS_LIMIT.depth}`],
+      [`position ${position}`, `go depth ${ANALYSIS_LIMIT.depth}`],
       'bestmove',
       (text) => {
         const info = parseInfo(text);

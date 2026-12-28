@@ -37,11 +37,11 @@ export class Stockfish implements AnalysisEngine {
   }
 
   analyze(moves: readonly string[]): Promise<PositionLines | null> {
-    if (this.#analysis) throw new Error('المحرك يحلل موقفًا آخر');
-    this.#analysis = deferred();
-    this.#id += 1;
-    this.#send({ type: 'analyze', id: this.#id, moves });
-    return this.#analysis.promise;
+    return this.#ask((id) => ({ type: 'analyze', id, moves }));
+  }
+
+  probe(fen: string, lines?: number): Promise<PositionLines | null> {
+    return this.#ask((id) => ({ type: 'probe', id, fen, ...(lines ? { lines } : {}) }));
   }
 
   stop(): void {
@@ -51,6 +51,14 @@ export class Stockfish implements AnalysisEngine {
   close(): void {
     this.#worker.terminate();
     this.#fail('أُغلق محرك التحليل');
+  }
+
+  #ask(request: (id: number) => StockfishRequest): Promise<PositionLines | null> {
+    if (this.#analysis) throw new Error('المحرك يحلل موقفًا آخر');
+    this.#analysis = deferred();
+    this.#id += 1;
+    this.#send(request(this.#id));
+    return this.#analysis.promise;
   }
 
   #send(message: StockfishRequest): void {

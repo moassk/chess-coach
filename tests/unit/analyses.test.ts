@@ -27,6 +27,7 @@ function setup({ broken = false, saved = true } = {}) {
       asked.push(moves.length);
       return linesFor(moves.length);
     },
+    probe: async () => null,
     stop: () => undefined,
     close: () => undefined,
   }));

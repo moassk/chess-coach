@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { Game } from '../../src/engine/game';
 import { ANALYSIS_LIMIT, parseInfo } from '../../src/engine/stockfish/lines';
 import { UciEngine } from '../../src/engine/stockfish/uci';
 import { loadStockfish } from '../engine/stockfish';
@@ -73,6 +74,16 @@ describe('Stockfish الحقيقي', () => {
     expect(lines?.[0]).toMatchObject({ score: { mate: 1 }, pv: ['h5f7'] });
     const [second] = lines?.slice(1) ?? [];
     expect(second?.pv[0]).not.toBe('h5f7');
+  });
+
+  it('موقف مباشر بعدد نقلات مختلف، ولا يغيّر جواب المباراة بعده', async () => {
+    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
+    const before = await engine.analyze(moves);
+    const { fen } = new Game(moves).position;
+    expect(await engine.probe(fen)).toEqual(before);
+    const wide = await engine.probe(fen, 8);
+    expect(new Set(wide?.map(({ pv }) => pv[0])).size).toBe(8);
+    expect(await engine.analyze(moves)).toEqual(before);
   });
 
   it('بعد كش المات لا توجد نقلات', async () => {

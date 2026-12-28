@@ -4,7 +4,7 @@ import { withActiveLimit } from '../../src/engine/activeTimer';
 import type { Color } from '../../src/engine/game';
 import { MaiaOpponent } from '../../src/engine/maia/opponent';
 import type { MaiaReply, MaiaRequest } from '../../src/engine/maia/protocol';
-import { Match, MINIMUM_REPLY_MS, type MoveRequest } from '../../src/engine/match';
+import { COACH_WAIT_MS, Match, MINIMUM_REPLY_MS, type MoveRequest } from '../../src/engine/match';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -91,6 +91,120 @@ describe('المباراة', () => {
     expect(match.view).toMatchObject({ failed: false, thinking: true });
     await reply();
     expect(match.view.position.sans).toEqual(['e4', 'e5']);
+  });
+});
+
+describe('المدرب بين نقلتك ورد الخصم', () => {
+  function coached(verdict: (moves: readonly string[]) => Promise<boolean>, playerColor: Color = 'w') {
+    const opponent = scripted(playerColor === 'w' ? ['e7e5', 'b8c6'] : ['e2e4', 'g1f3', 'f1c4']);
+    const asked: number[] = [];
+    const referee = (moves: readonly string[]) => {
+      asked.push(moves.length);
+      return verdict(moves);
+    };
+    const options = { playerColor, strength: 900, playerPoints: 700, opponent, referee };
+    const match = new Match(options);
+    match.start();
+    return { match, asked };
+  }
+  const after = (ms: number, stop: boolean) => () =>
+    new Promise<boolean>((done) => setTimeout(() => done(stop), ms));
+
+  it('قرار سريع بلا توقف لا يؤخر الرد لحظة', async () => {
+    const { match, asked } = coached(after(300, false));
+    match.play('e2e4');
+    await reply();
+    expect(match.view.position.sans).toEqual(['e4', 'e5']);
+    expect(asked).toEqual([1]);
+  });
+
+  it('توقف: الرد مخفي والنقلة مرفوضة، ثم resume يظهره أو undo يرجع نقلتك وحدها', async () => {
+    const { match } = coached(after(100, true));
+    match.play('e2e4');
+    await reply();
+    expect(match.view).toMatchObject({ stopped: true, thinking: false, moves: ['e2e4'] });
+    expect(() => match.play('d2d4')).toThrow('ليس دور اللاعب');
+    match.resume();
+    expect(match.view).toMatchObject({ stopped: false, moves: ['e2e4', 'e7e5'] });
+
+    match.play('g1f3');
+    await reply();
+    expect(match.view.stopped).toBe(true);
+    match.undo();
+    expect(match.view).toMatchObject({ stopped: false, thinking: false, moves: ['e2e4', 'e7e5'] });
+    // الرد المخفي ذهب مع النقلة
+    match.resume();
+    expect(match.view.moves).toHaveLength(2);
+  });
+
+  it('متأخر: ننتظره المهلة فقط، ثم يظهر الرد ويسقط التوقف', async () => {
+    const { match } = coached(after(MINIMUM_REPLY_MS + COACH_WAIT_MS + 50, true));
+    match.play('e2e4');
+    await vi.advanceTimersByTimeAsync(MINIMUM_REPLY_MS + COACH_WAIT_MS - 1);
+    expect(match.view.moves).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(match.view.moves).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(match.view.stopped).toBe(false);
+  });
+
+  it('خطأ في المدرب لا يوقف اللعب، ولا يُسأل قبل أول نقلة لك', async () => {
+    const { match, asked } = coached(async () => {
+      throw new Error('المدرب');
+    }, 'b');
+    await reply();
+    expect(asked).toEqual([]);
+    match.play('e7e5');
+    await reply();
+    expect(match.view.position.sans).toEqual(['e4', 'e5', 'Nf3']);
+  });
+
+  it('الاستسلام أثناء التوقف ينهي المباراة', async () => {
+    const { match } = coached(after(100, true));
+    match.play('e2e4');
+    await reply();
+    match.resign();
+    expect(match.view).toMatchObject({ stopped: false, outcome: { winner: 'b' } });
+    match.resume();
+    expect(match.view.moves).toHaveLength(1);
+  });
+});
+
+describe('تراجع', () => {
+  it('يرجع نقلتك ورده، وأثناء تفكيره يلغي رده', async () => {
+    const { match } = startMatch(['e7e5', 'b8c6', 'g8f6']);
+    expect(match.canUndo).toBe(false);
+    match.undo();
+    match.play('e2e4');
+    await reply();
+    match.play('g1f3');
+    await reply();
+    match.undo();
+    expect(match.view.moves).toEqual(['e2e4', 'e7e5']);
+    expect(match.view.position).toMatchObject({ turn: 'w', sans: ['e4', 'e5'] });
+
+    match.play('f1c4');
+    match.undo();
+    await reply();
+    expect(match.view).toMatchObject({ thinking: false, moves: ['e2e4', 'e7e5'] });
+    match.undo();
+    expect(match.view.moves).toEqual([]);
+    expect(match.canUndo).toBe(false);
+  });
+
+  it('بالأسود: نقلة الخصم الأولى تبقى، وبعد النهاية لا تراجع', async () => {
+    const { match } = startMatch(['e2e4', 'g1f3'], 'b');
+    await reply();
+    expect(match.canUndo).toBe(false);
+    match.play('e7e5');
+    await reply();
+    match.undo();
+    expect(match.view.moves).toEqual(['e2e4']);
+    match.play('c7c5');
+    match.resign();
+    expect(match.canUndo).toBe(false);
+    match.undo();
+    expect(match.view.moves).toHaveLength(2);
   });
 });
 

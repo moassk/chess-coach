@@ -17,20 +17,44 @@ export interface AnalysisProgress {
 
 interface Job {
   moves: readonly string[];
-  /** الموقف رقم i هو بعد i نقلة */
-  lines: PositionLines[];
+  /** الموقف رقم i هو بعد i نقلة. الناقص لم يُحلَّل بعد */
+  lines: (PositionLines | undefined)[];
 }
+
+/** موقف خارج المباراة طلبه المدرب. */
+interface Probe {
+  fen: string;
+  lines: number | undefined;
+  resolve: (lines: PositionLines | null) => void;
+}
+
+/** موقف من المباراة ينتظره المدرب. */
+interface Wanted {
+  ply: number;
+  resolve: (lines: PositionLines | null) => void;
+}
+
+type Task = { job: Job; ply: number } | { probe: Probe };
 
 /** الموقف يأخذ أقل من ثانية. بعدها نعتبر المحرك توقف. */
 const POSITION_LIMIT_MS = 15_000;
 
-const extendsGame = (longer: readonly string[], shorter: readonly string[]) =>
-  longer.length >= shorter.length && shorter.every((uci, i) => uci === longer[i]);
+/** كم نقلة مشتركة من البداية. التراجع يقصّر المباراة، فيبقى تحليل المشترك. */
+function sharedMoves(a: readonly string[], b: readonly string[]): number {
+  const different = a.findIndex((uci, i) => uci !== b[i]);
+  return different < 0 ? a.length : different;
+}
+
+const firstMissing = ({ lines, moves }: Job): number => {
+  for (let ply = 0; ply <= moves.length; ply += 1) if (!lines[ply]) return ply;
+  return -1;
+};
 
 /**
  * يحلل مواقف المباراة بالترتيب في الخلفية، موقفًا موقفًا.
  * hold يمنع بدء أي موقف إلى أن يرد الخصم، فالأولوية دائمًا لرد Maia. الجاري ينتهي خلال جزء من الثانية،
  * وهو في خيط مستقل عن Maia.
+ * المدرب يطلب بـ position وprobe، وطلبه قبل بقية المواقف. جوابه null إذا تغيّرت المباراة أو تعطل المحرك.
  */
 export class GameAnalyzer {
   readonly #start: () => Promise<AnalysisWorker>;
@@ -41,6 +65,8 @@ export class GameAnalyzer {
   readonly #holds = new Set<symbol>();
   #running = false;
   #failures = 0;
+  #wanted: Wanted[] = [];
+  #probes: Probe[] = [];
 
   constructor(start: () => Promise<AnalysisWorker>) {
     this.#start = start;
@@ -49,10 +75,18 @@ export class GameAnalyzer {
   /** يتابع هذه المباراة وحدها. يُستدعى مع كل نقلة، ولا يعيد ما انتهى تحليله. */
   follow(id: string, moves: readonly string[]): void {
     const job = this.#jobs.get(id);
-    // نقلة جديدة أو مباراة ثانية: محاولة جديدة بعد فشل سابق
-    if (this.#current !== id || job?.moves.length !== moves.length) this.#failures = 0;
-    if (!job || !extendsGame(moves, job.moves)) this.#jobs.set(id, { moves, lines: [] });
-    else job.moves = moves;
+    const changed = this.#current !== id || job?.moves.join() !== moves.join();
+    if (changed) {
+      // نقلة جديدة أو مباراة ثانية: محاولة جديدة بعد فشل سابق، وطلبات المدرب القديمة انتهت
+      this.#failures = 0;
+      this.#dropRequests();
+      if (job) {
+        job.lines.length = Math.min(job.lines.length, sharedMoves(job.moves, moves) + 1);
+        job.moves = moves;
+      } else {
+        this.#jobs.set(id, { moves, lines: [] });
+      }
+    }
     if (this.#current !== id) {
       this.#current = id;
       this.#engine?.stop();
@@ -64,7 +98,26 @@ export class GameAnalyzer {
   /** اللاعب ترك المباراة، فلا نصرف البطارية عليها. ما انتهى يبقى. */
   leave(): void {
     this.#current = null;
+    this.#dropRequests();
     this.#engine?.stop();
+  }
+
+  /** تحليل الموقف بعد ply نقلة من المباراة الحالية، قبل أي موقف آخر ناقص. */
+  position(ply: number): Promise<PositionLines | null> {
+    return new Promise((resolve) => {
+      this.#wanted.push({ ply, resolve });
+      this.#answerWanted();
+      void this.#run();
+    });
+  }
+
+  /** موقف خارج المباراة. lines عدد النقلات المطلوبة. */
+  probe(fen: string, lines?: number): Promise<PositionLines | null> {
+    if (this.#current === null || this.#failures >= 2) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      this.#probes.push({ fen, lines, resolve });
+      void this.#run();
+    });
   }
 
   /** يوقف التحليل إلى أن تُستدعى الدالة الراجعة. */
@@ -94,7 +147,7 @@ export class GameAnalyzer {
     const job = this.#jobs.get(id);
     if (!job) return null;
     return {
-      done: job.lines.length,
+      done: job.lines.filter(Boolean).length,
       total: job.moves.length + 1,
       failed: this.#current === id && this.#failures >= 2,
     };
@@ -103,7 +156,7 @@ export class GameAnalyzer {
   /** كل المواقف، أو null إذا لم يكتمل. */
   result(id: string): readonly PositionLines[] | null {
     const job = this.#jobs.get(id);
-    return job && job.lines.length === job.moves.length + 1 ? job.lines : null;
+    return job && firstMissing(job) < 0 ? (job.lines as PositionLines[]) : null;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -118,38 +171,79 @@ export class GameAnalyzer {
     // النقلة نفسها قد تطلب رد الخصم بعد هذا السطر مباشرة، فنعطيه الدور أولًا
     await Promise.resolve();
     try {
-      for (let job = this.#next(); job; job = this.#next()) await this.#step(job);
+      for (let task = this.#next(); task; task = this.#next()) await this.#step(task);
     } finally {
       this.#running = false;
     }
   }
 
-  #next(): Job | null {
+  #next(): Task | null {
     if (this.#holds.size > 0 || this.#failures >= 2 || this.#current === null) return null;
     const job = this.#jobs.get(this.#current);
-    return job && job.lines.length <= job.moves.length ? job : null;
+    if (!job) return null;
+    const [wanted] = this.#wanted;
+    if (wanted) return { job, ply: wanted.ply };
+    const [probe] = this.#probes;
+    if (probe) return { probe };
+    const ply = firstMissing(job);
+    return ply < 0 ? null : { job, ply };
   }
 
-  async #step(job: Job): Promise<void> {
-    const index = job.lines.length;
+  async #step(task: Task): Promise<void> {
+    const played = 'job' in task ? task.job.moves.slice(0, task.ply) : [];
     try {
       this.#engine ??= await this.#start();
-      // وصل طلب إيقاف أثناء تجهيز المحرك
-      if (this.#next() !== job) return;
+      // وصل طلب إيقاف أو نقلة أثناء تجهيز المحرك
+      if (!this.#isNext(task)) return;
       const lines = await withActiveLimit(
-        this.#engine.analyze(job.moves.slice(0, index)),
+        'probe' in task
+          ? this.#engine.probe(task.probe.fen, task.probe.lines)
+          : this.#engine.analyze(played),
         POSITION_LIMIT_MS,
         'محرك التحليل لم يرد',
       );
       this.#failures = 0;
       if (!lines) return;
-      job.lines.push(lines);
+      if ('probe' in task) {
+        this.#probes = this.#probes.filter((probe) => probe !== task.probe);
+        task.probe.resolve(lines);
+      } else if (sharedMoves(played, task.job.moves) === played.length) {
+        // وإلا تراجع اللاعب أثناء التحليل، فالموقف لم يعد في المباراة
+        task.job.lines[task.ply] = lines;
+        this.#answerWanted();
+      }
     } catch {
       this.#engine?.close();
       this.#engine = null;
       this.#failures += 1;
+      if (this.#failures >= 2) this.#dropRequests();
     }
     this.#publish();
+  }
+
+  #isNext(task: Task): boolean {
+    const next = this.#next();
+    if (!next || 'probe' in task || 'probe' in next) {
+      return next !== null && 'probe' in task && 'probe' in next && next.probe === task.probe;
+    }
+    return next.job === task.job && next.ply === task.ply;
+  }
+
+  /** يجيب كل طلب صار موقفه جاهزًا. موقف خارج المباراة جوابه null. */
+  #answerWanted(): void {
+    const job = this.#current === null ? undefined : this.#jobs.get(this.#current);
+    this.#wanted = this.#wanted.filter(({ ply, resolve }) => {
+      const lines = job?.lines[ply];
+      const waits = !lines && job !== undefined && ply <= job.moves.length && this.#failures < 2;
+      if (!waits) resolve(lines ?? null);
+      return waits;
+    });
+  }
+
+  #dropRequests(): void {
+    for (const { resolve } of [...this.#wanted, ...this.#probes]) resolve(null);
+    this.#wanted = [];
+    this.#probes = [];
   }
 
   #publish(): void {

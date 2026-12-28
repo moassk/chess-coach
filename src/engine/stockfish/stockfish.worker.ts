@@ -42,9 +42,10 @@ self.onmessage = async ({ data }: MessageEvent<StockfishRequest>) => {
   try {
     if (!engine) throw new Error('المحرك لم يُحمَّل');
     const ready = await engine;
-    if (data.type === 'stop') ready.stop();
-    else reply({ type: 'result', id: data.id, lines: await ready.analyze(data.moves) });
+    if (data.type === 'stop') return ready.stop();
+    const search = data.type === 'probe' ? ready.probe(data.fen, data.lines) : ready.analyze(data.moves);
+    reply({ type: 'result', id: data.id, lines: await search });
   } catch (error) {
-    if (data.type === 'analyze') reply({ type: 'failed', id: data.id, message: textOf(error) });
+    if (data.type !== 'stop') reply({ type: 'failed', id: data.id, message: textOf(error) });
   }
 };

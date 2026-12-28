@@ -4,6 +4,8 @@ import type { PositionLines } from './lines';
 export type StockfishRequest =
   | { type: 'load' }
   | { type: 'analyze'; id: number; moves: readonly string[] }
+  /** موقف مباشر خارج المباراة */
+  | { type: 'probe'; id: number; fen: string; lines?: number }
   | { type: 'stop' };
 
 export type StockfishReply =

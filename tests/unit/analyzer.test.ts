@@ -11,6 +11,7 @@ const settle = () => vi.waitFor(() => undefined).then(() => new Promise((r) => s
 /** محرك يرد لما نقول له، ويسجل ما طُلب منه. */
 class SlowEngine implements AnalysisWorker {
   asked: number[] = [];
+  probed: [fen: string, lines: number | undefined][] = [];
   closed = false;
   #waiting: ((lines: PositionLines | null) => void) | null = null;
   #fail: ((error: Error) => void) | null = null;
@@ -19,11 +20,12 @@ class SlowEngine implements AnalysisWorker {
   analyze(moves: readonly string[]): Promise<PositionLines | null> {
     if (this.#waiting) throw new Error('موقفان في الوقت نفسه');
     this.asked.push(moves.length);
-    this.#moves = moves;
-    return new Promise((resolve, reject) => {
-      this.#waiting = resolve;
-      this.#fail = reject;
-    });
+    return this.#wait(moves);
+  }
+  probe(fen: string, lines?: number): Promise<PositionLines | null> {
+    if (this.#waiting) throw new Error('موقفان في الوقت نفسه');
+    this.probed.push([fen, lines]);
+    return this.#wait([fen]);
   }
   get busy() {
     return this.#waiting !== null;
@@ -41,6 +43,13 @@ class SlowEngine implements AnalysisWorker {
   }
   close() {
     this.closed = true;
+  }
+  #wait(moves: readonly string[]): Promise<PositionLines | null> {
+    this.#moves = moves;
+    return new Promise((resolve, reject) => {
+      this.#waiting = resolve;
+      this.#fail = reject;
+    });
   }
   #take() {
     const waiting = this.#waiting;
@@ -194,5 +203,94 @@ describe('التحليل في الخلفية', () => {
     analyzer.follow('g', MOVES.slice(0, 2));
     await settle();
     expect(start).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('التراجع، وطلبات المدرب', () => {
+  const start = async (moves: readonly string[]) => {
+    const engine = new SlowEngine();
+    const analyzer = new GameAnalyzer(async () => engine);
+    analyzer.follow('g', moves);
+    return { engine, analyzer };
+  };
+
+  it('التراجع يبقي تحليل النقلات المشتركة، ويحلل الجديد فقط', async () => {
+    const { engine, analyzer } = await start(MOVES);
+    await answerAll(engine);
+    engine.asked = [];
+    analyzer.follow('g', MOVES.slice(0, 2));
+    await answerAll(engine);
+    expect(engine.asked).toEqual([]);
+    expect(analyzer.result('g')).toHaveLength(3);
+    analyzer.follow('g', [...MOVES.slice(0, 2), 'f1c4', 'g8f6']);
+    expect(analyzer.progress('g')).toEqual({ done: 3, total: 5, failed: false });
+    await answerAll(engine);
+    expect(engine.asked).toEqual([3, 4]);
+  });
+
+  it('موقف كان يُحلَّل وتراجعت عنه لا يُحسب لنقلة ثانية', async () => {
+    const { engine, analyzer } = await start(['e2e4']);
+    await settle();
+    engine.answer();
+    await settle();
+    expect(engine.asked).toEqual([0, 1]);
+    analyzer.follow('g', ['d2d4']);
+    engine.answer();
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0, 1, 1]);
+    // والعكس: نقلة جديدة أثناء تحليل موقف مشترك لا تضيّعه
+    analyzer.follow('g', ['d2d4', 'd7d5']);
+    await settle();
+    analyzer.follow('g', ['d2d4', 'd7d5', 'c2c4']);
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0, 1, 1, 2, 3]);
+  });
+
+  it('طلب المدرب قبل بقية المواقف: مباراة محفوظة تُفتح، والموقف الحالي أولًا', async () => {
+    const { engine, analyzer } = await start(MOVES);
+    await settle();
+    const current = analyzer.position(4);
+    const probe = analyzer.probe('fen', 8);
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0, 4, 1, 2, 3]);
+    expect(engine.probed).toEqual([['fen', 8]]);
+    expect(await current).toEqual(linesFor(MOVES));
+    expect(await probe).toEqual(linesFor(['fen']));
+    // الجاهز فورًا، وخارج المباراة لا جواب
+    expect(await analyzer.position(2)).toEqual(linesFor(MOVES.slice(0, 2)));
+    expect(await analyzer.position(9)).toBeNull();
+  });
+
+  it('طلب أوقفه رد الخصم يُعاد بعده، ونقلة جديدة تلغي القديم', async () => {
+    const { engine, analyzer } = await start([]);
+    await answerAll(engine);
+    const probe = analyzer.probe('fen');
+    await settle();
+    const release = analyzer.hold();
+    await settle();
+    release();
+    await settle();
+    expect(engine.probed).toHaveLength(2);
+    analyzer.follow('g', ['e2e4']);
+    expect(await probe).toBeNull();
+    engine.answer();
+    await answerAll(engine);
+    expect(analyzer.result('g')).toHaveLength(2);
+    const late = analyzer.position(1);
+    analyzer.leave();
+    expect(await late).toEqual(linesFor(['e2e4']));
+    expect(await analyzer.probe('fen')).toBeNull();
+  });
+
+  it('تعطل المحرك مرتين: المدرب يسكت بدل أن ينتظر', async () => {
+    const analyzer = new GameAnalyzer(async () => {
+      throw new Error('ما فيه نت');
+    });
+    analyzer.follow('g', MOVES);
+    const waiting = analyzer.position(2);
+    const probe = analyzer.probe('fen');
+    expect(await waiting).toBeNull();
+    expect(await probe).toBeNull();
+    expect(await analyzer.position(1)).toBeNull();
   });
 });
