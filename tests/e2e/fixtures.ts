@@ -21,9 +21,12 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
     const replies = [...(plan.replies ?? [])];
     let failures = plan.failures ?? 0;
     let silences = plan.silences ?? 0;
+    const requests: MaiaRequest[] = [];
+    Object.assign(window, { maiaRequests: requests });
     class FakeWorker {
       onmessage: ((event: { data: MaiaReply }) => void) | null = null;
       postMessage(message: MaiaRequest) {
+        requests.push(message);
         const send = (data: MaiaReply) => setTimeout(() => this.onmessage?.({ data }), 5);
         if (message.type === 'load') {
           if (plan.stuckAt !== undefined) {
@@ -52,6 +55,10 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
     Object.defineProperty(window, 'Worker', { value: FakeWorker, configurable: true });
   }, opponent);
 }
+
+/** كل ما وصل إلى محرك الخصم الوهمي منذ فتح الصفحة. */
+export const maiaRequests = (page: Page) =>
+  page.evaluate(() => (window as unknown as { maiaRequests: MaiaRequest[] }).maiaRequests);
 
 /** ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB. */
 export function savedState(choices: Partial<Choices> | null, games: GameRecord[] = []) {

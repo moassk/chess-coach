@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
 import type { GameRecord } from '../../src/data/records';
 import { readDatabase } from './database';
-import { expect, savedState, setOpponent, test } from './fixtures';
+import { longGame } from '../games';
+import { expect, maiaRequests, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -211,6 +212,30 @@ test('الإعدادات: «الحفظ» على هذا الجهاز فقط', asy
   await openScreen(page, '/settings');
   await expect(page.getByText('على هذا الجهاز فقط')).toBeVisible();
   await expect(page.getByText(/^محفوظ$|المزامنة/)).toHaveCount(0);
+});
+
+test.describe('القوة المعروضة', () => {
+  // مباراة بقوة 1000، محفوظة قبل دالة القوة
+  test.use({ storageState: savedState(QUICK, [longGame(5)]) });
+
+  test('Maia يأخذ التقييم المحسوب، والشاشة والمحفوظ بالقوة المعروضة', async ({ page }) => {
+    await setOpponent(page, { replies: ['f6e5'] });
+    await openScreen(page, '/play/free');
+    await expect(page.locator('.opponent')).toContainText('1000');
+    await tapMove(page, 'b2b4');
+    await myTurn(page);
+    const inputs = (await maiaRequests(page)).flatMap((request) =>
+      request.type === 'evaluate' ? [request.input] : [],
+    );
+    expect(inputs).toHaveLength(1);
+    // 1000 تصير 945، ونقاط اللاعب 700 تصير 672
+    expect(inputs[0]).toMatchObject({ eloSelf: 945, eloOppo: 672 });
+
+    await expect(page.locator('.opponent')).toContainText('1000');
+    await expect(page.locator('main')).not.toContainText(/945|672|Lichess/);
+    await expect.poll(async () => (await readDatabase(page))[0]?.moves.length).toBe(12);
+    expect((await readDatabase(page))[0]?.strength).toBe(1000);
+  });
 });
 
 test('طلب التخزين الدائم مع أول نقلة', async ({ page }) => {

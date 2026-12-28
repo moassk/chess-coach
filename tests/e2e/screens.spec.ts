@@ -24,6 +24,8 @@ for (const screen of SCREENS) {
         ),
       );
     expect(names).toEqual(disabled);
+    // القياس بين Maia وMaia لا يثبت أن الرقم تقييم Lichess
+    await expect(page.getByText(/lichess/i)).toHaveCount(0);
     await expect(page.getByText('قريبًا')).toHaveCount(0);
     expect(errors).toEqual([]);
   });

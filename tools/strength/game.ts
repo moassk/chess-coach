@@ -12,6 +12,8 @@ export interface GameResult {
   seed: number;
   a: Side;
   b: Side;
+  /** تقييم Maia الذي لعب به a ثم b. غير موجود فيما قيس قبل maiaElo */
+  elos?: [a: number, b: number];
   aColor: Color;
   /** نتيجة الطرف a */
   score: 0 | 0.5 | 1;
@@ -21,13 +23,20 @@ export interface GameResult {
 
 export type Evaluate = (input: MaiaInput) => Promise<{ moves: MaiaMove[] }>;
 
+/** بدالة التطبيق نفسها، فالقياس يقيس ما يلعبه التطبيق. */
+export const elosOf = ({ a, b }: Pairing): [a: number, b: number] => [
+  opponentElos(a.strength, b.strength).eloSelf,
+  opponentElos(b.strength, a.strength).eloSelf,
+];
+
 /** مباراة كاملة. النتيجة تعتمد على الزوج ورقم المباراة فقط، فإعادتها تعطي نفس النقلات. */
 export async function playGame(
   evaluate: Evaluate,
-  { id, a, b, firstSeed }: Pairing,
+  pairing: Pairing,
   number: number,
   moveLimit = MOVE_LIMIT,
 ): Promise<GameResult> {
+  const { id, a, b, firstSeed } = pairing;
   const seed = firstSeed + number;
   const random = seededRandom(seed);
   const aColor: Color = number % 2 === 0 ? 'w' : 'b';
@@ -50,6 +59,7 @@ export async function playGame(
     seed,
     a,
     b,
+    elos: elosOf(pairing),
     aColor,
     score: winner === null ? 0.5 : winner === aColor ? 1 : 0,
     reason: outcome?.reason ?? 'move-limit',

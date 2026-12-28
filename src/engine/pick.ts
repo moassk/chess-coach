@@ -17,7 +17,7 @@ export function seededRandom(seed: number): () => number {
 
 /**
  * نقلة احتمالها أقل من هذا لا يلعبها الخصم. بدونه تخرج أحيانًا نقلات شبه مستحيلة، مثل 1...h6 باحتمال 0.12%.
- * يؤثر على القوة الفعلية، ويُضبط في الخطوة 3.
+ * يرفع القوة الفعلية، وmaiaElo محسوبة عليه: إذا تغيّر يُعاد القياس (npm run measure).
  */
 export const MIN_PROBABILITY = 0.02;
 
@@ -49,10 +49,21 @@ function likeliest(moves: readonly Weighted[]): string {
   return rest.reduce((best, move) => (move.probability > best.probability ? move : best), first).uci;
 }
 
-/** أقل تقييم يفهمه Maia-3. */
-const LOWEST_ELO = 600;
+/** مدى التقييمات التي تدرّب عليها Maia-3. */
+const ELO_RANGE = { min: 600, max: 2600 };
+/** يجعل كل 200 نقطة معروضة تساوي 70% للأقوى. من قياس الخطوة 3 بحد 2%، والأرقام في docs/STATUS.md. */
+const POINTS_PER_E = 881;
 
-/** الخصم يلعب بقوته المختارة، ويحسب لاعبه بنقاطه الحقيقية. */
+/**
+ * من مقياس التطبيق (قوة المدرب ونقاط اللاعب) إلى التقييم الذي يأخذه Maia.
+ * المكان الوحيد للتحويل. الواجهة والمباريات المحفوظة بالقوة المعروضة دائمًا.
+ */
+export function maiaElo(strength: number): number {
+  const elo = ELO_RANGE.min * Math.exp((strength - ELO_RANGE.min) / POINTS_PER_E);
+  return Math.min(ELO_RANGE.max, Math.max(ELO_RANGE.min, Math.round(elo)));
+}
+
+/** تقييما Maia لنقلة الخصم: قوته، ونقاط لاعبه. */
 export function opponentElos(strength: number, playerPoints: number) {
-  return { eloSelf: strength, eloOppo: Math.max(LOWEST_ELO, playerPoints) };
+  return { eloSelf: maiaElo(strength), eloOppo: maiaElo(playerPoints) };
 }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { MIN_PROBABILITY, opponentElos, pickMove, seededRandom } from '../../src/engine/pick';
+import {
+  maiaElo,
+  MIN_PROBABILITY,
+  opponentElos,
+  pickMove,
+  seededRandom,
+} from '../../src/engine/pick';
 
 const MOVES = [
   { uci: 'e2e4', probability: 0.6 },
@@ -99,9 +105,23 @@ describe('اختيار نقلة الخصم', () => {
     expect(pickMove(moves, () => 0.995)).toBe('e7e5');
     expect(pickMove(moves, () => 0.995, MIN_PROBABILITY)).toBe('e7e5');
   });
+});
 
-  it('الخصم بقوته، واللاعب بنقاطه وأقلها 600', () => {
-    expect(opponentElos(900, 700)).toEqual({ eloSelf: 900, eloOppo: 700 });
-    expect(opponentElos(700, 400)).toEqual({ eloSelf: 700, eloOppo: 600 });
+describe('من القوة المعروضة إلى تقييم Maia', () => {
+  it('الجدول المعتمد: 70% لكل 200 نقطة', () => {
+    const table = [600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600].map(maiaElo);
+    expect(table).toEqual([600, 672, 753, 843, 945, 1058, 1186, 1328, 1488, 1667, 1867]);
+  });
+
+  it('داخل مدى النموذج دائمًا: من 600 إلى 2600', () => {
+    // نقاط اللاعب تنزل إلى 400، وقد تتجاوز أعلى الشريط
+    expect([0, 400, 599].map(maiaElo)).toEqual([600, 600, 600]);
+    expect([1892, 2500].map(maiaElo)).toEqual([2600, 2600]);
+  });
+
+  it('الخصم بقوته، واللاعب بنقاطه، وكلاهما بالدالة نفسها', () => {
+    expect(opponentElos(1000, 700)).toEqual({ eloSelf: 945, eloOppo: 672 });
+    expect(opponentElos(700, 1000)).toEqual({ eloSelf: 672, eloOppo: 945 });
+    expect(opponentElos(700, 400)).toEqual({ eloSelf: 672, eloOppo: 600 });
   });
 });

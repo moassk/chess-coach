@@ -9,13 +9,12 @@ const points = (value: number) => {
   return value.toFixed(0);
 };
 
-/** جدول Markdown: صف لكل زوج، والنسبة للطرف الأول. الهامش 95%. */
+/** جدول Markdown: صف لكل زوج ثم متوسط الكل، والنسبة للطرف الأول. الهامش 95%. */
 export function reportText(
   plan: readonly Pairing[],
   resultsOf: (id: string) => readonly GameResult[],
 ): string {
-  const rows = plan.flatMap(({ id }) => {
-    const results = resultsOf(id);
+  const row = (id: string, results: readonly GameResult[]) => {
     if (results.length === 0) return [];
     const { games, wins, draws, losses, overLimit, score, elo, ...rest } = summarize(results);
     return [
@@ -30,11 +29,16 @@ export function reportText(
         overLimit,
       ].join(' | '),
     ];
-  });
+  };
+  const groups = plan.map(({ id }) => ({ id, results: resultsOf(id) }));
+  const rows = [
+    ...groups.flatMap(({ id, results }) => row(id, results)),
+    ...row('المتوسط', groups.flatMap(({ results }) => results)),
+  ];
   return [
     '',
     '| الزوج | مباريات | فوز / تعادل / خسارة | النسبة | فرق Elo | أبيض / أسود | متوسط النقلات | فوق 200 نقلة |',
     '| --- | --- | --- | --- | --- | --- | --- | --- |',
-    ...rows.map((row) => `| ${row} |`),
+    ...rows.map((text) => `| ${text} |`),
   ].join('\n');
 }

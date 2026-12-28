@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, truncateSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { GameResult } from './game';
+import { elosOf, type GameResult } from './game';
 import type { Pairing } from './plan';
 
 const same = (one: unknown, two: unknown) => JSON.stringify(one) === JSON.stringify(two);
@@ -23,11 +23,12 @@ export class ResultStore {
     for (const line of complete.split('\n').filter(Boolean)) {
       const result = JSON.parse(line) as GameResult;
       const pairing = plan.find(({ id }) => id === result.pair);
-      // نتيجة بإعداد ثانٍ لا تُخلط مع هذا القياس
+      // نتيجة بإعداد ثانٍ، أو قبل تغيّر دالة القوة، لا تُخلط مع هذا القياس
       const matches =
         pairing &&
         same(pairing.a, result.a) &&
         same(pairing.b, result.b) &&
+        same(pairing.archived ? undefined : elosOf(pairing), result.elos) &&
         result.seed === pairing.firstSeed + result.game;
       if (!matches) throw new Error(`مباراة من قياس مختلف في ${path}: ${line.slice(0, 120)}`);
       this.#results.set(this.#key(result.pair, result.game), result);

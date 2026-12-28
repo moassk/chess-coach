@@ -1,9 +1,9 @@
 /**
  * يقيس القوة بمباريات آلية بين Maia وMaia. على الكمبيوتر فقط، ولا يدخل الموقع.
- *   npm run measure -- order                 أ) الترتيب، 200 مباراة لكل زوج
- *   npm run measure -- floor                 ب) أثر حد النقلات النادرة
- *   npm run measure -- order --games 10      عدد أقل
- *   npm run measure -- order --report        الجدول من النتائج المحفوظة، بدون لعب
+ *   npm run measure -- calibrated              الترتيب، 200 مباراة لكل زوج
+ *   npm run measure -- calibrated --games 10   عدد أقل
+ *   npm run measure -- calibrated --report     الجدول من النتائج المحفوظة، بدون لعب
+ *   npm run measure -- order --report          ما قيس قبل دالة القوة (وfloor لأثر الحد)
  * خيارات: --workers عدد الأنوية، و--out ملف النتائج.
  * إذا انقطع فأعد الأمر نفسه، ويكمل من آخر مباراة محفوظة.
  */
@@ -65,6 +65,10 @@ async function main(): Promise<void> {
   // زوجي حتى تتساوى الألوان
   if (!(games > 0 && games % 2 === 0)) throw new Error('عدد المباريات لازم يكون زوجيًا');
   if (!(workers >= 1)) throw new Error('عدد الأنوية غير صحيح');
+
+  if (!values.report && plan.some(({ archived }) => archived)) {
+    throw new Error(`«${name}» قيس قبل دالة القوة ولا يُعاد. أضف --report لجدوله`);
+  }
 
   const store = new ResultStore(values.out ?? `tools/strength/results/${name}.jsonl`, plan);
   if (!values.report) {

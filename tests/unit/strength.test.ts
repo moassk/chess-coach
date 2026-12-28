@@ -53,7 +53,9 @@ describe('مباراة القياس', () => {
       };
       const result = await playGame(evaluate, PAIR, number);
       expect(result).toMatchObject({ aColor, seed: 50 + number, game: number });
-      const asWhite = aColor === 'w' ? [800, 600] : [600, 800];
+      // 800 بدالة التطبيق هي 753
+      expect(result.elos).toEqual([753, 600]);
+      const asWhite = aColor === 'w' ? [753, 600] : [600, 753];
       const asBlack = [...asWhite].reverse();
       expect(seen.map(({ eloSelf, eloOppo }) => [eloSelf, eloOppo])).toEqual([
         asWhite,
@@ -110,6 +112,7 @@ const result = (game: number, score: 0 | 0.5 | 1): GameResult => ({
   seed: PAIR.firstSeed + game,
   a: PAIR.a,
   b: PAIR.b,
+  elos: [753, 600],
   aColor: game % 2 === 0 ? 'w' : 'b',
   score,
   reason: 'checkmate',
@@ -148,6 +151,7 @@ it('الجدول: صف لكل زوج فيه نتائج، واللانهاية ب
   const text = reportText([PAIR, { ...PAIR, id: 'فاضي' }], (id) => (id === PAIR.id ? games : []));
   expect(text).toContain('| اختبار | 2 | 1 / 0 / 1 | 50.0% ± 50.0 | 0 (-∞ إلى ∞) | 100.0% / 0.0% |');
   expect(text).not.toContain('فاضي');
+  expect(text).toContain('| المتوسط | 2 | 1 / 0 / 1 |');
 });
 
 describe('الحفظ والإكمال', () => {
@@ -187,23 +191,35 @@ describe('الحفظ والإكمال', () => {
     expect(() => new ResultStore(path, [{ ...PAIR, firstSeed: 51 }])).toThrow(/قياس مختلف/);
     expect(() => new ResultStore(path, [])).toThrow(/قياس مختلف/);
   });
+
+  it('نتائج بدالة قوة ثانية تُرفض، وما قبل الدالة يُقرأ في القياس المؤرشف فقط', () => {
+    const { elos: _, ...before } = result(0, 1);
+    new ResultStore(path, [PAIR]).add({ ...result(0, 1), elos: [800, 600] });
+    expect(() => new ResultStore(path, [PAIR])).toThrow(/قياس مختلف/);
+
+    const old = join(folder, 'old.jsonl');
+    appendFileSync(old, `${JSON.stringify(before)}\n`);
+    expect(() => new ResultStore(old, [PAIR])).toThrow(/قياس مختلف/);
+    expect(new ResultStore(old, [{ ...PAIR, archived: true }]).of(PAIR.id)).toEqual([before]);
+    expect(() => new ResultStore(path, [{ ...PAIR, archived: true }])).toThrow(/قياس مختلف/);
+  });
 });
 
-it('الخطط: الأزواج المطلوبة، ولا بذرة مكررة في 10 آلاف مباراة لكل زوج', () => {
-  const strengths = (name: string) =>
+it('الخطط: الترتيب بعد الدالة ببذور جديدة، والسابقة مؤرشفة', () => {
+  const steps = [800, 1000, 1200, 1400, 1600].map((high) => [high, 0.02, high - 200, 0.02]);
+  const sides = (name: string) =>
     PLANS[name]?.map(({ a, b }) => [a.strength, a.floor, b.strength, b.floor]);
-  expect(strengths('order')).toEqual([
-    [800, 0.02, 600, 0.02],
-    [1000, 0.02, 800, 0.02],
-    [1200, 0.02, 1000, 0.02],
-    [1400, 0.02, 1200, 0.02],
-    [1600, 0.02, 1400, 0.02],
-  ]);
-  expect(strengths('floor')).toEqual([
+  expect(sides('order')).toEqual(steps);
+  expect(sides('calibrated')).toEqual(steps);
+  expect(sides('floor')).toEqual([
     [600, 0.02, 600, 0],
     [1000, 0.02, 1000, 0],
     [1600, 0.02, 1600, 0],
   ]);
+  const archived = (name: string) => PLANS[name]?.every((pairing) => pairing.archived === true);
+  expect(['order', 'floor', 'calibrated'].map(archived)).toEqual([true, true, false]);
+
+  // لا بذرة مكررة بين الأزواج كلها، في 10 آلاف مباراة لكل زوج
   const seeds = Object.values(PLANS)
     .flat()
     .map(({ firstSeed }) => firstSeed)
