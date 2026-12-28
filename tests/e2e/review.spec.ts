@@ -22,6 +22,14 @@ const momentPlies = (game: GameRecord) => {
   return review.moments.map((one) => review.moves.findIndex((m) => m.n === one.n && m.side === one.side));
 };
 
+const primary = (page: Page) => page.locator('.talk-actions .button--primary');
+
+/** آخر جملة: «اشرح» معطّل، والزر الأصفر واحد وهو الذي يكمل. */
+async function expectLastSentence(page: Page, go = 'التالي') {
+  await expect(button(page, 'اشرح')).toBeDisabled();
+  await expect(primary(page)).toHaveText(go);
+}
+
 async function tapMove(page: Page, uci: string) {
   await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
   await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
@@ -60,6 +68,8 @@ for (const [name, game, corner] of [
           }
           expect(await boardAt(page), text).toEqual(place);
         }
+        // كل نقلة: زر أصفر واحد. وتفصيل «اشرح» والعدّاد في اختباره
+        await expect(primary(page)).toHaveText('التالي');
         await button(page, 'التالي').click();
       }
       await expect(title(page)).toHaveText('الختام');
@@ -163,6 +173,40 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
     await button(page, 'خلصنا').click();
     await expect(page.getByRole('heading', { name: 'خسرت بالاستسلام' })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('العدّاد يرجع جملة جملة، و«اشرح» يقف عند الآخرة: الافتتاحية ونقلة والختام', async ({ page }) => {
+    const talk = talkOf(USER_A);
+    if (!USER_A.outcome) throw new Error('المباراة ناقصة');
+    const [ply = 0] = momentPlies(USER_A);
+    const count = page.locator('.talk-count');
+    for (const [at, sayings, go] of [
+      ['start', openingTalk(talk, USER_A.outcome), 'التالي'],
+      [ply + 1, talkAbout(talk, ply), 'التالي'],
+      ['end', closingTalk(talk, []), 'خلصنا'],
+    ] as const) {
+      await openScreen(page, `/review?view=all&at=${at}`);
+      const total = sayings.length;
+      const place = await boardAt(page);
+      await expect(count).toHaveText(`1 من ${total}`);
+      // أول جملة: لا شيء قبلها
+      await expect(count).toBeDisabled();
+      for (let i = 1; i < total; i += 1) {
+        await expect(primary(page)).toHaveText('اشرح');
+        await button(page, 'اشرح').click();
+      }
+      await expect(count).toHaveText(`${total} من ${total}`);
+      await expectLastSentence(page, go);
+      expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+      for (let i = total - 2; i >= 0; i -= 1) {
+        await count.click();
+        await expect(count).toHaveText(`${i + 1} من ${total}`);
+        await expect(says(page)).toHaveText(sayings[i]?.text ?? '');
+        await expect(button(page, 'اشرح')).toBeEnabled();
+      }
+      await expect(count).toBeDisabled();
+      expect(await boardAt(page)).toEqual(place);
+    }
   });
 
   test('«الأفضل» يعرض النقلة على الرقعة، والضغطة الثانية ترجع', async ({ page }) => {

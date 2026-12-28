@@ -121,15 +121,19 @@ export function watchErrors(page: Page): string[] {
   return errors;
 }
 
-/** تحديث الصفحة بعد أن يكتمل خطها. قبله يلغي المتصفح تحميله، ويحسبه watchErrors طلبًا فاشلًا. */
+/** تحديث الصفحة، وخطها كامل قبله وبعده. بدونه يلغي المتصفح تحميله، ويحسبه watchErrors طلبًا فاشلًا. */
 export async function reloadScreen(page: Page): Promise<void> {
   await page.evaluate(() => document.fonts.ready.then(() => true));
   await page.reload();
+  await page.locator('main').waitFor();
+  await page.evaluate(() => document.fonts.ready.then(() => true));
 }
 
 /** يفتح شاشة بمسارها («/result») على نسخة البناء، أو على موقع ثاني. */
 export async function openScreen(page: Page, path: string, site = SITE): Promise<void> {
+  // خط الشاشة السابقة: تركها قبل أن يكتمل يلغي تحميله
+  await page.evaluate(() => document.fonts.ready.then(() => true));
   await page.goto(`${site}${path}`);
   await page.locator('main').waitFor();
-  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
 }

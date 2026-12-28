@@ -29,11 +29,41 @@
   color: var(--text-muted);
 }
 
+/* العدّاد زر يرجع جملة. مكان الضغط 44، ونصفه الأسفل فوق مكان الجملة فلا يكبر السطر */
 .talk-count {
+  position: relative;
+  z-index: 1;
   flex: none;
+  align-self: flex-start;
+  display: flex;
+  align-items: flex-start;
+  height: calc(44 * var(--u));
+  min-width: calc(44 * var(--u));
+  padding: 0;
+  border: 0;
+  background: none;
   font-size: calc(14 * var(--u));
   font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.talk-count span {
+  padding-inline: calc(10 * var(--u));
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  line-height: calc(27 * var(--u));
+}
+
+/* أول جملة: لا شيء قبلها، والعدّاد يُقرأ */
+.talk-count:disabled {
+  opacity: 1;
   color: var(--text-muted);
+  cursor: default;
+}
+
+.talk-count:disabled span {
+  background: none;
 }
 
 /* فرصتك على طول المباراة */
@@ -154,6 +184,10 @@
     height: 23px;
   }
 
+  .talk-count span {
+    line-height: 23px;
+  }
+
   .talk .talk-title h2 {
     font-size: 17px;
     line-height: 23px;
@@ -195,6 +229,10 @@
 
   .talk-count {
     font-size: calc(15 * var(--u));
+  }
+
+  .talk-count span {
+    line-height: calc(32 * var(--u));
   }
 
   .chart {

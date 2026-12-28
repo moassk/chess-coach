@@ -192,6 +192,7 @@ function StopView(props: StopViewProps) {
         coachId={game.coachId}
         title={title}
         count={sayings.length > 1 ? counter(index + 1, sayings.length) : undefined}
+        onBack={index > 0 ? () => setIndex(index - 1) : undefined}
         text={current?.text ?? ''}
       />
       <GameBoard {...board()} flipped={game.player === 'b'} />
@@ -208,11 +209,9 @@ function StopView(props: StopViewProps) {
         <div className="page-end talk-actions">
           <Button
             look={isLast ? 'surface' : 'primary'}
-            disabled={sayings.length < 2 && phase !== 'reply'}
-            onClick={() => {
-              if (phase === 'reply' && isLast) explain();
-              else setIndex(isLast ? 0 : index + 1);
-            }}
+            // آخر جملة: ما بقى شرح. بعد جوابك يبقى الشرح كله، فيفتحه
+            disabled={isLast && phase !== 'reply'}
+            onClick={() => (isLast ? explain() : setIndex(index + 1))}
           >
             اشرح
           </Button>
