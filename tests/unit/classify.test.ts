@@ -1,5 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { classifyGame, isPlainCapture, labelOf, type MoveFacts } from '../../src/coach/classify';
+import {
+  classifyGame,
+  isCheckEscape,
+  isPlainCapture,
+  labelOf,
+  type MoveFacts,
+} from '../../src/coach/classify';
 import type { MoveLabel } from '../../src/coach/moves';
 import { moveAccuracy } from '../../src/coach/accuracy';
 import { winChance } from '../../src/coach/winChance';
@@ -8,6 +14,7 @@ import { Scene } from '../../src/engine/scene';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
 import type { UciEngine } from '../../src/engine/stockfish/uci';
 import { loadStockfish } from '../engine/stockfish';
+import { linesOf, USER_A, USER_B } from '../games';
 
 describe('معادلتا Lichess', () => {
   it('فرصة الفوز', () => {
@@ -36,6 +43,7 @@ describe('الحدود', () => {
     chanceAfter: 60,
     gap: 0,
     plainCapture: false,
+    escapesCheck: false,
   };
   const best = { isBest: true, gap: 10 };
   it.each<[string, Partial<MoveFacts>, MoveLabel]>([
@@ -51,6 +59,7 @@ describe('الحدود', () => {
     ['فرق أقل من 10', { ...best, gap: 9.99 }, 'best'],
     ['بدون بديل، نقلة إجبارية', { ...best, gap: null }, 'best'],
     ['أكل واضح', { ...best, gap: 40, plainCapture: true }, 'best'],
+    ['رد على كش', { ...best, gap: 40, escapesCheck: true }, 'best'],
     ['المباراة محسومة قبلها', { ...best, gap: 40, chanceBefore: 97 }, 'best'],
 
     ['فرصة ضائعة بدل خطأ', { theirLoss: 10, loss: 10, chanceAfter: 40 }, 'miss'],
@@ -91,6 +100,33 @@ describe('الأكل الواضح لا يكون «رائع»', () => {
     const previous = moveOf('6k1/p4ppp/1n6/3N4/8/8/5PPP/3Q2K1 b', 'b6d5');
     const answer = moveOf('6k1/p4ppp/8/3n4/8/8/5PPP/3Q2K1 w', 'd1d5');
     expect(isPlainCapture(answer, previous)).toBe(true);
+  });
+});
+
+describe('الرد على الكش لا يكون «رائع»', () => {
+  const answer = (position: string, uci: string) => {
+    const fenBefore = `${position} - - 0 1`;
+    const after = new Scene(fenBefore).after(uci);
+    if (!after) throw new Error(`نقلة غير قانونية: ${uci}`);
+    return isCheckEscape({ uci, san: '', color: 'w', fenBefore, fenAfter: after.fen });
+  };
+  it.each([
+    ['الملك يهرب', '4r1k1/5ppp/8/3N4/8/8/5PPP/4K3 w', 'e1d2', true],
+    ['قطعة تغطي', '4r1k1/5ppp/8/3N4/8/8/5PPP/4K3 w', 'd5e3', true],
+    ['الحصان يغطي ويكش: كش مقابل كش', '4r1k1/5ppp/8/3N4/8/8/5PPP/4K3 w', 'd5e7', false],
+    ['ما كان فيه كش', '3r2k1/5ppp/8/3N4/8/8/5PPP/4K3 w', 'e1e2', false],
+  ])('%s', (_, position, uci, escapes) => {
+    expect(answer(position, uci)).toBe(escapes);
+  });
+
+  it('من مباراتي المستخدم: 3...Be7 و14...Kh8 أفضل نقلة، و17.Bg3 تبقى رائعة', () => {
+    const labelOfMove = (game: typeof USER_A, name: string) =>
+      classifyGame(game.moves, linesOf(game)).find(
+        ({ n, san, side }) => side === game.playerColor && `${n}.${san}` === name,
+      )?.label;
+    expect(labelOfMove(USER_A, '3.Be7')).toBe('best');
+    expect(labelOfMove(USER_A, '14.Kh8')).toBe('best');
+    expect(labelOfMove(USER_B, '17.Bg3')).toBe('great');
   });
 });
 

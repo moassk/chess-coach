@@ -31,6 +31,8 @@ export interface MoveFacts {
   gap: number | null;
   /** أكل واضح: isPlainCapture */
   plainCapture: boolean;
+  /** رد على كش، وليست هي نفسها كشًا (isCheckEscape): الخيارات قليلة، فإيجادها ليس رائعًا */
+  escapesCheck: boolean;
 }
 
 export function labelOf(facts: MoveFacts): MoveLabel {
@@ -38,7 +40,8 @@ export function labelOf(facts: MoveFacts): MoveLabel {
   if (givesMate) return 'best';
   if (isBest) {
     const { gap: needed, below } = LIMITS.great;
-    const great = gap !== null && gap >= needed && !facts.plainCapture && chanceBefore < below;
+    const forced = facts.plainCapture || facts.escapesCheck;
+    const great = gap !== null && gap >= needed && !forced && chanceBefore < below;
     return great ? 'great' : 'best';
   }
   const { miss } = LIMITS;
@@ -65,6 +68,10 @@ export function isPlainCapture(move: ReplayedMove, previous: ReplayedMove | unde
     new Scene(previous.fenBefore).captured(previous.uci) !== null;
   return answersCapture || new Scene(move.fenAfter).capturers(square).length === 0;
 }
+
+/** رد على كش بلا كش مقابله. */
+export const isCheckEscape = ({ fenBefore, fenAfter }: ReplayedMove): boolean =>
+  new Scene(fenBefore).isCheck && !new Scene(fenAfter).isCheck;
 
 /** فرصة صاحب الدور بعد آخر نقلة. المات خسارة له، وأي نهاية ثانية على الرقعة تعادل. */
 function finalChance(moves: readonly string[], lines: PositionLines): number {
@@ -132,6 +139,7 @@ export function classifyGame(
       chanceAfter,
       gap: second ? chanceBefore - winChance(second.score) : null,
       plainCapture: isPlainCapture(move, played[i - 1]),
+      escapesCheck: isCheckEscape(move),
     });
     theirLoss = loss;
     return {
