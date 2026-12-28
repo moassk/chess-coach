@@ -9,7 +9,7 @@
 | المحرك | الاستخدام | الرخصة | المصدر | الحالة |
 | --- | --- | --- | --- | --- |
 | Maia-3 5M | الخصم | AGPL-3.0 | [CSSLab/maia3](https://github.com/CSSLab/maia3)، ونسخة ONNX من [bqrio/maia3-onnx](https://huggingface.co/bqrio/maia3-onnx) | مضاف |
-| Stockfish | الحكم | GPL-3.0 | [official-stockfish/Stockfish](https://github.com/official-stockfish/Stockfish) | لم يُضف بعد (الخطوة 4) |
+| Stockfish 19 lite | الحكم في تحليل المباراة | GPL-3.0 | [nmrugg/stockfish.js](https://github.com/nmrugg/stockfish.js)، مبني من [official-stockfish/Stockfish](https://github.com/official-stockfish/Stockfish) | مضاف |
 
 ### ملف نموذج Maia-3
 
@@ -23,7 +23,17 @@
 
 `src/engine/maia/encoding.ts` منقول من كود Maia-3 الأصلي (`dataset.py` و`utils.py`). البحث: Monroe وآخرون، *Chessformer: A Unified Architecture for Chess Modeling*، ICLR 2026.
 
-عند إضافة Stockfish يُكتب هنا ملفه ومصدره وبصمته بنفس الطريقة.
+### ملفا Stockfish
+
+| | |
+| --- | --- |
+| المصدر | حزمة npm باسم `stockfish`، نسخة 19.0.2، وتُنشر مع الموقع بدون أي تعديل منا |
+| كود النسخة | <https://github.com/nmrugg/stockfish.js/tree/v19.0.2>، حقوق Chess.com, LLC ومطوري Stockfish |
+| الشبكة | `nn-61e7af4bb97d` من Chris Bao (sscg13)، داخل ملف wasm |
+| `stockfish-19-lite-single.wasm` | 1,845,971 بايت، SHA-256: `ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de` |
+| `stockfish-19-lite-single.js` | 28,360 بايت، SHA-256: `2ecba87750dc4dbd47085c1975610980f0cedba87ebab2e47a91f43ba5c3404c` |
+
+رخصة GPL-3.0 تسمح بجمعه مع كود برخصة AGPL-3.0 (المادة 13 في الرخصتين)، ويبقى Stockfish نفسه برخصة GPL-3.0. نصها ينزل مع الموقع في `legal/stockfish-GPL-3.0.txt`.
 
 ## الخط والمكتبات
 
@@ -34,7 +44,7 @@
 | ONNX Runtime Web | MIT |
 | chess.js | BSD-2-Clause |
 
-النصوص الكاملة تنزل مع الموقع في مجلد `legal/`: الخط وReact في `LIBRARIES.md`، ولكل من chess.js وONNX Runtime ملفه. نصوص ONNX Runtime محفوظة في `licenses/`، لأن حزمة npm لا تحتويها.
+النصوص الكاملة تنزل مع الموقع في مجلد `legal/`: الخط وReact في `LIBRARIES.md`، ولكل من chess.js وONNX Runtime وStockfish ملفه. نصوص ONNX Runtime محفوظة في `licenses/`، لأن حزمة npm لا تحتويها.
 
 ## مستثنى من AGPL-3.0
 

@@ -11,7 +11,7 @@ let session: Promise<MaiaSession> | null = null;
 
 async function load(): Promise<MaiaSession> {
   const started = performance.now();
-  const { files, fromCache, saved } = await loadEngineFiles(MAIA_FILES, (ratio) =>
+  const { files, fromCache, saved } = await loadEngineFiles('chess-coach-engines', MAIA_FILES, (ratio) =>
     reply({ type: 'progress', ratio }),
   );
   const downloaded = performance.now();

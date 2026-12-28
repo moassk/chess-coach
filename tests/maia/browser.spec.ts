@@ -13,7 +13,7 @@ const myTurn = (page: Page) => expect(page.getByText('دورك')).toBeVisible({ 
 function watchEngineRequests(page: Page): string[] {
   const requests: string[] = [];
   page.on('request', (request) => {
-    if (/\.(onnx|wasm)$/.test(request.url())) requests.push(request.url());
+    if (/\.onnx$|ort-wasm.*\.wasm$/.test(request.url())) requests.push(request.url());
   });
   return requests;
 }

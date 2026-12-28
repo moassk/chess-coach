@@ -51,6 +51,7 @@ test('manifest والأيقونات والرخص على المسار الجدي�
     ['NOTICE.md', 'Maia-3'],
     ['LIBRARIES.md', 'SIL OPEN FONT LICENSE'],
     ['chess.js-LICENSE.txt', 'Jeff Hlywa'],
+    ['stockfish-GPL-3.0.txt', 'GNU GENERAL PUBLIC LICENSE'],
     ['onnxruntime-LICENSE.txt', 'Microsoft Corporation'],
     ['onnxruntime-ThirdPartyNotices.txt', 'THIRD PARTY'],
   ]) {

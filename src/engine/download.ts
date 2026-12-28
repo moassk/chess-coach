@@ -16,8 +16,6 @@ export interface EngineDownload<Name extends string> {
   saved: boolean;
 }
 
-const CACHE_NAME = 'chess-coach-engines';
-
 /** المفتاح هو البصمة: نسخة جديدة من الملف لها مفتاح جديد، والقديمة تنحذف. */
 const cacheKey = (file: EngineFile) => new URL(`/engine-cache/${file.sha256}`, location.origin).href;
 
@@ -25,9 +23,9 @@ const cacheKey = (file: EngineFile) => new URL(`/engine-cache/${file.sha256}`, l
  * Cache Storage وcrypto.subtle يحتاجان https أو localhost.
  * على http من الواي فاي (التطوير) نحمّل كل مرة بدون تخزين ولا فحص بصمة.
  */
-async function openCache(): Promise<Cache | null> {
+async function openCache(name: string): Promise<Cache | null> {
   try {
-    return await caches.open(CACHE_NAME);
+    return await caches.open(name);
   } catch {
     return null;
   }
@@ -63,12 +61,16 @@ async function fetchFile(
   return data.buffer;
 }
 
-/** يجهّز كل ملفات المحرك. onProgress من 0 إلى 1، ويُستدعى فقط إذا فيه تحميل. */
+/**
+ * يجهّز كل ملفات المحرك. onProgress من 0 إلى 1، ويُستدعى فقط إذا فيه تحميل.
+ * لكل محرك cacheName خاص به، لأن الملفات القديمة في المخزن نفسه تنحذف.
+ */
 export async function loadEngineFiles<Name extends string>(
+  cacheName: string,
   files: Record<Name, EngineFile>,
-  onProgress: (ratio: number) => void,
+  onProgress: (ratio: number) => void = () => undefined,
 ): Promise<EngineDownload<Name>> {
-  const cache = await openCache();
+  const cache = await openCache(cacheName);
   const names = Object.keys(files) as Name[];
   const progress = new Map<Name, number>();
   let fromCache = true;

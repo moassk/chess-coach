@@ -49,6 +49,7 @@ const LEGAL_FILES = {
   'legal/LICENSE.txt': 'LICENSE',
   'legal/NOTICE.md': 'NOTICE.md',
   'legal/chess.js-LICENSE.txt': 'node_modules/chess.js/LICENSE',
+  'legal/stockfish-GPL-3.0.txt': 'node_modules/stockfish/Copying.txt',
   'legal/onnxruntime-LICENSE.txt': 'licenses/onnxruntime-LICENSE.txt',
   'legal/onnxruntime-ThirdPartyNotices.txt': 'licenses/onnxruntime-ThirdPartyNotices.txt',
 };
@@ -65,6 +66,14 @@ export function staticSite(): Plugin {
       server.middlewares.use(`${BASE_PATH}manifest.webmanifest`, (_request, response) => {
         response.setHeader('Content-Type', 'application/manifest+json');
         response.end(manifest(`${BASE_PATH}dev`));
+      });
+      // Vite يعدّل ملفات js في التطوير، وهذا لازم يصل ببصمته كما هو في البناء
+      const script = 'node_modules/stockfish/bin/stockfish-19-lite-single.js';
+      server.middlewares.use(`${BASE_PATH}${script}`, (request, response, next) => {
+        // طلب «?url» هو الاستيراد نفسه، ويرد عليه Vite بالرابط
+        if (/[?&]url\b/.test(request.url ?? '')) return next();
+        response.setHeader('Content-Type', 'text/javascript');
+        response.end(readFileSync(root(script)));
       });
     },
     transformIndexHtml: {

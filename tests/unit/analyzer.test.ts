@@ -1,0 +1,182 @@
+import { describe, expect, it, vi } from 'vitest';
+import { GameAnalyzer, type AnalysisWorker } from '../../src/engine/analyzer';
+import type { PositionLines } from '../../src/engine/stockfish/lines';
+
+const MOVES = ['e2e4', 'e7e5', 'g1f3', 'b8c6'];
+const linesFor = (moves: readonly string[]): PositionLines => [
+  { score: { cp: moves.length }, pv: ['a2a3'] },
+];
+const settle = () => vi.waitFor(() => undefined).then(() => new Promise((r) => setTimeout(r, 5)));
+
+/** محرك يرد لما نقول له، ويسجل ما طُلب منه. */
+class SlowEngine implements AnalysisWorker {
+  asked: number[] = [];
+  closed = false;
+  #waiting: ((lines: PositionLines | null) => void) | null = null;
+  #fail: ((error: Error) => void) | null = null;
+  #moves: readonly string[] = [];
+
+  analyze(moves: readonly string[]): Promise<PositionLines | null> {
+    if (this.#waiting) throw new Error('موقفان في الوقت نفسه');
+    this.asked.push(moves.length);
+    this.#moves = moves;
+    return new Promise((resolve, reject) => {
+      this.#waiting = resolve;
+      this.#fail = reject;
+    });
+  }
+  get busy() {
+    return this.#waiting !== null;
+  }
+  stop() {
+    this.#take()?.(null);
+  }
+  answer() {
+    this.#take()?.(linesFor(this.#moves));
+  }
+  crash() {
+    const fail = this.#fail;
+    this.#take();
+    fail?.(new Error('توقف'));
+  }
+  close() {
+    this.closed = true;
+  }
+  #take() {
+    const waiting = this.#waiting;
+    this.#waiting = null;
+    return waiting;
+  }
+}
+
+async function answerAll(engine: SlowEngine) {
+  await settle();
+  while (engine.busy) {
+    engine.answer();
+    await settle();
+  }
+}
+
+describe('التحليل في الخلفية', () => {
+  it('كل موقف مرة، بالترتيب، وN نقلة فيها N + 1 موقف', async () => {
+    const engine = new SlowEngine();
+    const analyzer = new GameAnalyzer(async () => engine);
+    analyzer.follow('g', MOVES.slice(0, 2));
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0, 1, 2]);
+    expect(analyzer.result('g')).toHaveLength(3);
+
+    // نقلتان جديدتان: لا يعيد ما انتهى
+    analyzer.follow('g', MOVES);
+    expect(analyzer.result('g')).toBeNull();
+    expect(analyzer.progress('g')).toEqual({ done: 3, total: 5, failed: false });
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0, 1, 2, 3, 4]);
+    expect(analyzer.result('g')).toEqual([0, 1, 2, 3, 4].map((n) => linesFor(Array(n))));
+  });
+
+  it('رد الخصم أولًا: hold يوقف الجاري فورًا، ولا يبدأ غيره إلا بعد آخر رد', async () => {
+    const engine = new SlowEngine();
+    const analyzer = new GameAnalyzer(async () => engine);
+    analyzer.follow('g', MOVES);
+    await settle();
+    expect(engine.busy).toBe(true);
+
+    const release = analyzer.hold();
+    const releaseSecond = analyzer.hold();
+    await settle();
+    expect(engine.busy).toBe(false);
+    analyzer.follow('g', [...MOVES, 'f1b5']);
+    await settle();
+    expect(engine.busy).toBe(false);
+    release();
+    release();
+    await settle();
+    expect(engine.busy).toBe(false);
+    releaseSecond();
+    await answerAll(engine);
+    // الموقف الذي توقف أُعيد من أوله
+    expect(engine.asked).toEqual([0, 0, 1, 2, 3, 4, 5]);
+  });
+
+  it('hold أثناء تجهيز المحرك: ما يبدأ إلا بعده', async () => {
+    const engine = new SlowEngine();
+    let ready: (engine: AnalysisWorker) => void = () => undefined;
+    const analyzer = new GameAnalyzer(() => new Promise((resolve) => (ready = resolve)));
+    analyzer.follow('g', MOVES);
+    const release = analyzer.hold();
+    ready(engine);
+    await settle();
+    expect(engine.asked).toEqual([]);
+    release();
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('مباراة جديدة تأخذ المحرك، والقديمة تكمل من مكانها إذا رجعنا لها', async () => {
+    const engine = new SlowEngine();
+    const analyzer = new GameAnalyzer(async () => engine);
+    analyzer.follow('old', MOVES);
+    await settle();
+    engine.answer();
+    await settle();
+    analyzer.follow('new', ['d2d4']);
+    await answerAll(engine);
+    expect(analyzer.result('new')).toHaveLength(2);
+    expect(analyzer.progress('old')).toMatchObject({ done: 1, total: 5 });
+    analyzer.follow('old', MOVES);
+    await answerAll(engine);
+    expect(engine.asked).toEqual([0, 1, 0, 1, 1, 2, 3, 4]);
+
+    analyzer.leave();
+    analyzer.follow('third', ['c2c4']);
+    analyzer.leave();
+    await settle();
+    expect(engine.busy).toBe(false);
+  });
+
+  it('تعطل واحد يُصلَح لوحده، واثنان يوقفانه إلى retry، ويكمل من مكانه', async () => {
+    const engines: SlowEngine[] = [];
+    const analyzer = new GameAnalyzer(async () => {
+      engines.push(new SlowEngine());
+      return engines.at(-1) as SlowEngine;
+    });
+    analyzer.follow('g', MOVES);
+    await settle();
+    engines[0]?.answer();
+    await settle();
+    engines[0]?.crash();
+    await settle();
+    expect(engines[0]?.closed).toBe(true);
+    expect(analyzer.progress('g')).toEqual({ done: 1, total: 5, failed: false });
+    engines[1]?.crash();
+    await settle();
+    expect(engines).toHaveLength(2);
+    expect(analyzer.progress('g')).toEqual({ done: 1, total: 5, failed: true });
+    // المتابعة بدون جديد لا تعيد المحاولة لوحدها
+    analyzer.follow('g', MOVES);
+    await settle();
+    expect(engines).toHaveLength(2);
+
+    analyzer.retry();
+    expect(analyzer.progress('g')?.failed).toBe(false);
+    await settle();
+    await answerAll(engines[2] as SlowEngine);
+    expect(engines[2]?.asked).toEqual([1, 2, 3, 4]);
+    expect(analyzer.result('g')).toHaveLength(5);
+  });
+
+  it('فشل التحميل يُحسب تعطلًا، ونقلة جديدة تعطيه محاولة ثانية', async () => {
+    const start = vi.fn(async (): Promise<AnalysisWorker> => {
+      throw new Error('ما فيه نت');
+    });
+    const analyzer = new GameAnalyzer(start);
+    analyzer.follow('g', MOVES.slice(0, 1));
+    await settle();
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(analyzer.progress('g')?.failed).toBe(true);
+    analyzer.follow('g', MOVES.slice(0, 2));
+    await settle();
+    expect(start).toHaveBeenCalledTimes(4);
+  });
+});
