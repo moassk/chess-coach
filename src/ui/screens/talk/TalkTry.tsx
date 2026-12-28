@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { moveAt } from '../../../coach/talk/moveTalk';
 import { commentOnTry, tryPrompt, type TryComment } from '../../../coach/talk/question';
 import type { TalkGame } from '../../../coach/talk/game';
@@ -21,11 +21,13 @@ interface TalkTryProps {
   variant: number;
   /** تحليل موقف واحد. null: المحرك لا يجيب */
   probe: (fen: string) => Promise<PositionLines | null>;
+  /** الرسم والشريط والجدول، في مكانها نفسه */
+  map: ReactNode;
   onDone: () => void;
 }
 
 /** «ورّني وش تلعب بدالها»: موقفك قبل النقلة، والمدرب يعلّق على كل محاولة. لا يلمس المباراة المحفوظة. */
-export function TalkTry({ game, ply, variant, probe, onDone }: TalkTryProps) {
+export function TalkTry({ game, ply, variant, probe, map, onDone }: TalkTryProps) {
   const { fenBefore } = moveAt(game, ply);
   const [played, setPlayed] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -78,6 +80,7 @@ export function TalkTry({ game, ply, variant, probe, onDone }: TalkTryProps) {
         text={text}
       />
       <GameBoard {...move.board} flipped={game.player === 'b'} />
+      {map}
       {move.pending?.promotion ? (
         <PromotionChoices move={move} color={game.player} />
       ) : (

@@ -142,6 +142,13 @@
   color: var(--text-muted);
 }
 
+/* وقت السؤال صفّان من الأزرار، فإذا ما كفى المكان راح الرسم. منها الآيفون بعد حواف الساعة والشريط */
+@container fit (height < calc(min(100vw, 480px) + 410px)) {
+  .review:has(.talk-answers) .chart {
+    display: none;
+  }
+}
+
 @container fit (height < calc(min(100vw, 480px) + 345px)) {
   .talk-title {
     height: 23px;
@@ -158,11 +165,6 @@
 
   .chart-area {
     height: 44px;
-  }
-
-  /* وقت السؤال: الأجوبة مكان الرسم والأزرار */
-  .review:has(.talk-answers) .chart {
-    display: none;
   }
 
   .talk-answers {

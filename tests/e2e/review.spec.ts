@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { MOVE_LABELS } from '../../src/coach/moves';
-import { closingTalk, openingTalk } from '../../src/coach/talk/gameTalk';
+import { closingTalk, openingTalk, turningPoint } from '../../src/coach/talk/gameTalk';
 import { moveAt, talkAbout } from '../../src/coach/talk/moveTalk';
 import { askAbout, INTENT_TEXT, INTENTS, reply } from '../../src/coach/talk/question';
 import type { GameRecord } from '../../src/data/records';
@@ -80,10 +80,15 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
     await openScreen(page, '/review');
     await expect(title(page)).toHaveText('نظرة على المباراة');
     const place = await boardAt(page);
+    const chart = await page.locator('.chart').boundingBox();
     for (const [i, { text }] of openingTalk(talk, USER_A.outcome).entries()) {
       if (i > 0) await button(page, 'اشرح').click();
       await expect(says(page)).toHaveText(text);
     }
+    // الرقعة على مكان الانقلاب، والجدول على الكمبيوتر يعلّم النقلة نفسها
+    const turn = moveAt(talk, turningPoint(talk) ?? 0);
+    await expect(page.locator('.board')).toHaveAttribute('data-fen', turn.fenAfter);
+    await expect(page.locator('.review-table [aria-current]')).toContainText(turn.san);
     await page.screenshot({ path: `screenshots/${info.project.name}/talk-start.png` });
     await button(page, 'التالي').click();
 
@@ -113,6 +118,7 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
         await button(page, 'جرّبها بنفسك').click();
         await expect(page.locator('.board')).toHaveAttribute('data-fen', move.fenBefore);
         expect(await boardAt(page)).toEqual(place);
+        expect(await page.locator('.chart').boundingBox()).toEqual(chart);
         if (i === 0) {
           // نقلته الأصلية ترجع، ثم الأفضل يبقى
           await tapMove(page, move.uci);
@@ -189,7 +195,7 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
     await expect(says(page)).toHaveText(talkAbout(talkOf(USER_A), ply, 1)[0]?.text ?? '');
   });
 
-  test('الرسم: نقطة لكل خطأ، والضغط ينقل لها، وبالأسهم أيضًا', async ({ page }) => {
+  test('الرسم: نقطة لكل خطأ، والضغط ينقل لها، وبالأسهم أيضًا', async ({ page, viewport }) => {
     const talk = talkOf(USER_A);
     const mistakes = talk.review.moves.flatMap(({ side, label }, ply) =>
       side === 'b' && ['weak', 'miss', 'mistake', 'blunder'].includes(label) ? [ply] : [],
@@ -207,8 +213,9 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
     // إصبع قريب منها، لا عليها بالضبط
     await page.mouse.click(dot.x + dot.width / 2 + 5, area.y + area.height / 2);
     await expect(page).toHaveURL(new RegExp(`view=key&at=${third + 1}$`));
-    // السؤال مكان الرسم، وبعد الجواب يرجع
-    await expect(chart).toHaveCount(0);
+    // في الشاشة القصيرة السؤال مكان الرسم، وبعد الجواب يرجع
+    await expect(button(page, 'تخطّى')).toBeVisible();
+    await expect(chart).toHaveCount(viewport?.height === 664 ? 0 : 1);
     await button(page, 'تخطّى').click();
     await expect(chart).toHaveAttribute('aria-valuenow', String(third + 1));
     // نقلة ليست من اللحظات تنفتح في «كل النقلات»

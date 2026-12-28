@@ -40,6 +40,12 @@ interface TalkViewProps {
   onDone: () => void;
 }
 
+/** النقلة التي على الرقعة وفي الجدول. الافتتاح يعرض مكان الانقلاب، والختام الموقف الأخير. */
+function shownPly(game: TalkGame, stop: Stop): number {
+  if (typeof stop === 'number') return stop;
+  return (stop === 'start' ? turningPoint(game) : null) ?? game.review.moves.length - 1;
+}
+
 /** «ناقشني»: المدرب يراجع المباراة معك نقلة نقلة. */
 export function TalkView(props: TalkViewProps) {
   const { game, record, onExit } = props;
@@ -77,7 +83,7 @@ export function TalkView(props: TalkViewProps) {
   );
   const last = review.moves.length - 1;
   const at = typeof stop === 'number' ? stop + 1 : stop === 'start' ? 0 : last + 1;
-  const current = review.moves[typeof stop === 'number' ? stop : stop === 'start' ? 0 : last];
+  const current = review.moves[shownPly(game, stop)];
   const map = (
     <>
       <ChanceChart chances={chances} dots={dots} at={at} onPick={talk.pick} />
@@ -148,10 +154,7 @@ function StopView(props: StopViewProps) {
 
   if (phase === 'try' && typeof stop === 'number') {
     return (
-      <>
-        <TalkTry game={game} ply={stop} variant={variant} probe={probe} onDone={explain} />
-        {map}
-      </>
+      <TalkTry game={game} ply={stop} variant={variant} probe={probe} map={map} onDone={explain} />
     );
   }
 
@@ -172,9 +175,7 @@ function StopView(props: StopViewProps) {
 
   const board = (): BoardProps => {
     if (typeof stop !== 'number' || !move) {
-      // الافتتاح يعرض مكان الانقلاب، والختام الموقف الأخير
-      const shown = stop === 'start' ? turningPoint(game) : null;
-      const seen = moveAt(game, shown ?? game.review.moves.length - 1);
+      const seen = moveAt(game, shownPly(game, stop));
       return { fen: seen.fenAfter, last: [seen.uci.slice(0, 2), seen.uci.slice(2, 4)] };
     }
     const squares = (uci: string): [string, string] => [uci.slice(0, 2), uci.slice(2, 4)];
