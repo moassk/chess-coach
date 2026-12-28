@@ -96,6 +96,28 @@ export class Scene {
     return next ? Math.max(0, valueOf(target) - next.exchange(square)) : 0;
   }
 
+  /**
+   * قطعة صاحب الدور التي يقدر يرد بها على هذا المربع بدون أن يخسر أكثر مما ياخذ، ولا يسمح بمات في نقلة.
+   * null إذا لا رد، أو كل رد يخسّره.
+   */
+  retaker(square: string): ScenePiece | null {
+    const target = this.at(square);
+    if (!target) return null;
+    const safe = this.capturers(square)
+      .sort((a, b) => valueOf(a) - valueOf(b))
+      .find((taker) => {
+        const last = taker.kind === 'p' && /[18]$/.test(square) ? 'q' : '';
+        const next = this.after(`${taker.square}${square}${last}`);
+        return next && valueOf(target) >= next.exchange(square) && !next.matesInOne;
+      });
+    return safe ?? null;
+  }
+
+  /** عند صاحب الدور نقلة تعطي كش مات. */
+  get matesInOne(): boolean {
+    return this.#chess.moves().some((san) => san.endsWith('#'));
+  }
+
   /** الموقف بعد نقلة، أو null إذا كانت غير قانونية هنا. */
   after(uci: string): Scene | null {
     const next = new Chess(this.fen);
