@@ -52,6 +52,20 @@ for (const screen of SCREENS) {
   });
 }
 
+for (const screen of SCREENS.filter(({ name }) => name === '02-what-to-do')) {
+  test.describe('خطوات «وش أسوي؟»', () => {
+    test.use({ storageState: stateOf(screen) });
+    test('حوالي 760 متاح: الأربع ظاهرة', async ({ page }) => {
+      await openCase(page, screen);
+      await page.addStyleTag({
+        content: `:root { --safe-top: ${SAFE.top}px; --safe-bottom: ${SAFE.bottom}px; }`,
+      });
+      await expect(page.locator('.step:visible')).toHaveCount(4);
+      await expect(page.locator('.step-count')).toBeHidden();
+    });
+  });
+}
+
 test('حوالي 760 متاح: الفراغات تصغر ولا يختفي شي', async ({ page }) => {
   const addInsets = () =>
     page.addStyleTag({

@@ -33,7 +33,12 @@ function improvementSpeeches(): Speech[] {
         .filter((benefit) => benefit.kind !== 'open-file' || kind === 'r')
         .flatMap((benefit) => {
           const improvement: Improvement = { ...base, benefits: [benefit] };
-          return [THINK_WORDS.whereTo(improvement), THINK_WORDS.right(improvement)];
+          return [
+            THINK_WORDS.whereTo(improvement),
+            THINK_WORDS.right(improvement),
+            THINK_WORDS.place(improvement),
+            THINK_WORDS.lookAt(improvement),
+          ];
         });
     }),
   );
@@ -51,6 +56,18 @@ export function allSpeeches(): Speech[] {
       .filter((finding) => finding.kind === 'threat')
       .flatMap((threat) => Object.values(THREAT_WORDS).map((say) => say(threat))),
     ...improvementSpeeches(),
+    ...findings
+      .filter((finding) => finding.kind === 'threat')
+      .flatMap((threat) => [
+        THINK_WORDS.threat(threat, true),
+        THINK_WORDS.threat(threat, false),
+        THINK_WORDS.canTake(threat.attacker, true, true),
+        THINK_WORDS.canTake(threat.attacker, false, true),
+      ]),
+    THINK_WORDS.wait(),
+    THINK_WORDS.inCheck(),
+    THINK_WORDS.wrongTarget(),
+    THINK_WORDS.fairPlace(),
     THINK_WORDS.ask({ step: 1, targets: [] }),
     THINK_WORDS.ask({ step: 2, targets: [], back: false }),
     THINK_WORDS.ask({ step: 2, targets: [], back: true }),

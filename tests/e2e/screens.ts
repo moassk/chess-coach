@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
 import type { GameRecord } from '../../src/data/records';
 import { analysesOf, DRAWN, LOST, WON } from '../games';
-import { playMove, THREAT_MOVES, THREAT_SCRIPT, trainingGame } from '../training';
+import {
+  playMove,
+  QUIET_MOVES,
+  QUIET_SCRIPT,
+  THREAT_MOVES,
+  THREAT_SCRIPT,
+  trainingGame,
+} from '../training';
 import { savedState, setOpponent, type FakeOpponent } from './fixtures';
 import { openScreen } from './inspect';
 import { DEV_SITE, SITE } from './urls';
@@ -38,8 +45,19 @@ const TRAINING = {
 };
 
 export const SCREENS: ScreenCase[] = [
-  { ...TRAINING, name: '01-training', disabled: ['وش أسوي؟'], prepare: askThreat },
-  { name: '01-training-start', path: '/play/training', disabled: ['وش أسوي؟', 'تراجع'], fits: true },
+  { ...TRAINING, name: '01-training', disabled: [], prepare: askThreat },
+  { name: '01-training-start', path: '/play/training', disabled: ['تراجع'], fits: true },
+  {
+    ...TRAINING,
+    name: '02-what-to-do',
+    games: [trainingGame(QUIET_MOVES)],
+    opponent: QUIET_SCRIPT,
+    disabled: [],
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'وش أسوي؟' }).click();
+      await page.locator('.step--current').waitFor();
+    },
+  },
   { name: '03-free-play', path: '/play/free', disabled: [], fits: true },
   { name: '03-rated', path: '/play/rated', devOnly: true, disabled: ['استسلام'], fits: true },
   { name: '04-sample-result', path: '/dev/result', devOnly: true, disabled: [] },
@@ -77,7 +95,7 @@ export const SCREENS: ScreenCase[] = [
   {
     ...TRAINING,
     name: '11-training-why',
-    disabled: ['وش أسوي؟'],
+    disabled: [],
     prepare: async (page) => {
       await askThreat(page);
       await page.getByRole('button', { name: 'ليش؟' }).click();

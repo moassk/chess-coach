@@ -243,6 +243,41 @@ describe('سؤال التهديد', () => {
     expect(undone.trainer.view.speech.text).toBe('رجعنا نقلة. خذ وقتك.');
   });
 
+  it('«وش أسوي؟» والمباراة تتغير أثناء الحساب: لا يفتح أسئلة على موقف قديم', async () => {
+    const { trainer, match, play } = setup();
+    await play('d2d3');
+    const opening = trainer.think();
+    trainer.undo();
+    await opening;
+    expect(match.view.moves).toEqual(THREAT_MOVES);
+    expect(trainer.view).toMatchObject({ think: null, speech: { text: 'رجعنا نقلة. خذ وقتك.' } });
+  });
+
+  it('«وش أسوي؟» ثم إقفالها: سؤال التهديد يرجع مفتوحًا', async () => {
+    const { trainer, play } = setup();
+    await play('d2d3');
+    await trainer.think();
+    expect(trainer.view.think?.current).toBe(1);
+    await trainer.think();
+    expect(trainer.view).toMatchObject({ think: null, asking: true });
+    trainer.answer('c4');
+    expect(trainer.log.questions).toEqual([{ n: 6, right: true, wrongTaps: 0 }]);
+  });
+
+  it('«وش أسوي؟» وعندك مات: تلميح المات، بلا أسئلة. وبلا محرك يقول ذلك', async () => {
+    const mated = 'e2e4 e7e5 f1c4 b8c6 d1h5 g8f6';
+    const fen = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
+    const mate: PositionLines = [{ score: { mate: 1 }, pv: ['h5f7'] }];
+    const base = { moves: mated.split(' '), playerColor: 'w' as const, replies: [] };
+    const known = training({ ...base, script: { positions: new Map(), probes: new Map([[fen, mate]]) } });
+    await known.trainer.think();
+    expect(known.trainer.view).toMatchObject({ think: null, asking: false });
+    expect(known.trainer.view.speech.text).toBe('عندك كش مات في نقلة وحدة. جرّب كل كش بعينك.');
+    const blind = training({ ...base, script: { positions: new Map(), probes: new Map() } });
+    await blind.trainer.think();
+    expect(blind.trainer.view.speech.text).toBe('ما أقدر أحلّل الحين. كمّل لعبك.');
+  });
+
   it('انتهى الحد: يلمّح بلا سؤال ولا اسم مربع', async () => {
     const { trainer, play } = setup({ limit: 1 });
     await play('d2d3');

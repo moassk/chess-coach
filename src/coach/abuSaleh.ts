@@ -177,7 +177,7 @@ export const THREAT_WORDS = {
     text: `لعبت ${pieceName(moved)} لسبب. وش أهدد الحين؟`,
     more: 'اضغط القطعة المهددة',
   }),
-  wrong: ({ attacker }: Finding<'threat'>): Speech => ({
+  wrong: ({ attacker }: Pick<Finding<'threat'>, 'attacker'>): Speech => ({
     text: `مو هذي. شوف ${mine(attacker)}، وش ${by(attacker, 'يضرب', 'تضرب')}؟`,
     more: 'اضغط القطعة المهددة',
   }),
@@ -231,6 +231,8 @@ export function abuSalehExplains(move: HisMove): Speech {
   }
 }
 
+type Attack = Pick<Finding<'threat'>, 'attacker' | 'target'>;
+
 function benefitText(piece: Improvement['piece'], to: string, benefit: Benefit): string {
   const name = yourName(piece);
   switch (benefit.kind) {
@@ -257,12 +259,30 @@ export const THINK_WORDS = {
       ? { text: 'ما فيه تهديد عليك. أي قطعة تقدر تحسّن مكانها؟' }
       : { text: 'ما لقيت قطعة أكيد يتحسن مكانها. العب نقلة ما تترك قطعة بلا حماية.' };
   },
+  /** يحسب الموقف بعد الضغط على «وش أسوي؟» */
+  wait: (): Speech => ({ text: 'لحظة، أشوف الرقعة.' }),
+  inCheck: (): Speech => ({ text: 'ملكك في كش، وهذا أول شي. شوف كل نقلة تحميه.' }),
+  threat: ({ attacker, target }: Attack, right: boolean): Speech => ({
+    text: `${right ? 'صح عليك. ' : ''}${mine(attacker)} ${by(attacker, 'يهدد', 'تهدد')} ${yours(target)}. عالجه قبل أي خطة.`,
+  }),
+  wrongTarget: (): Speech => ({ text: 'مو هذي. دوّر قطعة لي تقدر تاخذها وتكسب.' }),
+  canTake: (piece: Improvement['piece'], back: boolean, right: boolean): Speech => ({
+    text: `${right ? 'صح عليك. ' : ''}${mine(piece)} تقدر ${back ? 'ترد و' : ''}${by(piece, 'تاخذه', 'تاخذها')}${back ? '' : ' وتكسب'}.`,
+  }),
   wrongPiece: (): Speech => ({ text: 'ما لقيت لها مكان أحسن الحين. شوف غيرها.' }),
   /** السؤال الرابع. «نايمة» فقط إذا نقلاتها 3 أو أقل */
   whereTo: ({ piece, sleeping, moves }: Improvement): Speech => ({
     text: sleeping
       ? `صح. ${yours(piece)} ${by(piece, 'نايم', 'نايمة')}، ${moves === 0 ? `ما ${by(piece, 'له', 'لها')} ولا نقلة` : `${by(piece, 'ما له', 'ما لها')} إلا ${movesText(moves)}`}. وين أحسن مكان ${by(piece, 'له', 'لها')}؟`
       : `صح. ${yours(piece)} ${by(piece, 'يقدر يتحسن', 'تقدر تتحسن')}. وين أحسن مكان ${by(piece, 'له', 'لها')}؟`,
+  }),
+  /** بعد غلطتين: يدلك على القطعة ويكمل السؤال */
+  lookAt: ({ piece }: Improvement): Speech => ({
+    text: `شوف ${yours(piece)}. وين أحسن مكان ${by(piece, 'له', 'لها')}؟`,
+  }),
+  fairPlace: (): Speech => ({ text: 'نقلة سليمة، لكن ما لقيت لها فائدة أكيدة. جرّب ثاني.' }),
+  place: ({ piece, to, benefits: [first] }: Improvement): Speech => ({
+    text: `${benefitText(piece, to, first as Benefit)}.`,
   }),
   wrongPlace: (): Speech => ({ text: 'فيه مكان أحسن من هذا. جرّب ثاني.' }),
   /** الفائدة المثبتة نفسها */

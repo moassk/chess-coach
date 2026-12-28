@@ -14,6 +14,9 @@ export interface TrainingScript {
 
 const line = (cp: number, pv: string): PositionLines => [{ score: { cp }, pv: pv.split(' ') }];
 
+const wide = (...lines: [cp: number, pv: string][]): PositionLines =>
+  lines.map(([cp, pv]) => ({ score: { cp }, pv: pv.split(' ') }));
+
 /** 5.d3 b5: البيدق يهدد الفيل على c4. وبديلها 5.Nxe5 تخسّر الحصان. */
 const BEFORE_D3 = 'e2e4 e7e5 g1f3 b8c6 f1c4 d7d6 e1g1 a7a6';
 export const THREAT_MOVES = BEFORE_D3.split(' ');
@@ -32,6 +35,11 @@ export const THREAT_SCRIPT: TrainingScript = {
       567,
       'b5c4 d3c4 f8e7 b1c3',
     ),
+    // «وش أسوي؟» بعد b5
+    'r1bqkbnr/2p2ppp/p1np4/1p2p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 w kq - 0 6': wide(
+      [92, 'c4d5 g8e7 a2a4'],
+      [80, 'c4b3 g8f6 a2a4'],
+    ),
   },
   replies: ['b7b5', 'c8b7'],
 };
@@ -39,6 +47,24 @@ export const THREAT_SCRIPT: TrainingScript = {
 /** موقف الصورة 02: لا تهديد ولا أكل مجاني، والقلعة على f1 لها مكان أحسن. */
 export const QUIET_MOVES =
   'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 d2d3 g8f6 c2c3 d7d6 e1g1 a7a6 c4b3 c5a7 h2h3 e8g8 b1d2 h7h6'.split(' ');
+
+/** جواب المحرك الحقيقي لموقف الصورة 02 بـ WIDE_LIMIT، بأول ثلاث نقلات من كل خط. */
+export const QUIET_SCRIPT: TrainingScript = {
+  positions: { [QUIET_MOVES.join(' ')]: line(27, 'f1e1 c8e6 d2f1') },
+  probes: {
+    'r1bq1rk1/bpp2pp1/p1np1n1p/4p3/4P3/1BPP1N1P/PP1N1PP1/R1BQ1RK1 w - - 0 10': wide(
+      [27, 'f1e1 c8e6 d2f1'],
+      [12, 'a2a4 c8e6 f1e1'],
+      [12, 'b3c2 c8e6 f1e1'],
+      [10, 'd2c4 c6e7 f1e1'],
+      [5, 'a2a3 c8e6 f1e1'],
+      [0, 'a1b1 c6e7 f1e1'],
+      [-3, 'b3a4 c6e7 f1e1'],
+      [-11, 'f3h2 c6e7 f1e1'],
+    ),
+  },
+  replies: [],
+};
 
 /** مباراة تدريب ناقصة، والدور لك بالأبيض. */
 export const trainingGame = (

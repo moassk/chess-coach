@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
 import type { GameRecord } from '../../src/data/records';
 import { analysesOf, longGame, USER_B } from '../games';
-import { playMove, THREAT_MOVES, THREAT_SCRIPT, trainingGame } from '../training';
+import {
+  playMove,
+  QUIET_MOVES,
+  QUIET_SCRIPT,
+  THREAT_MOVES,
+  THREAT_SCRIPT,
+  trainingGame,
+} from '../training';
 import { readDatabase } from './database';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
@@ -160,6 +167,74 @@ test.describe('المباراة', () => {
     await expect.poll(() => screenPath(page.url())).toBe('/play/training');
     // عكس لون التدريب السابق: أنت بالأسود، والرقعة مقلوبة
     await expect(page.locator('.square').first()).toHaveAttribute('data-square', 'h1');
+  });
+});
+
+test.describe('«وش أسوي؟» بلا تهديد', () => {
+  test.use({ storageState: savedState({ welcomed: true }, [trainingGame(QUIET_MOVES)]) });
+  const step = (page: Page) => page.locator('.step--current');
+
+  test('الأسئلة الأربعة إلى الجواب، والرقعة لا تتحرك', async ({ page }, info) => {
+    const errors = watchErrors(page);
+    await setOpponent(page, QUIET_SCRIPT);
+    await openScreen(page, '/play/training');
+    const board = await page.locator('.board').boundingBox();
+    const still = async () => expect(await page.locator('.board').boundingBox()).toEqual(board);
+    await button(page, 'وش أسوي؟').click();
+    await expect(says(page)).toHaveText('ما فيه تهديد عليك. أي قطعة تقدر تحسّن مكانها؟');
+    await expect(step(page)).toContainText('جاوب على الرقعة');
+    await still();
+
+    await square(page, 'd1').click();
+    await expect(says(page)).toHaveText('ما لقيت لها مكان أحسن الحين. شوف غيرها.');
+    await square(page, 'f1').click();
+    await expect(says(page)).toHaveText(/^صح\. قلعتك على f1 نايمة/);
+    await expect(square(page, 'f1')).toHaveClass(/square--selected/);
+    await expect(step(page)).toContainText('وين أحسن مكان لها؟');
+    await still();
+    await page.screenshot({ path: `screenshots/${info.project.name}/training-think-4.png` });
+    await square(page, 'e1').click();
+    await expect(says(page)).toHaveText(/^زين\. من e1/);
+    expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+    await still();
+
+    // لا يلعبها عنك. تلعبها أنت، وتختفي الأسئلة
+    expect((await savedTraining(page))?.moves).toHaveLength(18);
+    await playMove(page, 'f1e1');
+    await expect(page.locator('.steps')).toHaveCount(0);
+    await expect.poll(async () => (await savedTraining(page))?.moves.length).toBe(19);
+    // لا تُحسب من التوقفات
+    expect((await savedTraining(page))?.training).toEqual({ stops: [], questions: [] });
+    expect(errors).toEqual([]);
+  });
+
+  test('ضغطة ثانية تقفلها', async ({ page }) => {
+    await setOpponent(page, QUIET_SCRIPT);
+    await openScreen(page, '/play/training');
+    await button(page, 'وش أسوي؟').click();
+    await expect(step(page)).toBeVisible();
+    await button(page, 'وش أسوي؟').click();
+    await expect(page.locator('.steps')).toHaveCount(0);
+    await expect(says(page)).toHaveText('دورك.');
+    await square(page, 'f1').click();
+    await expect(square(page, 'e1')).toHaveClass(/square--target/);
+  });
+});
+
+test.describe('«وش أسوي؟» وعليك تهديد', () => {
+  test.use({ storageState: savedState({ welcomed: true }, [trainingGame(THREAT_MOVES)]) });
+  test('تقف عند السؤال الأول، والجواب يُحسب على سؤال المدرب', async ({ page }) => {
+    await openThreat(page);
+    await playMove(page, 'd2d3');
+    await expect(says(page)).toHaveText(/وش أهدد الحين/);
+    await button(page, 'وش أسوي؟').click();
+    await expect(says(page)).toHaveText('قبل الخطة، فيه قطعة لك مهددة. وينها؟');
+    await square(page, 'c4').click();
+    await expect(says(page)).toHaveText(/^صح عليك\. بيدقي على b5 يهدد فيلك على c4/);
+    await expect(focused(page)).toHaveAttribute('data-square', 'c4');
+    await expect
+      .poll(async () => (await savedTraining(page))?.training?.questions)
+      .toEqual([{ n: 6, right: true, wrongTaps: 0 }]);
   });
 });
 

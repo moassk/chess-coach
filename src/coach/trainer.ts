@@ -2,12 +2,13 @@ import { Game, type Color, type Step } from '../engine/game';
 import type { MatchView, Referee } from '../engine/match';
 import { FenTrail } from '../engine/replay';
 import { Scene } from '../engine/scene';
-import type { PositionLines, SearchLimit } from '../engine/stockfish/lines';
+import { WIDE_LIMIT, type PositionLines, type SearchLimit } from '../engine/stockfish/lines';
 import {
   abuSalehExplains,
   abuSalehSays,
   BEFORE_FIRST_MOVE,
   MATE_HINT,
+  THINK_WORDS,
   THREAT_WORDS,
   TRAINING_WORDS,
   TRY_ANOTHER,
@@ -15,8 +16,12 @@ import {
 } from './abuSaleh';
 import { commentOnRound, whyHePlayed, type Chattiness, type Round } from './comment';
 import type { CoachFinding, MistakeReason, Threat, YourMove } from './findings';
-import { passPosition } from './hisMove';
+import { provenMate } from './explain';
+import { confirmedThreats, passPosition } from './hisMove';
+import { thinkAbout } from './improve';
 import { answerThreat, stopForLoss, stopForThreat, type Stop } from './stops';
+import { ThinkSession, type ThinkInput, type ThinkState, type ThinkView } from './thinking';
+import { threatenedPieces } from './threats';
 import { readYourMove, type YourMoveInput } from './yourMove';
 
 /** ما يحتاجه المدرب من المحرك. null: تعطل، أو تغيّرت المباراة قبل الجواب. */
@@ -54,6 +59,8 @@ export interface TrainerView {
   /** المدرب يعرض العقاب، والرقعة لا تقبل شيئًا */
   showing: boolean;
   demo: Demo | null;
+  /** خطوات «وش أسوي؟». تبقى بعد الجواب إلى أن تلعب */
+  think: ThinkView | null;
 }
 
 /** المباراة التي يدربها. */
@@ -99,6 +106,8 @@ export class Trainer {
   /** جاهز بعد أن يصل تحليل الموقف بعد رده */
   #round: Promise<Round | null> = Promise.resolve(null);
   #question: OpenQuestion | null = null;
+  /** «وش أسوي؟» مفتوحة على الموقف الحالي */
+  #thinking: ThinkSession | null = null;
   /** قرار التوقف، ويُعتمد فقط إذا أوقفت المباراة فعلًا: قد يصل بعد المهلة */
   #loss: Loss | null = null;
   /** رجعت نقلة وننتظر غيرها */
@@ -110,7 +119,7 @@ export class Trainer {
     this.#options = options;
     this.#log = options.log ?? EMPTY_LOG;
     const speech = TRAINING_WORDS.greet(options.playerColor === 'w');
-    this.#view = { speech, focus: [], asking: false, showing: false, demo: null };
+    this.#view = { speech, focus: [], asking: false, showing: false, demo: null, think: null };
   }
 
   get view(): TrainerView {
@@ -159,6 +168,7 @@ export class Trainer {
     if (view.outcome) {
       this.#turn += 1;
       this.#question = null;
+      this.#thinking = null;
       this.#update({ ...QUIET, speech: TRAINING_WORDS.over });
       return;
     }
@@ -171,6 +181,7 @@ export class Trainer {
     this.#moves = view.moves;
     this.#turn += 1;
     this.#question = null;
+    this.#thinking = null;
     if (!wentBack) this.#returned = null;
     if (view.position.turn !== this.#options.playerColor) {
       // لعبت: ما كان ملوّنًا أو مسؤولًا عنه يخص الموقف القديم. الكلام يبقى إلى أن يرد
@@ -184,6 +195,7 @@ export class Trainer {
 
   /** ضغطة على الرقعة وهو يسأل. */
   answer(square: string): void {
+    if (this.#thinking) return this.#showThinking(this.#thinking.answer(square));
     const question = this.#question;
     if (!question) return;
     const { threat, wrongTaps } = question;
@@ -199,6 +211,7 @@ export class Trainer {
   /** «ليش؟»: السؤال المفتوح، أو النقلة التي رجعت، أو نقلته الأخيرة. */
   async why(): Promise<void> {
     if (this.#view.showing) return;
+    if (this.#thinking?.state.asking) return this.#showThinking(this.#thinking.explain());
     if (this.#question) return this.#closeQuestion(false);
     if (this.#returned) {
       const { finding } = this.#returned;
@@ -215,6 +228,29 @@ export class Trainer {
     if (this.#alerted.has(fenAfter(round))) return this.#update({ speech: MATE_HINT, focus: [] });
     const move = whyHePlayed(round);
     this.#update({ speech: abuSalehExplains(move), focus: move.focus });
+  }
+
+  /** «وش أسوي؟»: أربعة أسئلة على موقفك. ضغطة ثانية تقفلها. */
+  async think(): Promise<void> {
+    const view = this.#match?.view;
+    const isYours = view?.position.turn === this.#options.playerColor && !view.outcome;
+    if (!view || !isYours || this.#view.showing) return;
+    if (this.#thinking) {
+      this.#thinking = null;
+      // سؤال التهديد الذي قبلها ما زال ينتظر جوابك
+      const { threat } = this.#question ?? {};
+      if (threat) return this.#update({ ...QUIET, speech: THREAT_WORDS.ask(threat), asking: true });
+      return this.#update({ ...QUIET, speech: TRAINING_WORDS.yourTurn });
+    }
+    const turn = this.#turn;
+    this.#update({ ...QUIET, speech: THINK_WORDS.wait() });
+    const input = await this.#readPosition(view.position.fen);
+    if (turn !== this.#turn || this.#thinking) return;
+    if (!input) return this.#update({ speech: TRAINING_WORDS.blind });
+    // المات أهم من كل الأسئلة
+    if (input === 'mate') return this.#update({ speech: MATE_HINT });
+    this.#thinking = new ThinkSession(input);
+    this.#showThinking(this.#thinking.state);
   }
 
   /** «تراجع»: نقلتك ورده. */
@@ -278,12 +314,26 @@ export class Trainer {
     this.#update({ ...QUIET, speech });
   }
 
+  #showThinking({ speech, focus, asking, view }: ThinkState): void {
+    const result = this.#thinking?.threatResult;
+    // سألك المدرب عن هذا التهديد قبلها: الجواب هنا هو جوابك
+    if (result && this.#question) {
+      const { n, wrongTaps } = this.#question;
+      this.#logAnswer({ n, right: result.right, wrongTaps: wrongTaps + result.wrongTaps });
+    }
+    this.#update({ speech, focus, asking, think: view });
+  }
+
+  #logAnswer(question: Question): void {
+    this.#question = null;
+    this.#log = { ...this.#log, questions: [...this.#log.questions, question] };
+  }
+
   #closeQuestion(right: boolean): void {
     const question = this.#question;
     if (!question) return;
-    this.#question = null;
     const { threat, n, wrongTaps } = question;
-    this.#log = { ...this.#log, questions: [...this.#log.questions, { n, right, wrongTaps }] };
+    this.#logAnswer({ n, right, wrongTaps });
     const speech = right ? THREAT_WORDS.right(threat) : THREAT_WORDS.explain(threat);
     this.#update({ speech, focus: [threat.target.square], asking: false });
   }
@@ -323,6 +373,23 @@ export class Trainer {
     return { yours, his, now, ifPass };
   }
 
+  /** ما تحتاجه الأسئلة الأربعة. mate: عندك مات في نقلة. null: المحرك لا يجيب. */
+  async #readPosition(fen: string): Promise<ThinkInput | 'mate' | null> {
+    const { engine } = this.#options;
+    const position = new Scene(fen);
+    const wide = await engine.probe(fen, WIDE_LIMIT);
+    const [best] = wide ?? [];
+    if (!wide || !best) return null;
+    if (provenMate(position, best) === 1) return 'mate';
+    const idle = threatenedPieces(position).length > 0 ? position.pass() : null;
+    const threats = confirmedThreats(position, wide, idle && (await engine.probe(idle.fen)));
+    const last = await this.#round;
+    const taken = last && new Scene(last.his.fenBefore).captured(last.his.uci);
+    const takenOn = taken ? taken.square : null;
+    const targets = threats.map(({ piece }) => piece);
+    return { position, wide, threats, think: thinkAbout(position, wide, targets, takenOn) };
+  }
+
   /** صيغة مختلفة كل مرة يتكرر فيها النوع نفسه. */
   #say(finding: CoachFinding): string {
     const times = this.#said.get(finding.kind) ?? 0;
@@ -336,7 +403,7 @@ export class Trainer {
   }
 }
 
-const QUIET = { focus: [], asking: false, showing: false, demo: null } as const;
+const QUIET = { focus: [], asking: false, showing: false, demo: null, think: null } as const;
 
 /** رقم نقلتك التي تأتي بعد ply نقلة: الأولى بعد 0 أو 1. */
 const numberOf = (ply: number) => Math.floor(ply / 2) + 1;

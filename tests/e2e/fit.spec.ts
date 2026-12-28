@@ -23,6 +23,19 @@ for (const screen of SCREENS.filter(({ fits }) => fits)) {
   });
 }
 
+const THINK = SCREENS.filter(({ name }) => name === '02-what-to-do');
+for (const screen of THINK) {
+  test.describe('خطوات «وش أسوي؟»', () => {
+    test.use({ storageState: stateOf(screen) });
+    test('القصير يعرض الحالية ومعها العدّاد، والطويل يعرض الأربع', async ({ page, viewport }) => {
+      const short = viewport?.height === 664;
+      await openCase(page, screen);
+      await expect(page.locator('.step:visible')).toHaveCount(short ? 1 : 4);
+      await expect(page.getByText('3 من 4')).toBeVisible({ visible: short });
+    });
+  });
+}
+
 test('المقاس القصير يخفي الثانوي ويعرض العدّاد، والطويل ما يخفي شي', async ({
   page,
   viewport,

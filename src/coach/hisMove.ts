@@ -3,7 +3,7 @@ import type { PositionLines } from '../engine/stockfish/lines';
 import { LIMITS } from './classify';
 import { follow, PIECE, REAL_GAIN } from './facts';
 import type { HisMove, Threat, ThreatCost } from './findings';
-import { threatenedPieces } from './threats';
+import { threatenedPieces, type Threatened } from './threats';
 import { winChance } from './winChance';
 
 /** نقلة الخصم، والموقف بعدها والدور لك. */
@@ -72,24 +72,58 @@ function costOf(idle: Scene, capture: string): ThreatCost | null {
   return valueOf(lose) - valueOf(attacker) >= REAL_GAIN ? { lose, take: attacker } : null;
 }
 
-/** تهديد جديد على قطعة، يؤكده المحرك: إذا تركتها ياخذها، وتنقص فرصتك 10% أو أكثر. */
-function findThreat(scenes: Scenes, { now: lines, ifPass }: HisMoveInput): Threat | null {
-  const { now, idle, to } = scenes;
-  const [best] = lines;
+/**
+ * المحرك يؤكد التهديد: لو مرّرت دورك يبدأ بأكل واحدة من هذه القطع، وتنقص فرصتك 10% أو أكثر،
+ * والخط كله بعد أن يهدأ يخسّرك 2 أو أكثر.
+ */
+function confirmedCapture(
+  idle: Scene,
+  targets: readonly ScenePiece[],
+  [best]: PositionLines,
+  ifPass: PositionLines | null,
+): { capture: string; target: ScenePiece } | null {
   const [punish] = ifPass ?? [];
   const capture = punish?.pv[0];
-  if (!idle || !best || !punish || !capture) return null;
+  const target = targets.find(({ square }) => square === capture?.slice(2, 4));
+  if (!best || !punish || !capture || !target) return null;
+  if (winChance(best.score) - (100 - winChance(punish.score)) < LIMITS.mistake) return null;
+  const { gain } = follow(idle, punish.pv, idle.turn, idle.balance(idle.turn));
+  return gain !== null && gain >= REAL_GAIN ? { capture, target } : null;
+}
+
+/**
+ * كل قطعك المهددة الآن، جديدًا كان التهديد أو قديمًا. التي يأخذها المحرك أولًا.
+ * فارغة إذا لم يؤكدها المحرك.
+ */
+export function confirmedThreats(
+  position: Scene,
+  now: PositionLines,
+  ifPass: PositionLines | null,
+): Threatened[] {
+  const threats = threatenedPieces(position);
+  const idle = position.pass();
+  const targets = threats.map(({ piece }) => piece);
+  const confirmed = idle && confirmedCapture(idle, targets, now, ifPass);
+  if (!confirmed) return [];
+  const isFirst = ({ piece }: Threatened) => piece.square === confirmed.target.square;
+  const attacker = idle.at(confirmed.capture.slice(0, 2));
+  return threats
+    .map((threat) => (isFirst(threat) && attacker ? { ...threat, attacker } : threat))
+    .sort((a, b) => Number(isFirst(b)) - Number(isFirst(a)));
+}
+
+/** تهديد جديد على قطعة، يؤكده المحرك. */
+function findThreat(scenes: Scenes, { now: lines, ifPass }: HisMoveInput): Threat | null {
+  const { now, idle, to } = scenes;
   const targets = newlyThreatened(scenes);
-  const target = targets.find(({ square }) => square === capture.slice(2, 4));
+  const confirmed = idle && confirmedCapture(idle, targets, lines, ifPass);
+  if (!confirmed) return null;
+  const { capture, target } = confirmed;
   const attacker = idle.at(capture.slice(0, 2));
   const moved = now.at(to);
-  if (!target || !attacker || !moved) return null;
-  const drop = winChance(best.score) - (100 - winChance(punish.score));
-  if (drop < LIMITS.mistake) return null;
-  // الأكل على المربع يخسّرك، والخط كله بعد أن يهدأ أيضًا
+  // الأكل على المربع نفسه يخسّرك أيضًا
   const cost = costOf(idle, capture);
-  const { gain } = follow(idle, punish.pv, idle.turn, idle.balance(idle.turn));
-  if (!cost || gain === null || gain < REAL_GAIN) return null;
+  if (!attacker || !moved || !cost) return null;
   return { kind: 'threat', moved, attacker, target, targets, cost, focus: [target.square] };
 }
 

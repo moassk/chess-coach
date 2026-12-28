@@ -18,6 +18,7 @@ import { usePlayerMove } from '../play/usePlayerMove';
 import { navigate } from '../router';
 import { useAppState } from '../state';
 import { CoachName, PlayerRow } from './PlayParts';
+import { ThinkingSteps } from './ThinkingSteps';
 import './play.css';
 import './training.css';
 
@@ -53,11 +54,11 @@ const ignore = () => undefined;
 
 /** ما تعرضه الرقعة: المباراة، أو سؤال ينتظر ضغطة، أو العقاب. */
 function boardOf(board: BoardProps, coach: TrainerView, trainer: Trainer): BoardProps {
-  const { focus, asking, showing, demo } = coach;
+  const { focus, asking, showing, demo, think } = coach;
   if (!asking && !showing) return { ...board, focus };
   const onTap = (square: string) => trainer.answer(square);
   const input = { onTap, canGrab: () => false, onGrab: ignore, onDrop: ignore };
-  const still = { ...board, focus, input, selected: null, targets: [] };
+  const still = { ...board, focus, input, selected: think?.chosen ?? null, targets: [] };
   const [step] = demo?.steps ?? [];
   if (!demo || !step) return still;
   const slide = { key: `demo-${step.from}${step.to}`, steps: demo.steps };
@@ -78,7 +79,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
   const move = usePlayerMove(match, view, settings.confirmMove);
   const [leaving, setLeaving] = useState(false);
   const { position, outcome } = view;
-  const { speech, asking, showing } = coach;
+  const { speech, asking, showing, think } = coach;
   const more = speech.more ?? (saveFailed ? SAVE_FAILED_NOTE : undefined);
 
   // سؤال المدرب يصل بعد رده بلحظة، وقد تكون اخترت قطعة. الضغطة صارت جوابًا، لا نقلة
@@ -97,10 +98,20 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
   );
   const actions = (
     <div className="page-end play-actions">
-      <Button look="primary" disabled={showing} onClick={() => void trainer.why()}>
+      <Button
+        look={think ? 'surface' : 'primary'}
+        disabled={showing}
+        onClick={() => void trainer.why()}
+      >
         ليش؟
       </Button>
-      <Button disabled>وش أسوي؟</Button>
+      <Button
+        look={think ? 'primary' : 'surface'}
+        disabled={showing}
+        onClick={() => void trainer.think()}
+      >
+        وش أسوي؟
+      </Button>
       <Button disabled={showing || !match.canUndo} onClick={() => trainer.undo()}>
         تراجع
       </Button>
@@ -109,7 +120,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
 
   return (
     <main className="fit">
-      <div className="fit-body play play--training">
+      <div className={`fit-body play play--training ${think ? 'play--think' : ''}`}>
         <TopBar
           title={MODES.training.title}
           start={
@@ -130,9 +141,14 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
           </div>
         </section>
         <GameBoard {...boardOf(move.board, coach, trainer)} flipped={match.playerColor === 'b'} />
+        {think && <ThinkingSteps steps={think.steps} current={think.current} />}
         <PlayerRow note={more} />
-        <RecentMoves moves={position.sans} />
-        <MovesTable moves={position.sans} />
+        {!think && (
+          <>
+            <RecentMoves moves={position.sans} />
+            <MovesTable moves={position.sans} />
+          </>
+        )}
         {question || (
           <PlaySlot
             mode="training"
