@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { isReason } from '../../src/coach/explain';
 import { reviewGame } from '../../src/coach/gameReview';
 import type { AnalysisRecord, GameRecord } from '../../src/data/records';
 import { seededRandom } from '../../src/engine/pick';
@@ -68,8 +69,11 @@ for (const [name, color, before] of [
       await expect(
         page.getByRole('button', { name: `كل النقلات ${expected.mine.length}` }),
       ).toBeVisible();
-      const [first] = expected.moments.filter(({ explanation }) => explanation);
-      if (first?.explanation) await expect(page.getByText(first.explanation.text)).toBeVisible();
+      // تفتح على أول سبب مثبت، وإلا على أول لحظة
+      const { moments } = expected;
+      const first = moments.find(({ explanation }) => isReason(explanation)) ?? moments[0];
+      if (!first) throw new Error('مباراة عشوائية بلا أي لحظة');
+      await expect(page.locator('.verdict p')).toHaveText(first.explanation?.text ?? '');
       expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
       await page.screenshot({ path: `screenshots/real-review-${color}-${info.project.name}.png` });
       expect(errors).toEqual([]);
