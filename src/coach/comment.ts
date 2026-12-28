@@ -96,7 +96,8 @@ export const whyHePlayed = ({ yours, his, now, ifPass }: Round): HisMove =>
   readHisMove({ ...his, yours, now, ifPass });
 
 /**
- * تعليق واحد للدور كله، بعد رد الخصم: قبله يختفي بعد نص ثانية. نقلته المهمة (تهديد، أكل، كش) تسبق الكلام عن نقلتك، وبقية نقلاته بعدها.
+ * تعليق واحد للدور كله، بعد رد الخصم: قبله يختفي بعد نص ثانية.
+ * نقلته المهمة (تهديد، أكل، كش) تسبق الكلام عن نقلتك، وبقية نقلاته بعدها.
  * null: ما عنده شيء مثبت، أو «هادي» والموضوع غير مهم.
  */
 export function commentOnRound(round: Round, style: Chattiness): CoachFinding | null {
