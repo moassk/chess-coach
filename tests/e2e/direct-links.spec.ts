@@ -9,6 +9,10 @@ import { screenPath, SITE } from './urls';
 /** الشاشة كاملة: التحليل المحفوظ انقرأ وظهر، وكل خطوطها وصلت. */
 async function fontsLoaded(page: Page) {
   await expect(page.locator('.analysis-status, .review-preparing')).toHaveCount(0);
+  // الدقة في «مبارياتي» تصل بعد القائمة، وخطها معها
+  if (screenPath(page.url()) === '/games') {
+    await expect(page.locator('.games-accuracy')).toBeVisible();
+  }
   await page.evaluate(() => document.fonts.ready.then(() => true));
 }
 
