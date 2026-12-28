@@ -180,6 +180,7 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
     if (!USER_A.outcome) throw new Error('المباراة ناقصة');
     const [ply = 0] = momentPlies(USER_A);
     const count = page.locator('.talk-count');
+    const back = page.locator('button.talk-count');
     for (const [at, sayings, go] of [
       ['start', openingTalk(talk, USER_A.outcome), 'التالي'],
       [ply + 1, talkAbout(talk, ply), 'التالي'],
@@ -189,8 +190,8 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
       const total = sayings.length;
       const place = await boardAt(page);
       await expect(count).toHaveText(`1 من ${total}`);
-      // أول جملة: لا شيء قبلها
-      await expect(count).toBeDisabled();
+      // أول جملة: رقم فقط، لا شيء قبلها
+      await expect(back).toHaveCount(0);
       for (let i = 1; i < total; i += 1) {
         await expect(primary(page)).toHaveText('اشرح');
         await button(page, 'اشرح').click();
@@ -199,12 +200,12 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
       await expectLastSentence(page, go);
       expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
       for (let i = total - 2; i >= 0; i -= 1) {
-        await count.click();
+        await back.click();
         await expect(count).toHaveText(`${i + 1} من ${total}`);
         await expect(says(page)).toHaveText(sayings[i]?.text ?? '');
         await expect(button(page, 'اشرح')).toBeEnabled();
       }
-      await expect(count).toBeDisabled();
+      await expect(back).toHaveCount(0);
       expect(await boardAt(page)).toEqual(place);
     }
   });

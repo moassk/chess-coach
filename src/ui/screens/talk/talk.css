@@ -29,11 +29,19 @@
   color: var(--text-muted);
 }
 
-/* العدّاد زر يرجع جملة. مكان الضغط 44، ونصفه الأسفل فوق مكان الجملة فلا يكبر السطر */
+/* أول جملة: رقم فقط، لأن لا شيء قبلها */
 .talk-count {
+  flex: none;
+  padding-inline: calc(10 * var(--u));
+  font-size: calc(14 * var(--u));
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* وبعدها زر يرجع جملة. مكان الضغط 44، ونصفه الأسفل فوق مكان الجملة فلا يكبر السطر */
+button.talk-count {
   position: relative;
   z-index: 1;
-  flex: none;
   align-self: flex-start;
   display: flex;
   align-items: flex-start;
@@ -42,8 +50,6 @@
   padding: 0;
   border: 0;
   background: none;
-  font-size: calc(14 * var(--u));
-  font-weight: 600;
   color: var(--text);
   cursor: pointer;
 }
@@ -53,17 +59,6 @@
   border-radius: var(--radius-s);
   background: var(--surface-2);
   line-height: calc(27 * var(--u));
-}
-
-/* أول جملة: لا شيء قبلها، والعدّاد يُقرأ */
-.talk-count:disabled {
-  opacity: 1;
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.talk-count:disabled span {
-  background: none;
 }
 
 /* فرصتك على طول المباراة */

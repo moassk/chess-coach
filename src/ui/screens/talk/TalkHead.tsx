@@ -20,12 +20,12 @@ export function TalkHead({ coachId, title, count, onBack, text }: TalkHeadProps)
       <div>
         <div className="talk-title">
           <h2>{title}</h2>
-          {count && (
+          {count && !onBack && <span className="talk-count">{count}</span>}
+          {count && onBack && (
             <button
               type="button"
               className="talk-count"
               aria-label={`${count}، ارجع للجملة السابقة`}
-              disabled={!onBack}
               onClick={onBack}
             >
               <span>{count}</span>

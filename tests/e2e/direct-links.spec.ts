@@ -8,7 +8,7 @@ import { screenPath, SITE } from './urls';
 
 /** الشاشة كاملة: التحليل المحفوظ انقرأ وظهر، وكل خطوطها وصلت. */
 async function fontsLoaded(page: Page) {
-  await expect(page.locator('.analysis-status')).toHaveCount(0);
+  await expect(page.locator('.analysis-status, .review-preparing')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready.then(() => true));
 }
 
@@ -71,8 +71,10 @@ test('الحالة في الرابط تبقى بعد التحديث', async ({ p
 test('الرابط بدون شرطة، وبشرطة زايدة، والرابط الغلط', async ({ page }) => {
   await page.goto(SITE);
   await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
+  await fontsLoaded(page);
   await page.goto(`${SITE}/result/`);
   await expect(page.getByRole('heading', { name: 'فزت بكش مات' })).toBeVisible();
+  await fontsLoaded(page);
   const missing = await page.goto(`${SITE}/ما-له-وجود`);
   expect(missing?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
