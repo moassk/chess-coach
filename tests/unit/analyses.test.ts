@@ -54,6 +54,27 @@ describe('تحليلات المباريات', () => {
     expect(asked).toEqual([0, 1, 2]);
   });
 
+  it('استسلام والخصم ما زال ينزل: التحليل لا ينتظر ردًا لم يعد يهم', async () => {
+    const { analyses, asked } = setup();
+    analyses.follow('g', GAME.moves);
+    const late = analyses.hold();
+    await settle();
+    expect(asked).toEqual([]);
+    analyses.finish(GAME);
+    await settle();
+    expect(analyses.state('g').status).toBe('ready');
+
+    // الرد المتأخر لا يفك توقف المباراة الجديدة
+    const release = analyses.hold();
+    late();
+    analyses.follow('new', ['d2d4']);
+    await settle();
+    expect(asked).toEqual([0, 1, 2]);
+    release();
+    await settle();
+    expect(asked).toEqual([0, 1, 2, 0, 1]);
+  });
+
   it('المحفوظ يُقرأ بدون محرك، والقديم أو الناقص يُعاد', async () => {
     const good: AnalysisRecord = { id: 'g', engine: ANALYSIS_ENGINE, lines: LINES };
     for (const [record, expected] of [

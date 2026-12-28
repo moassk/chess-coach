@@ -52,6 +52,7 @@ export class Analyses {
   finish(game: Finished): void {
     this.#finished.set(game.id, game);
     this.#analyzer.follow(game.id, game.moves);
+    this.#analyzer.releaseHolds();
   }
 
   /** ترك المباراة. المنتهية تكمل تحليلها. */

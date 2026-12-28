@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { LONG_GAME, longGame } from '../games';
+import { analysesOf, LONG_GAME, longGame, LOST, WON } from '../games';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
 import { DEV_SITE } from './urls';
@@ -96,6 +96,32 @@ for (const viewport of WINDOWS) {
       });
     });
   }
+
+  test.describe(`${viewport.width}x${viewport.height}، بعد المباراة`, () => {
+    // بالأسود له درس من سطرين، وبالأبيض أطول جدول
+    for (const [name, game] of [
+      ['بالأبيض', WON],
+      ['بالأسود', LOST],
+    ] as const) {
+      test.describe(name, () => {
+        test.use({
+          viewport,
+          storageState: savedState({ welcomed: true }, [game], analysesOf([game])),
+        });
+        test('النتيجة والتحليل: كل شيء ظاهر بدون تمرير', async ({ page }) => {
+          const size = `${viewport.width}x${viewport.height}`;
+          await openScreen(page, '/result');
+          await expectFits(page, ['.result-table', '.result-header']);
+          expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+          await page.screenshot({ path: `screenshots/windows/${size}-result-${name}.png` });
+          await openScreen(page, '/review');
+          await expectFits(page, ['.verdict', '.moments', '.move-cards']);
+          expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+          await page.screenshot({ path: `screenshots/windows/${size}-review-${name}.png` });
+        });
+      });
+    }
+  });
 
   test.describe(`${viewport.width}x${viewport.height}، شاشات الخطوات القادمة`, () => {
     test.use({ viewport });

@@ -38,7 +38,7 @@ export class GameAnalyzer {
   readonly #listeners = new Set<() => void>();
   #engine: AnalysisWorker | null = null;
   #current: string | null = null;
-  #holds = 0;
+  readonly #holds = new Set<symbol>();
   #running = false;
   #failures = 0;
 
@@ -69,15 +69,18 @@ export class GameAnalyzer {
 
   /** يوقف التحليل إلى أن تُستدعى الدالة الراجعة. */
   hold(): () => void {
-    this.#holds += 1;
+    const token = Symbol('hold');
+    this.#holds.add(token);
     this.#engine?.stop();
-    let held = true;
     return () => {
-      if (!held) return;
-      held = false;
-      this.#holds -= 1;
-      void this.#run();
+      if (this.#holds.delete(token)) void this.#run();
     };
+  }
+
+  /** المباراة انتهت: لا رد ننتظره، حتى لو الخصم ما زال ينزل. */
+  releaseHolds(): void {
+    this.#holds.clear();
+    void this.#run();
   }
 
   /** بعد الفشل: يشغّل محركًا جديدًا ويكمل من مكانه. */
@@ -122,7 +125,7 @@ export class GameAnalyzer {
   }
 
   #next(): Job | null {
-    if (this.#holds > 0 || this.#failures >= 2 || this.#current === null) return null;
+    if (this.#holds.size > 0 || this.#failures >= 2 || this.#current === null) return null;
     const job = this.#jobs.get(this.#current);
     return job && job.lines.length <= job.moves.length ? job : null;
   }
