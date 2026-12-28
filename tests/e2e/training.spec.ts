@@ -210,7 +210,8 @@ test.describe('المباراة', () => {
     const resume = page.getByRole('button', { name: /^كمّل التدريب/ });
     await expect(resume).toContainText('ضد أبو صالح، 5 نقلات');
     await resume.click();
-    await expect(says(page)).toHaveText('رجعنا نكمل. طالع الرقعة قبل ما تلعب.');
+    // خرج والسؤال مفتوح، فيرجع مفتوحًا
+    await expect(says(page)).toHaveText('لعبت البيدق لسبب. وش أهدد الحين؟');
     await expect(square(page, 'b5')).toHaveClass(/square--last/);
   });
 
