@@ -61,6 +61,26 @@ export function allFindings(): CoachFinding[] {
       { kind: 'missed-fork', piece: yours, targets: [his, piece('q', 'h8', 'b')], focus },
       { kind: 'missed-attack', piece: yours, target: his, wins: false, focus },
       { kind: 'missed-attack', piece: yours, target: his, wins: true, focus },
+      ...[1, 2, 3].map(
+        (count): CoachFinding => ({
+          kind: 'lost-pawn',
+          pawns: Array.from({ length: count }, () => piece('p', 'd4', 'w')),
+          trade: false,
+          focus,
+        }),
+      ),
+      { kind: 'lost-pawn', pawns: [piece('p', 'd4', 'w')], trade: true, focus },
+      ...[true, false].map(
+        (free): CoachFinding => ({
+          kind: 'missed-pawn',
+          pawn: piece('p', 'e5', 'b'),
+          free,
+          trade: false,
+          focus,
+        }),
+      ),
+      { kind: 'missed-pawn', pawn: piece('p', 'e5', 'b'), free: false, trade: true, focus },
+      { kind: 'loose-pawn', pawn: piece('p', 'd4', 'w'), focus },
       { kind: 'missed-gain', how: 'capture', target: his, taker: yours, free: false, focus },
       ...[true, false].flatMap((canRetake) =>
         [true, false].map(

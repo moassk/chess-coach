@@ -1,16 +1,18 @@
 import { sanOf } from '../engine/replay';
 import { afterEveryReply } from '../engine/replies';
-import { valueOf, type ScenePiece } from '../engine/scene';
+import { valueOf } from '../engine/scene';
 import { LIMITS } from './classify';
 import {
   follow,
+  isStillThere,
   lostMore,
   missedMore,
   mostValuable,
+  NAMED_WITHIN,
   PIECE,
   REAL_GAIN,
+  withoutTrades,
   type Facts,
-  type LineStory,
 } from './facts';
 import type { MissedGain, MistakeReason, StrongestReply } from './findings';
 import { threatenedPieces } from './threats';
@@ -65,9 +67,6 @@ export function ignoredThreat(facts: Facts): MistakeReason | null {
   return null;
 }
 
-/** أبعد نقلة في خط المحرك نصدّق فيها اسم القطعة: ثالث نقلة لك. بعدها للخصم طرق كثيرة. */
-const NAMED_WITHIN = 4;
-
 /**
  * فاتك مكسب: أفضل خط يكسب 2 أو أكثر بعد أن يهدأ، ولا ينطبق عليه قالب أدق.
  * خط المحرك رد واحد للخصم، فلا يكفي وحده. نجرّب كل ردوده القانونية: يخسر 2 أو أكثر مهما رد.
@@ -107,23 +106,6 @@ export function missedGain(facts: Facts): MistakeReason | null {
   if ((bestStory.takenAt.get(named.square) ?? Infinity) > NAMED_WITHIN) return null;
   // القطعة قد تختلف حسب رده، فنقول ما يحصل مع أفضل رد
   return gain({ how: 'best-reply', san, target: named }, [named.square]);
-}
-
-/** القطعة ما زالت على الرقعة التي يشوفها اللاعب، ولم ياخذها هو بنقلته. */
-function isStillThere({ before, after }: Facts, { square, kind, color }: ScenePiece): boolean {
-  const now = after.at(square);
-  return before.at(square)?.kind === kind && now?.kind === kind && now.color === color;
-}
-
-/** المتبادل بالتساوي ليس مكسبًا: وزير بوزير يُلغى، والمكسب هو ما زاد. */
-function withoutTrades({ won, lost }: LineStory): Pick<LineStory, 'won' | 'lost'> {
-  const left = [...lost];
-  const gained = won.filter((piece) => {
-    const equal = left.findIndex((other) => valueOf(other) === valueOf(piece));
-    if (equal >= 0) left.splice(equal, 1);
-    return equal < 0;
-  });
-  return { won: gained, lost: left };
 }
 
 /**

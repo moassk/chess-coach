@@ -4,7 +4,17 @@ import type { Benefit, Improvement, Think } from './improve';
 import { describeMove } from './moves';
 import type { AskedThreat } from './stops';
 import type { Mate } from './threats';
-import { anyPiece, by, mine, mineName, pieceName, withPiece, yourName, yours } from './pieceText';
+import {
+  anyPiece,
+  by,
+  mine,
+  mineName,
+  pawnsText,
+  pieceName,
+  withPiece,
+  yourName,
+  yours,
+} from './pieceText';
 
 /**
  * كلام أبو صالح: هادي ويسألك كثير. هو الخصم، فيقول «بيدقي» و«فيلك».
@@ -107,6 +117,23 @@ const COMMENTS: Wordings = {
       `لو نقلت ${pieceName(piece)} إلى ${piece.square}، هجمت على ${mine(target)} ${wins ? `وكسبت${it(target)}` : by(target, 'واضطر يهرب', 'واضطرت تهرب')}.`,
     ({ piece, target }) =>
       `كنت تقدر تهاجم ${mine(target)} ${withName(piece)} من ${piece.square}.`,
+  ],
+  // بيدق، بعد كل الأسباب الأكبر
+  'lost-pawn': [
+    ({ pawns, trade }) => (trade ? 'خسرت بيدق في التبادل.' : `خسرت ${pawnsText(pawns)}.`),
+    ({ pawns, trade }) => (trade ? 'التبادل كلّفك بيدق.' : `راح عليك ${pawnsText(pawns)}.`),
+  ],
+  'missed-pawn': [
+    ({ pawn, free, trade }) =>
+      trade ? 'فاتك بيدق في التبادل.' : `فاتك بيدق${free ? ' مجاني' : ''} على ${pawn.square}.`,
+    ({ pawn, free, trade }) =>
+      trade
+        ? 'كنت تقدر تكسب بيدق في التبادل.'
+        : `كنت تقدر تكسب ${mine(pawn)}${free ? ' مجانًا' : ''}.`,
+  ],
+  'loose-pawn': [
+    ({ pawn }) => `انتبه ل${yourName(pawn)} على ${pawn.square}. أقدر آخذه.`,
+    ({ pawn }) => `${yours(pawn)} يبي له حماية.`,
   ],
   'missed-gain': [(gain) => `فاتك مكسب: ${gainText(gain)}.`, (gain) => `كان فيه مكسب: ${gainText(gain)}.`],
   // نقلته. تنبيه بلا جواب: النقلة نفسها بعد «ليش؟»

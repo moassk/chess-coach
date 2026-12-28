@@ -133,7 +133,8 @@ describe('تبييت، وتطوير', () => {
     const open = FEN.replace('PPP1BPPP', 'PPP1BP1P');
     expect(kindOf(open, 'e1g1', [cp(0), 'e1g1 e8g8'], REPLY)).toBeNull();
     expect(kindOf(FEN, 'e1f1', [cp(0), 'e1f1 e8g8'], REPLY)).toBeNull();
-    expect(kindOf(FEN, 'e1g1', [cp(500), 'f3e5 e8g8'], REPLY)).toBe('better-exists');
+    // الأفضل ياخذ بيدق e5، والبيدق صار سببًا
+    expect(kindOf(FEN, 'e1g1', [cp(500), 'f3e5 e8g8'], REPLY)).toBe('missed-pawn');
   });
 
   it('طلّعت حصانًا أو فيلًا من مكانه الأول، مرة واحدة', () => {

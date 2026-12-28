@@ -1,5 +1,5 @@
 import type { HisMove, MateThreat, MistakeReason, Threat, YourMove } from './findings';
-import { isLoss } from './yourMove';
+import { isBigLoss } from './yourMove';
 
 /** توقف حصل في المباراة. كلها محفوظة، وعددها هو ما يُقارن بحد الإعدادات. */
 export interface Stop {
@@ -33,7 +33,7 @@ export function stopForLoss(
   { n, uci, finding }: { n: number; uci: string; finding: MistakeReason | YourMove | null },
   limit: number,
 ): Decision {
-  if (!finding || !isLoss(finding)) return null;
+  if (!finding || !isBigLoss(finding)) return null;
   const here = stops.findIndex((stop) => stop.kind === 'loss' && stop.n === n);
   const open = stops[here];
   if (open) {

@@ -5,6 +5,7 @@ import { LIMITS } from './classify';
 import { factsOf, lostMore, missedMore, PIECE, type MoveLines, type Facts } from './facts';
 import type { Finding, MistakeReason, ReasonKind } from './findings';
 import { ignoredThreat, losingTrade, missedGain, strongestReply } from './material';
+import { lostPawn, missedPawn } from './pawns';
 import { reportWords } from './reportWords';
 import { allowedBlow } from './tactics';
 import { mateThreats } from './threats';
@@ -189,6 +190,8 @@ const TEMPLATES = [
   missedFork,
   missedAttack,
   missedGain,
+  lostPawn,
+  missedPawn,
 ];
 
 /**

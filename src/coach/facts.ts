@@ -10,7 +10,7 @@ export interface MoveLines {
   after: PositionLines;
 }
 
-/** أقل قطعة نتكلم عنها. البيادق وحدها لا تستحق جملة. */
+/** أقل قطعة نتكلم عنها. البيدق له قالباه في pawns.ts، بعد كل الأسباب الأكبر. */
 export const PIECE = 3;
 /** أقل فرق بالبيادق يثبت أن السبب مادي فعلًا، لا تبادل متكافئ. */
 export const REAL_GAIN = 2;
@@ -26,8 +26,10 @@ export interface LineStory {
   /** ما أكلته أنا وما أكله الخصم قبل آخر نقطة هادية. المربع هو مكان القطعة في أول الخط */
   won: ScenePiece[];
   lost: ScenePiece[];
-  /** رقم النقلة في الخط التي أُكلت فيها كل قطعة من won. صفر هي أول نقلة */
+  /** رقم النقلة في الخط التي أُكلت فيها كل قطعة من won وlost. صفر هي أول نقلة */
   takenAt: ReadonlyMap<string, number>;
+  /** والمربع الذي أُكلت عليه: قد تكون تحركت قبلها */
+  takenOn: ReadonlyMap<string, string>;
 }
 
 /** كل ما تحتاجه القوالب، محسوب مرة. */
@@ -43,12 +45,13 @@ export interface Facts {
   /** ردوده في المحرك، الأفضل أولًا */
   replies: PositionLines;
   bestStory: LineStory;
+  playedStory: LineStory;
   /** اختصار: كم يتغير ميزان قطعي بعد أن يهدأ خط الأفضل، وخط النقلة الملعوبة */
   bestGain: number | null;
   playedGain: number | null;
 }
 
-const NOTHING: LineStory = { gain: null, won: [], lost: [], takenAt: new Map() };
+const NOTHING: LineStory = { gain: null, won: [], lost: [], takenAt: new Map(), takenOn: new Map() };
 
 /** التبييت ينقل القلعة أيضًا: «e1g1» تنقل h1 إلى f1. */
 function castledRook(scene: Scene, from: string, to: string): [from: string, to: string] | null {
@@ -78,6 +81,7 @@ export function follow(
   const won: ScenePiece[] = [];
   const lost: ScenePiece[] = [];
   const takenAt = new Map<string, number>();
+  const takenOn = new Map<string, string>();
   let scene = start;
   for (const [index, uci] of pv.entries()) {
     const [from, to] = [uci.slice(0, 2), uci.slice(2, 4)];
@@ -92,11 +96,9 @@ export function follow(
     if (!next) return NOTHING;
     if (captured) {
       const piece = { ...captured, square: originOf(captured.square) };
-      if (captured.color === color) lost.push(piece);
-      else {
-        won.push(piece);
-        takenAt.set(piece.square, index);
-      }
+      (captured.color === color ? lost : won).push(piece);
+      takenAt.set(piece.square, index);
+      takenOn.set(piece.square, captured.square);
       origins.delete(captured.square);
     }
     const rook = castledRook(scene, from, to);
@@ -104,7 +106,7 @@ export function follow(
     if (rook) move(...rook);
     scene = next;
   }
-  return { ...story, takenAt };
+  return { ...story, takenAt, takenOn };
 }
 
 /** null إذا كانت النقلة هي الأفضل، أو فيها ما لا يُلعب على الرقعة. */
@@ -128,6 +130,7 @@ export function factsOf({ fenBefore, uci, before, after }: MoveLines): Facts | n
     reply,
     replies: after,
     bestStory,
+    playedStory,
     bestGain: bestStory.gain,
     playedGain: playedStory.gain,
   };
@@ -151,6 +154,26 @@ export const missedMore = ({ bestGain, playedGain }: Facts): boolean =>
   bestGain >= REAL_GAIN &&
   bestGain - playedGain >= REAL_GAIN &&
   bestGain >= -playedGain;
+
+/** أبعد نقلة في خط المحرك نصدّق فيها اسم القطعة: ثالث نقلة لك. بعدها للخصم طرق كثيرة. */
+export const NAMED_WITHIN = 4;
+
+/** المتبادل بالتساوي ليس مكسبًا ولا خسارة: وزير بوزير يُلغى، والباقي هو الفرق. */
+export function withoutTrades({ won, lost }: LineStory): Pick<LineStory, 'won' | 'lost'> {
+  const left = [...lost];
+  const gained = won.filter((piece) => {
+    const equal = left.findIndex((other) => valueOf(other) === valueOf(piece));
+    if (equal >= 0) left.splice(equal, 1);
+    return equal < 0;
+  });
+  return { won: gained, lost: left };
+}
+
+/** القطعة ما زالت على الرقعة التي يشوفها اللاعب، ولم ياخذها هو بنقلته. */
+export function isStillThere({ before, after }: Facts, { square, kind, color }: ScenePiece): boolean {
+  const now = after.at(square);
+  return before.at(square)?.kind === kind && now?.kind === kind && now.color === color;
+}
 
 export const mostValuable = (pieces: readonly ScenePiece[]): ScenePiece | null =>
   [...pieces].sort((a, b) => valueOf(b) - valueOf(a))[0] ?? null;

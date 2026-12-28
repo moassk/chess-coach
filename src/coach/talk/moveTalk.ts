@@ -109,7 +109,8 @@ function threatOfReply(game: TalkGame, ply: number): ReplyThreat | null {
   return mover && target ? { mover, target } : null;
 }
 
-const isMissed = ({ kind }: Finding) => kind.startsWith('missed-');
+/** جملتها فيها أفضل نقلة. «فاتك بيدق» تسمي البيدق وحده. */
+const namesBest = ({ kind }: Finding) => kind.startsWith('missed-') && kind !== 'missed-pawn';
 
 /** ضعيفة، خطأ، خطأ كبير، فرصة ضائعة: السبب، ثم ما كان يهددك، ثم الأفضل، ثم فرصتك. */
 function yourMistake(game: TalkGame, ply: number, variant: number): Say[] {
@@ -130,8 +131,7 @@ function yourMistake(game: TalkGame, ply: number, variant: number): Say[] {
     const was = by(attacker, 'كان يهدد', 'كانت تهدد');
     sayings.push(say(`وقبلها ${mine(attacker)} ${was} ${yours(piece)}.`));
   }
-  // جملة الفرصة الفائتة فيها النقلة وفائدتها
-  if (!finding || !isMissed(finding)) sayings.push(bestMove(game, ply, variant));
+  if (!finding || !namesBest(finding)) sayings.push(bestMove(game, ply, variant));
   return [...sayings, chances(moveAt(game, ply), variant)];
 }
 

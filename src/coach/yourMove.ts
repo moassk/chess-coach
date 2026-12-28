@@ -86,8 +86,11 @@ const LOSSES = new Set([
   'overloaded',
   'check-wins',
 ]);
+/** يخسّرك قطعة أو المباراة: التدريب يرجّعه. البيدق تكفيه جملة. */
+export const isBigLoss = ({ kind }: { kind: string }): boolean => LOSSES.has(kind);
 /** سبب يخسّرك الآن، بخلاف فرصة فاتتك. */
-export const isLoss = ({ kind }: { kind: string }): boolean => LOSSES.has(kind);
+export const isLoss = (finding: { kind: string }): boolean =>
+  isBigLoss(finding) || finding.kind === 'lost-pawn';
 
 /**
  * ما نقوله عن نقلتك. الخطأ أولًا: إذا كانت خطأ فلا مدح، حتى لو أخذت قطعة أو أنقذتها.
@@ -133,6 +136,10 @@ export function stillTrue(finding: MistakeReason | YourMove, now: Scene): boolea
       const threat = threatenedPieces(now).find(({ piece }) => piece.square === finding.lost.square);
       return same(finding.lost) && threat?.attacker.square === finding.attacker.square;
     }
+    case 'lost-pawn':
+      return false;
+    case 'loose-pawn':
+      return same(finding.pawn) && (idle?.exchange(finding.pawn.square) ?? 0) > 0;
     // رده لم يكن المات، والتهديد قد يكون تغيّر
     case 'allowed-mate':
     case 'ignored-mate':

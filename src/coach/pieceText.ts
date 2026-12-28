@@ -50,3 +50,11 @@ export const anyPiece = ({ kind }: { kind: PieceCode }): string => WORDS[kind].n
 
 /** «وزيره على b6». */
 export const theirs = ({ kind, square }: Placed): string => `${WORDS[kind].stem}ه على ${square}`;
+
+/** «بيدقك على e5»، و«بيدقك على e5 وبيدقك على d4»، و«3 بيادق، أولها على e5». */
+export function pawnsText(pawns: readonly Placed[], name = yours): string {
+  const [first, second] = pawns;
+  if (!first) return '';
+  if (pawns.length > 2) return `${pawns.length} بيادق، أولها على ${first.square}`;
+  return second ? `${name(first)} و${name(second)}` : name(first);
+}

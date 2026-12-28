@@ -3,7 +3,7 @@ import type { CoachId } from '../coaches';
 import { movesText } from '../countText';
 import type { MistakeReason, StrongestReply } from '../findings';
 import { describeMove } from '../moves';
-import { by, mine, mineName, yourName, yours } from '../pieceText';
+import { by, mine, mineName, pawnsText, yourName, yours } from '../pieceText';
 import type { MoveBenefit } from './benefit';
 
 /**
@@ -188,6 +188,8 @@ export function missedHint({ kind }: MistakeReason): string | null {
       return 'اللي فاتك هجوم على قطعة لي أغلى من اللي تهاجمها.';
     case 'missed-gain':
       return 'اللي فاتك مكسب. احسب الكش والأكل نقلتين قدام.';
+    case 'missed-pawn':
+      return 'اللي فاتك بيدق لي. دوّر عليه.';
     default:
       return null;
   }
@@ -228,6 +230,12 @@ export function ownMistake(finding: MistakeReason): string | null {
       return `فاتني كش مات في ${movesText(finding.mate)}.`;
     case 'missed-capture':
       return `فاتني ${yours(finding.target)}، ${was(finding.target)} بلا حماية.`;
+    case 'lost-pawn':
+      return finding.trade
+        ? 'غلطت: خسرت بيدق في التبادل.'
+        : `غلطت: خسرت ${pawnsText(finding.pawns, mine)}.`;
+    case 'missed-pawn':
+      return finding.trade ? 'فاتني بيدق في التبادل.' : `فاتني ${yours(finding.pawn)}.`;
     case 'stalemated':
       return 'ما بقى لك ولا نقلة بلا كش، فضاع علي الفوز.';
     default:

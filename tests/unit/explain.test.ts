@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { explainMistake } from '../../src/coach/explain';
+import { factsOf } from '../../src/coach/facts';
 import { reviewGame } from '../../src/coach/gameReview';
+import { strongestReply } from '../../src/coach/material';
+import { reportWords } from '../../src/coach/reportWords';
 import { Scene } from '../../src/engine/scene';
 import type { EngineLine, Score } from '../../src/engine/stockfish/lines';
 import { linesOf as savedLines, USER_A, USER_B } from '../games';
@@ -35,6 +38,15 @@ function explain(position: string, uci: string, best: Line, reply: Line | null) 
 }
 const cp = (value: number): Score => ({ cp: value });
 
+/** جملة أقوى رد وحدها، بلا بحث عن سبب. */
+function strongest(position: string, uci: string, best: Line, reply: Line): string | null {
+  const fenBefore = `${position}${position.split(' ').length > 2 ? '' : ' -'} - 0 1`;
+  play(play(fenBefore, uci).fen, reply[1]);
+  const facts = factsOf({ fenBefore, uci, before: [lineOf(best)], after: [lineOf(reply)] });
+  const found = facts && strongestReply(facts);
+  return found && reportWords(found);
+}
+
 /**
  * ما يظهر بدل القالب في كل موقف يشبهه ولا يصح أن يظهر فيه: سبب آخر صحيح، أو أقوى رد.
  * null: انتهت المباراة بالنقلة.
@@ -50,8 +62,8 @@ const INSTEAD: Record<string, string | null> = {
     'أقوى رد لخصمك: الفيل إلى d4، وياخذ حصانك.',
   'أخذت مثلها قبلها: تبادل': 
     'أقوى رد لخصمك: البيدق إلى d5، وياخذ حصانك.',
-  'بيدق فقط': 
-    'أقوى رد لخصمك: الفيل إلى d4، وياخذ بيدقك.',
+  // البيدق سبب أيضًا، وليس قطعة
+  'بيدق فقط': 'خسرت بيدقك على d4.',
   'فاتك مكسب أكبر منها (تضحية تكسب الوزير)، فهو السبب لا الفيل': 
     'فاتك مكسب: الفيل إلى h7، وبعدها تاخذ وزيره على d8، وتكسب أكثر مما تخسر.',
   'خط المحرك مقطوع في نص التبادل': 
@@ -69,8 +81,7 @@ const INSTEAD: Record<string, string | null> = {
     'أقوى رد لخصمك: القلعة إلى d1، كش وتاخذ وزيرك، وتقدر ترد.',
   'نقلتك خسّرتك وزيرًا محميًا، وهو أكبر من الحصان الذي فاتك': 
     'وزيرك على d4 ياخذه بيدقه على c5. تقدر ترد، لكنك تخسر أكثر مما تاخذ.',
-  'بيدق مجاني فقط': 
-    'أقوى رد لخصمك: البيدق إلى b5.',
+  'بيدق مجاني فقط': 'فاتك بيدق مجاني على b6.',
   'ما زال عندك كش مات بعد نقلتك': 
     'أقوى رد لخصمك: الملك إلى f2.',
   'خط المحرك لا يصل للمات، فلا نثبته': 
@@ -97,8 +108,7 @@ const INSTEAD: Record<string, string | null> = {
     'أقوى رد لخصمك: الوزير إلى b1، كش.',
   'قطعة بنفس القيمة': 
     'أقوى رد لخصمك: الحصان إلى c8.',
-  'نقلتك خسّرتك بيدقًا، فالسبب غيره': 
-    'أقوى رد لخصمك: الوزير إلى b3، وياخذ بيدقك.',
+  'نقلتك خسّرتك بيدقًا، فالسبب غيره': 'خسرت بيدقك على b3.',
   'نقلتك هاجمته بحصان ثانٍ': 
     'أقوى رد لخصمك: الوزير إلى b8.',
 };
@@ -627,7 +637,7 @@ describe('تركت التهديد', () => {
       'a7a6',
       SAVES,
       [cp(400), 'f3g5 h7h6 g5f3 f6e4'],
-      'أقوى رد لخصمك: الحصان إلى g5، وياخذ بيدقك.',
+      'خسرت بيدقك على g5.',
     ],
     [
       'ياخذها وترجع مثلها بعدها',
@@ -789,7 +799,7 @@ describe('فاتك مكسب', () => {
       'h2h3',
       [cp(300), 'c3d5 g8f8 d5c3 f8e7'],
       [cp(-100), 'd5d4 c3e2 g8f8'],
-      'أقوى رد لخصمك: البيدق إلى d4.',
+      'فاتك بيدق مجاني على d5.',
     ],
     [
       'قطعة بلا حماية: قالبها أدق',
@@ -848,20 +858,20 @@ describe('أقوى رد لخصمك', () => {
       [cp(900), 'a2a1q g1h2 g8f8'],
       'البيدق إلى a1، كش.',
     ],
-    [
-      'أخذ بالمرور',
-      '6k1/5ppp/8/8/3p4/8/2P2PPP/6K1 w',
-      'c2c4',
-      [cp(0), 'g1f1 g8f8 f1e2'],
-      [cp(50), 'd4c3 g1f1 g8f8 f1e2'],
-      'البيدق إلى c3، وياخذ بيدقك.',
-    ],
   ])('%s', (_, fen, uci, bestLine, reply, text) => {
     expect(explain(fen, uci, bestLine, reply)).toEqual({
       kind: 'reply',
       text: `أقوى رد لخصمك: ${text}`,
       focus: [],
     });
+  });
+
+  it('أخذ بالمرور', () => {
+    const fen = '6k1/5ppp/8/8/3p4/8/2P2PPP/6K1 w';
+    const best: Line = [cp(0), 'g1f1 g8f8 f1e2'];
+    const reply: Line = [cp(50), 'd4c3 g1f1 g8f8 f1e2'];
+    expect(strongest(fen, 'c2c4', best, reply)).toBe('أقوى رد لخصمك: البيدق إلى c3، وياخذ بيدقك.');
+    expect(textOf(explain(fen, 'c2c4', best, reply))).toBe('خسرت بيدقك على c4.');
   });
 
   it('مثال البلاغ: تبادل وزيرين عادي، وتقدر ترد', () => {
@@ -920,7 +930,8 @@ describe('أقوى رد لخصمك', () => {
       'الحصان إلى d4، وياخذ بيدقك.',
     ],
   ])('لا نقول «وتقدر ترد»: %s', (_, fen, uci, bestLine, reply, text) => {
-    expect(textOf(explain(fen, uci, bestLine, reply))).toBe(`أقوى رد لخصمك: ${text}`);
+    // الصياغة نفسها، ولو كان للنقلة سبب مثل بيدق راح
+    expect(strongest(fen, uci, bestLine, reply)).toBe(`أقوى رد لخصمك: ${text}`);
   });
 
 });

@@ -1,7 +1,7 @@
 import { movesText } from './countText';
 import type { Finding, MissedGain, StrongestReply } from './findings';
 import { describeMove } from './moves';
-import { by, pieceName, theirs, withPiece, yourName, yours } from './pieceText';
+import { by, pawnsText, pieceName, theirs, withPiece, yourName, yours } from './pieceText';
 
 /** صياغة شاشة التحليل: تتكلم عن خصمك بضمير الغائب. */
 export function reportWords(finding: Finding): string {
@@ -60,6 +60,12 @@ export function reportWords(finding: Finding): string {
         : by(target, 'ويضطر يهرب', 'وتضطر تهرب');
       return `${theirs(target)}. لو نقلت ${pieceName(piece)} إلى ${piece.square}، تهجم ${by(target, 'عليه', 'عليها')} ${end}.`;
     }
+    case 'lost-pawn':
+      return finding.trade ? 'خسرت بيدق في التبادل.' : `خسرت ${pawnsText(finding.pawns)}.`;
+    case 'missed-pawn':
+      return finding.trade
+        ? 'فاتك بيدق في التبادل.'
+        : `فاتك بيدق${finding.free ? ' مجاني' : ''} على ${finding.pawn.square}.`;
     case 'missed-gain':
       return `فاتك مكسب: ${gainText(finding)}.`;
     case 'reply':

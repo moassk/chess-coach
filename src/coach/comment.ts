@@ -37,6 +37,8 @@ const CALM: ReadonlySet<CoachFinding['kind']> = new Set([
   'missed-fork',
   'missed-attack',
   'missed-gain',
+  'missed-pawn',
+  'loose-pawn',
   'still-there',
 ]);
 
@@ -110,17 +112,29 @@ function missedNow(finding: MistakeReason, round: Round, now: Scene): MistakeRea
   const best = round.now[0]?.pv[0] ?? '';
   const isBest = best.slice(2, 4) === to && now.at(best.slice(0, 2))?.kind === kind;
   if (isBest || hasOpportunity(now, round.now)) return { kind: 'still-there', focus: [] };
+  // بيدق ما زال مكانه ما فات. ولا نعرف هل ينكسب الآن، فلا نذكره
+  if (finding.kind === 'missed-pawn' && now.at(finding.pawn.square)?.color === finding.pawn.color) {
+    return { kind: 'better-exists', focus: [] };
+  }
   // القطع التي كانت الفرصة عليها ما زالت مكانها
   const targetsStay = finding.focus.every((square) => now.at(square)?.kind === before.at(square)?.kind);
   const possible = kind && targetsStay && finding.kind !== 'missed-mate' && now.canReach(kind, to);
   return possible ? { kind: 'better-exists', focus: [] } : finding;
 }
 
+/** بيدق خسرته في الخط: إذا ما أخذه بعد ويقدر ياخذه الآن ينبّه عليه، وإلا «فيه أحسن منها» وحدها. */
+function pawnNow(finding: MistakeReason | YourMove, now: Scene): MistakeReason | YourMove {
+  if (finding.kind !== 'lost-pawn') return finding;
+  const [pawn] = finding.trade ? [] : finding.pawns;
+  const loose: YourMove | undefined = pawn && { kind: 'loose-pawn', pawn, focus: [pawn.square] };
+  return loose && stillTrue(loose, now) ? loose : { kind: 'better-exists', focus: [] };
+}
+
 /** نقلتك بعد رده: ما زال صحيحًا فقط. */
 function yourSide(round: Round, now: Scene): MistakeReason | YourMove | null {
   const played = round.yours && readYourMove(round.yours);
   if (!played) return null;
-  const finding = isMissed(played) ? missedNow(played, round, now) : played;
+  const finding = isMissed(played) ? missedNow(played, round, now) : pawnNow(played, now);
   return stillTrue(finding, now) && isConfirmed(finding, round) ? finding : null;
 }
 

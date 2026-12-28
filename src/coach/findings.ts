@@ -36,6 +36,13 @@ export type MistakeReason = { focus: string[] } & (
   /** wins: تنوكل. وإلا تضطر تهرب */
   | { kind: 'missed-attack'; piece: ScenePiece; target: ScenePiece; wins: boolean }
   | ({ kind: 'missed-gain' } & MissedGain)
+  /**
+   * بيادق خسرتها في خط المحرك بعد أن يهدأ، ولا شيء غيرها. الأول راح أولًا.
+   * trade: البيدق أكل ثم أُكل على مربع ثانٍ، فلا نسمي مربعه
+   */
+  | { kind: 'lost-pawn'; pawns: ScenePiece[]; trade: boolean }
+  /** free: أفضل نقلة تاخذه، وما فيه رد */
+  | { kind: 'missed-pawn'; pawn: ScenePiece; free: boolean; trade: boolean }
 );
 
 /** free: بلا خسارة مقابلها. وإلا المكسب أكبر من الخسارة. */
@@ -120,6 +127,8 @@ export type YourMove = { focus: string[] } & (
   | { kind: 'better-exists' }
   /** فاتتك فرصة وما زالت موجودة */
   | { kind: 'still-there' }
+  /** بيدق خسرته في خط المحرك، وما أخذه الخصم بعد */
+  | { kind: 'loose-pawn'; pawn: ScenePiece }
 );
 
 /** عندك كش مات في نقلة. */

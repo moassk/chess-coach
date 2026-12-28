@@ -76,6 +76,8 @@ const LESSONS: Record<ReasonKind, [lesson: (times: string) => string, habit: str
   'missed-fork': [(times) => `فاتتك شوكة ${times}.`, 'دوّر على نقلة تهاجم قطعتين مع بعض.'],
   'missed-attack': [(times) => `فاتك هجوم على قطعة أغلى ${times}.`, 'دوّر على قطعة غالية تقدر تهاجمها بأرخص منها.'],
   'missed-gain': [(times) => `فاتك مكسب ${times}.`, 'كل نقلة، احسب الكش والأكل نقلتين قدام.'],
+  'lost-pawn': [(times) => `خسرت بيدق ${times}.`, 'قبل ما تلعب، شوف كل بيدق لك: من يهاجمه ومن يحميه؟'],
+  'missed-pawn': [(times) => `فاتك بيدق ${times}.`, 'كل نقلة، دوّر على بيدق له بلا حماية.'],
 };
 
 export interface Lesson {
@@ -84,6 +86,9 @@ export interface Lesson {
   lesson: string;
   habit: string;
 }
+
+/** أسباب البيدق آخرًا، حتى لو تكررت: القطعة أهم. */
+const isSmall = (kind: ReasonKind) => kind === 'lost-pawn' || kind === 'missed-pawn';
 
 /** أكثر سبب مثبت تكرر في أخطاء اللاعب. إذا تساوى سببان، فالأكثر خسارة. والجمود أولًا: ضيّع الفوز كله. */
 export function findLesson(mine: readonly ReviewedMove[]): Lesson | null {
@@ -98,6 +103,7 @@ export function findLesson(mine: readonly ReviewedMove[]): Lesson | null {
   const [most] = [...totals].sort(
     ([a, one], [b, two]) =>
       Number(b === 'stalemated') - Number(a === 'stalemated') ||
+      Number(isSmall(a)) - Number(isSmall(b)) ||
       two.times - one.times ||
       two.loss - one.loss,
   );
