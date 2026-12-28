@@ -24,6 +24,12 @@ const LONG_TEXTS_BLACK = (
   'f1g2 c2e3 f2e3 e1e2 g2g1 e2f3 b2b4 f3e3 g1g2 d7d5 g2f1 e3f3 f1g1 c8h3 a2a4 h3g2 b4b5 f3f1'
 ).split(' ');
 
+/** تبادل وزيرين عادي في الافتتاح: 9.Bc4 Qxd1+ والقلعة تقدر ترد. ثم استسلم الأبيض. */
+const TRADE_MOVES =
+  'e2e4 e7e5 g1f3 b8c6 b1c3 g8f6 d2d4 d7d6 d4e5 c6e5 f3e5 d6e5 c1g5 h7h6 g5f6 g7f6 f1c4 d8d1 a1d1 c8e6'.split(
+    ' ',
+  );
+
 /** أول 66 نقلة من مباراة طويلة بين Maia وMaia، ولم تنتهِ. الأبيض يلعب بعد كل عدد زوجي. */
 export const LONG_GAME = (
   'd2d4 g8f6 c1g5 e7e5 d4e5 f8b4 c2c3 b4c5 g5f6 g7f6 b2b4 c5b6 f2f4 f6e5 f4e5 d8h4 g2g3 h4e4 g1f3 ' +
@@ -68,6 +74,11 @@ export const LONG_BLACK = record(1, {
   moves: LONG_TEXTS_BLACK,
   outcome: { winner: 'b', reason: 'checkmate' },
 });
+export const TRADED = record(1, {
+  playerColor: 'w',
+  moves: TRADE_MOVES,
+  outcome: { winner: 'b', reason: 'resignation' },
+});
 /** لم تنتهِ بعد، والدور للأبيض. */
 export const UNFINISHED = record(99, { moves: SAMPLE.slice(0, 20), outcome: null });
 
@@ -86,6 +97,7 @@ export const GAME_LINES = {
   stalemate: STALEMATE.split(' '),
   longTextsWhite: LONG_TEXTS_WHITE,
   longTextsBlack: LONG_TEXTS_BLACK,
+  trade: TRADE_MOVES,
 };
 
 /** مباراة ناقصة فيها هذا العدد من النقلات الكاملة، والدور للأبيض. */

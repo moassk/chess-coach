@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { reviewGame } from '../../src/coach/gameReview';
 import { describeMove, MOVE_LABELS } from '../../src/coach/moves';
 import type { GameRecord } from '../../src/data/records';
-import { analysesOf, linesOf, LONG_BLACK, LONG_WHITE, LOST, WON } from '../games';
+import { analysesOf, linesOf, LONG_BLACK, LONG_WHITE, LOST, TRADED, WON } from '../games';
 import { readDatabase } from './database';
 import { expect, savedState, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
@@ -88,6 +88,19 @@ for (const [name, game, corner] of [
   });
 }
 
+/** في كم سطر ظهرت الجملة، وهل انقص منها شيء. */
+const textFit = (page: Page) =>
+  page.locator('.verdict p').evaluate((p) => {
+    const range = document.createRange();
+    range.selectNodeContents(p);
+    const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
+    return {
+      lines: new Set(tops).size,
+      cutX: p.scrollWidth > p.clientWidth,
+      cutY: p.scrollHeight > p.clientHeight,
+    };
+  });
+
 /** أطول جمل الشرح من مباراتين حقيقيتين: كل جملة في سطرين أو أقل، والرقعة ثابتة تحتها. */
 for (const [name, game] of [
   ['الأبيض', LONG_WHITE],
@@ -106,18 +119,8 @@ for (const [name, game] of [
       const place = await page.locator('.board').boundingBox();
       for (const [i, move] of mine.entries()) {
         if (i > 0) await button(page, 'التالي').click();
-        const text = page.locator('.verdict p');
-        await expect(text).toHaveText(move.explanation?.text ?? '');
-        const size = await text.evaluate((p) => {
-          const range = document.createRange();
-          range.selectNodeContents(p);
-          const tops = [...range.getClientRects()].map(({ top }) => Math.round(top));
-          return {
-            lines: new Set(tops).size,
-            cutX: p.scrollWidth > p.clientWidth,
-            cutY: p.scrollHeight > p.clientHeight,
-          };
-        });
+        await expect(page.locator('.verdict p')).toHaveText(move.explanation?.text ?? '');
+        const size = await textFit(page);
         expect(size.lines, move.explanation?.text).toBeLessThanOrEqual(2);
         expect(size).toMatchObject({ cutX: false, cutY: false });
         expect(await page.locator('.board').boundingBox(), move.explanation?.text).toEqual(place);
@@ -130,6 +133,25 @@ for (const [name, game] of [
     });
   });
 }
+
+test.describe('تبادل عادي', () => {
+  test.use({ storageState: savedState({ welcomed: true }, [TRADED], analysesOf([TRADED])) });
+
+  test('«وتقدر ترد» في سطرين أو أقل، والرقعة لا تتحرك', async ({ page }, info) => {
+    await openScreen(page, '/review?view=all&move=8');
+    const place = await page.locator('.board').boundingBox();
+    await button(page, 'التالي').click();
+    await expect(page.locator('.verdict p')).toHaveText(
+      'أقوى رد لخصمك: الوزير إلى d1، كش وياخذ وزيرك، وتقدر ترد.',
+    );
+    const { lines, ...cut } = await textFit(page);
+    expect(lines).toBeLessThanOrEqual(2);
+    expect(cut).toEqual({ cutX: false, cutY: false });
+    expect(await page.locator('.board').boundingBox()).toEqual(place);
+    expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+    await page.screenshot({ path: `screenshots/${info.project.name}/review-trade.png` });
+  });
+});
 
 async function openAndRead(page: Page, path: string) {
   await openScreen(page, path);

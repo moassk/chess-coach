@@ -104,7 +104,10 @@ function withoutTrades({ won, lost }: LineStory): Pick<LineStory, 'won' | 'lost'
   return { won: gained, lost: left };
 }
 
-/** ليست سببًا: أقوى رد من خط المحرك، وهل هو كش أو أكل. لكل خطأ لم يثبت له سبب. */
+/**
+ * ليست سببًا: أقوى رد من خط المحرك، وهل هو كش أو أكل. لكل خطأ لم يثبت له سبب.
+ * «وتقدر ترد»: لك نقلة قانونية تاخذ القطعة التي أكلت، فلا يُفهم أن قطعتك راحت مجانًا.
+ */
 export function strongestReply({ after, reply }: Facts): Explanation | null {
   const uci = reply?.pv[0];
   const next = uci && after.after(uci);
@@ -114,7 +117,8 @@ export function strongestReply({ after, reply }: Facts): Explanation | null {
   const taker = after.at(uci.slice(0, 2));
   const takes = captured && taker && `${by(taker, 'وياخذ', 'وتاخذ')} ${yourName(captured)}`;
   const check = next.isCheckmate ? 'كش مات' : san.endsWith('+') ? 'كش' : null;
-  const notes = [check, takes].filter(Boolean).join(' ');
+  const canRetake = takes && next.capturers(uci.slice(2, 4)).length > 0;
+  const notes = [check, takes].filter(Boolean).join(' ') + (canRetake ? '، وتقدر ترد' : '');
   return {
     kind: 'reply',
     text: `أقوى رد لخصمك: ${describeMove(san)}${notes && `، ${notes}`}.`,
