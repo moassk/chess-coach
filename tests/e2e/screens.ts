@@ -54,6 +54,7 @@ export const SCREENS: ScreenCase[] = [
     path: '/settings',
     disabled: [],
   },
+  { name: 'speed', path: '/speed', disabled: [] },
   { name: '11-training-why', path: '/play/training?state=why', devOnly: true, disabled: ['تراجع'], fits: true },
 ];
 

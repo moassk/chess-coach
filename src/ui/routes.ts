@@ -11,6 +11,7 @@ export const ROUTES = [
   '/review',
   '/coaches',
   '/settings',
+  '/speed',
 ] as const;
 
 export type Route = (typeof ROUTES)[number];

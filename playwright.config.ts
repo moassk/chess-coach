@@ -24,6 +24,7 @@ const EVERYWHERE = [
   'backup.spec.ts',
   'analysis.spec.ts',
   'review.spec.ts',
+  'speed.spec.ts',
 ];
 
 export default defineConfig({

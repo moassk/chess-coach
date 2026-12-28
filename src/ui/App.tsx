@@ -12,6 +12,7 @@ import { HomeScreen } from './screens/HomeScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
+import { SpeedScreen } from './screens/SpeedScreen';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 // بعد الشاشات، لأنها تعدّل فراغاتها
 import './styles/stages.css';
@@ -24,6 +25,7 @@ const SCREENS: Record<Route, ReactNode> = {
   '/review': <ReviewScreen />,
   '/coaches': <CoachesScreen />,
   '/settings': <SettingsScreen />,
+  '/speed': <SpeedScreen />,
 };
 
 const isRoute = (path: string): path is Route => path in SCREENS;
