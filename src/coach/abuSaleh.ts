@@ -51,6 +51,40 @@ const COMMENTS: Wordings = {
     ({ lost, attacker }) =>
       `${mine(attacker)} ${by(attacker, 'كان يهدد', 'كانت تهدد')} ${yours(lost)} من قبل، ${by(attacker, 'وما زال', 'وما زالت')}.`,
   ],
+  // ضربة سمحت بها: رده، وكيف يكسب
+  'allowed-fork': [
+    ({ san, targets: [first, second] }) =>
+      `هذي تسمح لي بشوكة: ${describeMove(san)}، على ${yours(first)} و${yours(second)}.`,
+    ({ san, piece, targets: [first, second] }) =>
+      `بعدها ${describeMove(san)}: ${by(piece, 'يهاجم', 'تهاجم')} ${yours(first)} و${yours(second)} مع بعض.`,
+  ],
+  // lost غير target: مشغول بالخط المكشوف، والقطعة التي لعبتها تاخذ غيره
+  discovered: [
+    ({ san, attacker, target, lost }) =>
+      lost.square === target.square
+        ? `هجوم مكشوف: ${describeMove(san)}، ${by(target, 'وينكشف', 'وتنكشف')} ${yours(target)} ل${mineName(attacker)}.`
+        : `هجوم مكشوف من ${mineName(attacker)} على ${yours(target)}، وأكسب ${yours(lost)}.`,
+    ({ san, attacker, target, lost }) =>
+      lost.square === target.square
+        ? `بعدها ${describeMove(san)}، وينفتح خط ${mineName(attacker)} على ${yours(target)}.`
+        : `بعدها ${describeMove(san)}: ينكشف ${yourName(target)}، وآخذ ${yours(lost)}.`,
+  ],
+  pinned: [
+    (pin) =>
+      `${yours(pin.piece)} ${by(pin.piece, 'مربوط', 'مربوطة')} ب${yourName(pin.back)}. ${describeMove(pin.san)}، و${noEscape(pin)}.`,
+    (pin) =>
+      `بعدها ${describeMove(pin.san)}، و${yours(pin.piece)} ${by(pin.piece, 'وراه', 'وراها')} ${yourName(pin.back)}: ${noEscape(pin)}.`,
+  ],
+  overloaded: [
+    ({ guard, first, second }) =>
+      `${yours(guard)} ${by(guard, 'يحمي', 'تحمي')} ${yours(first)} و${yours(second)}، وما ${by(guard, 'يقدر', 'تقدر')} على الاثنين.`,
+    ({ guard, first, second }) =>
+      `آخذ ${yours(first)}، وإذا رد ${yourName(guard)} راح${by(second, '', 'ت')} ${yours(second)}.`,
+  ],
+  'check-wins': [
+    ({ san, lost }) => `هذي تسمح لي بكش يكسب: ${describeMove(san)}، وبعدها آخذ ${yours(lost)}.`,
+    ({ san, lost }) => `${describeMove(san)} كش، وأنت تحمي ملكك آخذ ${yours(lost)}.`,
+  ],
   // فرصة راحت: الكلام عن الماضي
   'missed-mate': [
     (m) => `كان عندك كش مات في ${mateIn(m)}.`,
@@ -134,6 +168,12 @@ const COMMENTS: Wordings = {
   ],
   'mate-in-one': [() => 'فيه شي كبير هنا، دوّر.', () => 'وقف هنا. فيه شي كبير على الرقعة.'],
 };
+
+/** بالملك ما لها نقلة، وبغيره تهرب ويروح ما وراها. */
+const noEscape = ({ piece, back }: Finding<'pinned'>) =>
+  back.kind === 'k'
+    ? `ما ${by(piece, 'يقدر يهرب', 'تقدر تهرب')}`
+    : `إذا ${by(piece, 'هرب', 'هربت')} ${by(back, 'راح', 'راحت')} ${yourName(back)}`;
 
 const check = ({ check: gives }: Finding<'took'>) => (gives ? 'كش. ' : '');
 const answer = ({ canRetake, threat }: Finding<'took'>) => {

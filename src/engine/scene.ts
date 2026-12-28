@@ -117,6 +117,13 @@ export class Scene {
     return safe ?? null;
   }
 
+  /** كل نقلات صاحب الدور القانونية. */
+  replies(): string[] {
+    return this.#chess
+      .moves({ verbose: true })
+      .map(({ from, to, promotion = '' }) => `${from}${to}${promotion}`);
+  }
+
   /** عند صاحب الدور نقلة تعطي كش مات. */
   get matesInOne(): boolean {
     return this.#chess.moves().some((san) => san.endsWith('#'));

@@ -29,6 +29,22 @@ export function reportWords(finding: Finding): string {
       const was = by(lost, 'كان مهدد', 'كانت مهددة');
       return `${yours(lost)} ${was} من ${theirs(attacker)}، وما ${by(lost, 'عالجته', 'عالجتها')}.`;
     }
+    case 'allowed-fork': {
+      const { san, targets } = finding;
+      return `سمحت بشوكة: ${describeMove(san)} على ${yours(targets[0])} و${yours(targets[1])}.`;
+    }
+    case 'discovered':
+      return `هجوم مكشوف: ${describeMove(finding.san)}، وينفتح خط ${theirs(finding.attacker)} على ${yours(finding.target)}.`;
+    case 'pinned': {
+      const { piece, back, san } = finding;
+      return `${yours(piece)} ${by(piece, 'مربوط', 'مربوطة')} ب${yourName(back)}، وخصمك ${by(piece, 'يكسبه', 'يكسبها')}: ${describeMove(san)}.`;
+    }
+    case 'overloaded': {
+      const { guard, first, second } = finding;
+      return `${yours(guard)} ${by(guard, 'يحمي', 'تحمي')} ${yours(first)} و${yours(second)}، وما ${by(guard, 'يقدر', 'تقدر')} على الاثنين.`;
+    }
+    case 'check-wins':
+      return `سمحت بكش يكسب ${yours(finding.lost)}: ${describeMove(finding.san)}.`;
     case 'missed-capture': {
       const { target, taker } = finding;
       return `${theirs(target)} ${by(target, 'كان', 'كانت')} بلا حماية، وتقدر ${by(target, 'تاخذه', 'تاخذها')} ${withPiece(taker)}.`;

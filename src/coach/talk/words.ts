@@ -3,7 +3,7 @@ import type { CoachId } from '../coaches';
 import { movesText } from '../countText';
 import type { MistakeReason, StrongestReply } from '../findings';
 import { describeMove } from '../moves';
-import { by, mine, yourName, yours } from '../pieceText';
+import { by, mine, mineName, yourName, yours } from '../pieceText';
 import type { MoveBenefit } from './benefit';
 
 /**
@@ -212,6 +212,18 @@ export function ownMistake(finding: MistakeReason): string | null {
       return 'ما انتبهت: كنت تهدد بكش مات في نقلة، وما وقفته.';
     case 'allowed-mate':
       return `غلطت: سمحت لك بكش مات في ${movesText(finding.mate)}.`;
+    case 'allowed-fork': {
+      const [first, second] = finding.targets;
+      return `غلطت: سمحت لك بشوكة: ${describeMove(finding.san)}، على ${mine(first)} و${mine(second)}.`;
+    }
+    case 'discovered':
+      return `غلطت: ${describeMove(finding.san)}، وينفتح خط ${yours(finding.attacker)} على ${mine(finding.target)}.`;
+    case 'pinned':
+      return `غلطت: ${mine(finding.piece)} ${by(finding.piece, 'مربوط', 'مربوطة')} ب${mineName(finding.back)}، وتكسب${it(finding.piece)}: ${describeMove(finding.san)}.`;
+    case 'overloaded':
+      return `غلطت: ${mine(finding.guard)} ما ${by(finding.guard, 'يقدر يحمي', 'تقدر تحمي')} ${mine(finding.first)} و${mine(finding.second)} مع بعض.`;
+    case 'check-wins':
+      return `غلطت: ${describeMove(finding.san)} كش، وبعدها تاخذ ${mine(finding.lost)}.`;
     case 'missed-mate':
       return `فاتني كش مات في ${movesText(finding.mate)}.`;
     case 'missed-capture':

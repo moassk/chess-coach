@@ -6,6 +6,7 @@ import { factsOf, lostMore, missedMore, PIECE, type MoveLines, type Facts } from
 import type { Finding, MistakeReason, ReasonKind } from './findings';
 import { ignoredThreat, losingTrade, missedGain, strongestReply } from './material';
 import { reportWords } from './reportWords';
+import { allowedBlow } from './tactics';
 import { mateThreats } from './threats';
 import { winChance } from './winChance';
 
@@ -183,6 +184,7 @@ const TEMPLATES = [
   hungPiece,
   losingTrade,
   ignoredThreat,
+  allowedBlow,
   missedCapture,
   missedFork,
   missedAttack,

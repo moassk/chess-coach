@@ -20,6 +20,16 @@ export type MistakeReason = { focus: string[] } & (
   | { kind: 'ignored-mate'; threat: Mate }
   /** lost كانت مهددة قبل نقلتك، وبقيت مكانها مهددة */
   | { kind: 'ignored-threat'; lost: ScenePiece; attacker: ScenePiece }
+  /** ضربة يسمح بها ردك: san رد الخصم، والقطع في مكانها بعد نقلتك. piece في مكانها بعد رده */
+  | { kind: 'allowed-fork'; san: string; piece: ScenePiece; targets: [ScenePiece, ScenePiece] }
+  /** القطعة التي لعبها فتحت خط attacker على target. lost ما يأخذه، وهو target إذا لم يكن الملك */
+  | { kind: 'discovered'; san: string; attacker: ScenePiece; target: ScenePiece; lost: ScenePiece }
+  /** piece ما تقدر تترك مكانها: خلفها back على خط pinner. attacker من يأخذها */
+  | { kind: 'pinned'; san: string; piece: ScenePiece; back: ScenePiece; pinner: ScenePiece; attacker: ScenePiece }
+  /** guard تحمي first وsecond، وما تقدر على الاثنين */
+  | { kind: 'overloaded'; guard: ScenePiece; first: ScenePiece; second: ScenePiece }
+  /** لازم ترد على الكش، وبعدها يأخذ lost */
+  | { kind: 'check-wins'; san: string; lost: ScenePiece }
   | { kind: 'missed-capture'; target: ScenePiece; taker: ScenePiece }
   /** piece في مكانها بعد النقلة التي فاتت */
   | { kind: 'missed-fork'; piece: ScenePiece; targets: [ScenePiece, ScenePiece] }

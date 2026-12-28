@@ -80,6 +80,11 @@ const LOSSES = new Set([
   'hung-piece',
   'losing-trade',
   'ignored-threat',
+  'allowed-fork',
+  'discovered',
+  'pinned',
+  'overloaded',
+  'check-wins',
 ]);
 /** سبب يخسّرك الآن، بخلاف فرصة فاتتك. */
 export const isLoss = ({ kind }: { kind: string }): boolean => LOSSES.has(kind);
@@ -131,6 +136,12 @@ export function stillTrue(finding: MistakeReason | YourMove, now: Scene): boolea
     // رده لم يكن المات، والتهديد قد يكون تغيّر
     case 'allowed-mate':
     case 'ignored-mate':
+    // ضربة ما لعبها: الرقعة تغيّرت، فلا نعرف هل ما زالت
+    case 'allowed-fork':
+    case 'discovered':
+    case 'pinned':
+    case 'overloaded':
+    case 'check-wins':
       return false;
     default:
       return true;

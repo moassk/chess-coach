@@ -460,6 +460,11 @@ function punishmentOf(input: YourMoveInput, finding: CoachFinding): string | nul
     case 'ignored-mate':
       return finding.threat.uci;
     case 'allowed-mate':
+    case 'allowed-fork':
+    case 'discovered':
+    case 'pinned':
+    case 'overloaded':
+    case 'check-wins':
       return input.after[0]?.pv[0] ?? null;
     default:
       return null;

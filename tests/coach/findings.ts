@@ -32,6 +32,31 @@ export function allFindings(): CoachFinding[] {
       { kind: 'hung-piece', lost: yours, taker: his, focus },
       { kind: 'losing-trade', lost: yours, taker: his, focus },
       { kind: 'ignored-threat', lost: yours, attacker: his, focus },
+      { kind: 'allowed-fork', san: 'Rd4+', piece: his, targets: [yours, piece('r', 'h8', 'w')], focus },
+      // المهاجم المكشوف وزير أو قلعة أو فيل دائمًا
+      ...('qrb'.includes(his.kind) ? [yours, piece('r', 'h8', 'w')] : []).map(
+        (lost): CoachFinding => ({
+          kind: 'discovered',
+          san: 'Rd4+',
+          attacker: his,
+          target: yours,
+          lost,
+          focus,
+        }),
+      ),
+      ...(['k', 'q'] as const).map(
+        (back): CoachFinding => ({
+          kind: 'pinned',
+          san: 'Rd4',
+          piece: yours,
+          back: piece(back, 'g1', 'w'),
+          pinner: his,
+          attacker: his,
+          focus,
+        }),
+      ),
+      { kind: 'overloaded', guard: yours, first: piece('r', 'a8', 'w'), second: piece('r', 'h8', 'w'), focus },
+      { kind: 'check-wins', san: 'Rd4+', lost: yours, focus },
       { kind: 'missed-capture', target: his, taker: yours, focus },
       { kind: 'missed-fork', piece: yours, targets: [his, piece('q', 'h8', 'b')], focus },
       { kind: 'missed-attack', piece: yours, target: his, wins: false, focus },
