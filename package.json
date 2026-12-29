@@ -16,6 +16,8 @@
     "e2e": "playwright test",
     "icons": "node --experimental-strip-types tools/makeIcons.ts",
     "measure": "vite build -c tools/strength/vite.config.ts --logLevel error && node node_modules/.strength/main.js",
+    "placement:bank": "vite build -c tools/strength/vite.config.ts --logLevel error && node node_modules/.strength/makeBank.js",
+    "placement:level": "vite build -c tools/strength/vite.config.ts --logLevel error && node node_modules/.strength/measureLevel.js",
     "measure:curve": "vite build -c tools/strength/vite.config.ts --logLevel error && node node_modules/.strength/curve.js",
     "check": "npm run typecheck && npm run build && npm run test && npm run e2e",
     "check:maia": "vitest run -c vitest.maia.config.ts && playwright test -c playwright.maia.config.ts"

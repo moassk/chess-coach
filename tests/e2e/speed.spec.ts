@@ -15,7 +15,7 @@ test.describe('صفحة القياس', () => {
   test.use({ storageState: savedState({ welcomed: true }, [WON]) });
 
   test('الأرقام كلها على الشاشة بدون تمرير، والمباريات المحفوظة كما هي', async ({ page }, info) => {
-    await setOpponent(page, { replies: Array(20).fill('e7e5'), analysis: LINES });
+    await setOpponent(page, { replies: Array(150).fill('e7e5'), analysis: LINES });
     const errors = watchErrors(page);
     await openScreen(page, '/speed');
     await button(page, 'ابدأ القياس').click();
@@ -23,8 +23,9 @@ test.describe('صفحة القياس', () => {
     await expect(page.getByRole('heading', { level: 2 })).toHaveText([
       `التحليل وحده، ${LINES.length} موقف`,
       'رد الخصم ثم التحليل، 20 موقف',
+      'قياس القوة، 13 قوة لكل نقلة، 10 نقلات',
     ]);
-    await expect(page.locator('.speed dd')).toHaveCount(10);
+    await expect(page.locator('.speed dd')).toHaveCount(13);
     await expect(page.locator('.speed dd').nth(3)).toHaveText(`0 من ${LINES.length}`);
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
     const overflow = await page.evaluate(
@@ -45,10 +46,10 @@ test.describe('صفحة القياس', () => {
     await setOpponent(page, { analysis: LINES.slice(0, 10) });
     await openScreen(page, '/speed');
     await button(page, 'ابدأ القياس').click();
-    await expect(page.getByText(`يقيس الموقف 11 من ${LINES.length + 20}`)).toBeVisible();
+    await expect(page.getByText(`يقيس الموقف 11 من ${LINES.length + 30}`)).toBeVisible();
     await expect(button(page, 'قِس مرة ثانية')).toBeDisabled();
 
-    await setOpponent(page, { analysis: LINES, replies: Array(20).fill('e7e5'), analysisFailures: 1 });
+    await setOpponent(page, { analysis: LINES, replies: Array(150).fill('e7e5'), analysisFailures: 1 });
     await openScreen(page, '/speed');
     await button(page, 'ابدأ القياس').click();
     await expect(page.getByText('ما اشتغل المحركان. تأكد من النت وقِس مرة ثانية.')).toBeVisible();

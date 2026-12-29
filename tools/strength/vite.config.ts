@@ -5,7 +5,14 @@ export default defineConfig({
   publicDir: false,
   build: {
     ssr: true,
-    rollupOptions: { input: ['tools/strength/main.ts', 'tools/strength/curve.ts'] },
+    rollupOptions: {
+      input: [
+        'tools/strength/main.ts',
+        'tools/strength/curve.ts',
+        'tools/placement/makeBank.ts',
+        'tools/placement/measureLevel.ts',
+      ],
+    },
     outDir: 'node_modules/.strength',
     target: 'node22',
     emptyOutDir: true,

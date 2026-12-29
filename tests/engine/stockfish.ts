@@ -7,14 +7,23 @@ interface Program {
   processCommand: (command: string) => void;
 }
 
-// مرة واحدة هنا: الملف يغيّر ما يصدّره بعد أول تشغيل، فطلبه مرة ثانية يعطي دالة مختلفة
-const create = createRequire(import.meta.url)(
-  'stockfish/bin/stockfish-19-lite-single.js',
-) as () => Program;
+const require = createRequire(import.meta.url);
+// مرة واحدة: الملف يغيّر ما يصدّره بعد أول تشغيل، فطلبه مرة ثانية يعطي دالة مختلفة
+const creators = new Map<string, () => Program | Promise<Program>>();
+const creatorOf = (file: string) => {
+  const known = creators.get(file) ?? (require(`stockfish/bin/${file}`) as () => Program);
+  creators.set(file, known);
+  return known;
+};
 
 /** Stockfish الحقيقي داخل Node، بنفس ملف wasm المنشور. */
-export async function loadStockfish(): Promise<UciEngine> {
-  const program = create();
+export const loadStockfish = (): Promise<UciEngine> => load('stockfish-19-lite-single.js');
+
+/** Stockfish الكامل، بشبكته الكبيرة. لأدوات القياس فقط، ولا يدخل الموقع. */
+export const loadFullStockfish = (): Promise<UciEngine> => load('stockfish-19-single.js');
+
+async function load(file: string): Promise<UciEngine> {
+  const program = await creatorOf(file)();
   const engine = new UciEngine((command) => program.processCommand(command));
   program.listener = (line) => engine.receive(line);
   await engine.prepare();

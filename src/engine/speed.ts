@@ -1,4 +1,5 @@
 import type { Maia } from './maia/client';
+import { moveEvidence } from './maia/levels';
 import { opponentElos } from './pick';
 import { replay } from './replay';
 import type { AnalysisEngine } from './stockfish/uci';
@@ -14,6 +15,8 @@ export const SPEED_GAME: readonly string[] = (
 
 /** كل كم نقلة نقيس الخصم والتحليل معًا. عدد زوجي ناقص واحد: بعد نقلة الأبيض، والدور للخصم. */
 const PAIR_EVERY = 4;
+/** كم نقلة نقيس عليها القوة، كل 8 نقلات واحدة */
+const LEVEL_EVERY = 8;
 
 export interface Times {
   count: number;
@@ -47,6 +50,8 @@ export interface SpeedReport {
   analysis: Times;
   /** من نقلتك إلى أن يعرف المدرب رأيه: رد Maia، ثم تحليل الموقف نفسه */
   withReply: Times;
+  /** قياس قوة اللاعب من نقلة واحدة: 13 قوة، واحدة بعد الثانية */
+  level: Times;
 }
 
 /** يقيس بالطريقة التي يستخدمها اللعب: نفس المحركين ونفس حد التحليل، موقفًا بعد موقف. */
@@ -57,7 +62,8 @@ export async function measureSpeed(
 ): Promise<SpeedReport> {
   const played = replay(SPEED_GAME);
   const pairs = played.flatMap((move, i) => (i % PAIR_EVERY === 0 ? [{ ply: i + 1, fen: move.fenAfter }] : []));
-  const total = played.length + 1 + pairs.length;
+  const measured = played.filter((_, i) => i % LEVEL_EVERY === 0);
+  const total = played.length + 1 + pairs.length + measured.length;
   let done = 0;
   const time = async (work: () => Promise<unknown>) => {
     onProgress(done, total);
@@ -80,5 +86,15 @@ export async function measureSpeed(
       }),
     );
   }
-  return { analysis: summarizeTimes(alone), withReply: summarizeTimes(together) };
+  const levels: number[] = [];
+  for (const { fenBefore, uci } of measured) {
+    levels.push(
+      await time(() => moveEvidence((input) => maia.evaluate(input), { fen: fenBefore, uci }, 700)),
+    );
+  }
+  return {
+    analysis: summarizeTimes(alone),
+    withReply: summarizeTimes(together),
+    level: summarizeTimes(levels),
+  };
 }

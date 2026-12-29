@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../../src/engine/game';
+import { LEVELS } from '../../src/engine/maia/levels';
 import { measureSpeed, SPEED_GAME, summarizeTimes } from '../../src/engine/speed';
 
 describe('صفحة القياس', () => {
@@ -40,11 +41,19 @@ describe('صفحة القياس', () => {
     expect(report.analysis.count).toBe(SPEED_GAME.length + 1);
     expect(report.withReply.count).toBe(20);
     expect(new Set(calls.slice(0, report.analysis.count)).size).toBe(report.analysis.count);
-    const pairs = calls.slice(report.analysis.count);
+    const pairs = calls.slice(report.analysis.count, report.analysis.count + 40);
     for (let i = 0; i < pairs.length; i += 2) {
       expect(pairs[i]).toBe(`maia ${pairs[i + 1]}`);
       expect(pairs[i]).toContain(' b ');
     }
-    expect(progress.slice(-2)).toEqual([SPEED_GAME.length + 20, SPEED_GAME.length + 21]);
+    // قياس القوة: كل نقلة 13 مرة على الموقف نفسه، والدور للأبيض
+    const levels = calls.slice(report.analysis.count + 40);
+    expect(report.level.count).toBe(10);
+    expect(levels).toHaveLength(10 * LEVELS.length);
+    for (let i = 0; i < levels.length; i += LEVELS.length) {
+      expect(new Set(levels.slice(i, i + LEVELS.length)).size).toBe(1);
+      expect(levels[i]).toContain(' w ');
+    }
+    expect(progress.slice(-2)).toEqual([SPEED_GAME.length + 30, SPEED_GAME.length + 31]);
   });
 });

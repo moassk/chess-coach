@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LEVELS } from '../../engine/maia/levels';
 import type { SpeedReport, Times } from '../../engine/speed';
 import { Button } from '../components/Button';
 import { CloseButton, TopBar } from '../components/TopBar';
@@ -20,9 +21,17 @@ const rowsOf = (times: Times): Row[] => [
   ['فوق ثانية', counter(times.overSecond, times.count)],
 ];
 
-const sectionsOf = ({ analysis, withReply }: SpeedReport): { title: string; rows: Row[] }[] => [
+const sectionsOf = ({
+  analysis,
+  withReply,
+  level,
+}: SpeedReport): { title: string; rows: Row[] }[] => [
   { title: `التحليل وحده، ${analysis.count} موقف`, rows: rowsOf(analysis) },
   { title: `رد الخصم ثم التحليل، ${withReply.count} موقف`, rows: rowsOf(withReply) },
+  {
+    title: `قياس القوة، ${LEVELS.length} قوة لكل نقلة، ${level.count} نقلات`,
+    rows: rowsOf(level).slice(0, 3),
+  },
 ];
 
 function statusText(state: SpeedState): string {
