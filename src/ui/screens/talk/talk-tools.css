@@ -166,7 +166,7 @@
     grid-area: tools;
     grid-template-columns: 1fr;
     margin: calc(12 * var(--u)) 0 0;
-    margin-inline-end: calc(8 * var(--u));
+    margin-inline-start: calc(8 * var(--u));
   }
 
   .talk-tools .talk-show {

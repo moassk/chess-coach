@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import type { Coach } from '../../coach/coaches';
 import { Avatar } from '../components/Avatar';
-import { MovesTable } from '../components/MovesTable';
+import type { Color } from '../../engine/game';
+import { moveNames, MovesTable } from '../components/MovesTable';
 import { RecentMoves } from '../components/RecentMoves';
 import { TopBar } from '../components/TopBar';
 import { CoachName, PlayerRow } from '../screens/PlayParts';
@@ -19,13 +20,14 @@ interface QuietLayoutProps {
   board: ReactNode;
   playerNote?: string | undefined;
   moves: readonly string[];
+  playerColor: Color;
   /** المكان تحت الرقعة */
   slot: ReactNode;
 }
 
 /** شكل اللعب الحر والمصنفة: المدرب ساكت. */
 export function QuietLayout(props: QuietLayoutProps) {
-  const { title, start, end, coach, strength, opponentNote, board, playerNote, moves } = props;
+  const { title, start, end, coach, strength, opponentNote, board, playerNote, moves, playerColor } = props;
   return (
     <main className="fit">
       <div className="fit-body play play--quiet">
@@ -38,7 +40,7 @@ export function QuietLayout(props: QuietLayoutProps) {
         {board}
         <PlayerRow note={playerNote} />
         <RecentMoves moves={moves} />
-        <MovesTable moves={moves} />
+        <MovesTable moves={moves} {...moveNames(playerColor, coach.name)} />
         {props.slot}
       </div>
     </main>

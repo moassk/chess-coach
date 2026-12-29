@@ -156,8 +156,8 @@ describe('مباريات المستخدم الثلاث', () => {
         }
         shown += 1;
         expect(gap).toBeLessThan(5);
-        expect(second).not.toBe(move.san);
-        expect(second).not.toBe(move.bestSan);
+        expect(second.uci).not.toBe(move.uci);
+        expect(second.uci).not.toBe(move.bestUci);
       }
     }
     expect(shown).toBeGreaterThan(50);

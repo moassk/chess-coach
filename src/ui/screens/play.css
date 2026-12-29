@@ -85,21 +85,15 @@
   .play {
     grid-template:
       'top top' auto
-      'coach board' auto
-      'actions board' auto
-      'middle board' 1fr
-      'you board' auto / minmax(0, 1fr) var(--desktop-board);
+      'board coach' auto
+      'board middle' 1fr
+      'board you' auto
+      'board actions' auto / var(--desktop-board) minmax(0, 1fr);
   }
 
   .play .avatar {
-    --avatar: calc(60 * var(--u));
+    --avatar: calc(56 * var(--u));
     font-size: calc(26 * var(--u));
-  }
-
-  .coach-talk .play-name,
-  .opponent .play-name {
-    flex-direction: column;
-    gap: 0;
   }
 
   .play .play-name-text {
@@ -119,20 +113,25 @@
     grid-area: middle;
     align-self: stretch;
     contain: size;
-    margin-top: calc(20 * var(--u));
     display: flex;
     flex-direction: column-reverse;
     overflow-y: auto;
     overflow-anchor: none;
   }
 
+  /* الهامش يرفع القائمة القصيرة لأول مكانها، ولا أثر له إذا طالت */
   .play .moves-scroll .moves-table {
     flex: none;
+    margin-bottom: auto;
   }
 
   .play .player-row {
     grid-area: you;
-    padding: calc(20 * var(--u)) 0 0;
+    padding: calc(14 * var(--u)) 0 0;
+  }
+
+  .play .page-end {
+    padding-top: calc(10 * var(--u));
   }
 
   .player-row .play-name,
@@ -142,7 +141,7 @@
 
   .opponent {
     grid-area: coach;
-    padding: 0 0 calc(20 * var(--u));
+    padding: 0 0 calc(14 * var(--u));
   }
 
   .quiet-note {

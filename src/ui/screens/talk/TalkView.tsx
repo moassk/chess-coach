@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { COACHES } from '../../../coach/coaches';
 import { momentsText, type ReviewView } from '../../../coach/review';
 import { chancesOf } from '../../../coach/talk/gameTalk';
 import type { TalkGame } from '../../../coach/talk/game';
@@ -6,6 +7,7 @@ import type { ReviewAnswer } from '../../../coach/talk/question';
 import { moveAt } from '../../../coach/talk/moveTalk';
 import type { GameRecord } from '../../../data/records';
 import type { PositionLines } from '../../../engine/stockfish/lines';
+import { moveNames } from '../../components/MovesTable';
 import { ReviewFrame } from '../ReviewFrame';
 import { ReviewTable } from '../ReviewTable';
 import { ChanceChart } from './ChanceChart';
@@ -94,6 +96,7 @@ export function TalkView(props: TalkViewProps) {
         <ReviewTable
           game={review.moves}
           current={current}
+          {...moveNames(game.player, COACHES[game.coachId].name)}
           onPick={(ply) => talk.pick(ply + 1)}
         />
       )}

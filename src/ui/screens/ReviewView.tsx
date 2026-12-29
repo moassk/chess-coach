@@ -5,6 +5,7 @@ import { momentsText, type ReviewView as View } from '../../coach/review';
 import { Button } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { MoveBadge } from '../components/MoveBadge';
+import { moveNames } from '../components/MovesTable';
 import { counter } from '../format';
 import { MomentStrip } from './MomentStrip';
 import { ReviewFrame } from './ReviewFrame';
@@ -26,10 +27,11 @@ function MoveCard({ title, san, kind }: { title: string; san: string; kind: 'pla
 interface ReviewViewProps {
   review: GameReview;
   player: Side;
+  opponent: string;
 }
 
 /** شاشة التحليل كما في الصورتين 05 و12، للمباراة الحقيقية ومباراة المثال. */
-export function ReviewView({ review, player }: ReviewViewProps) {
+export function ReviewView({ review, player, opponent }: ReviewViewProps) {
   const { view, moves, move, index, previous, next, select, changeView } = useReview(review);
   const [trying, setTrying] = useState<ReviewedMove | null>(null);
   const views: [View, string][] = [
@@ -83,7 +85,7 @@ export function ReviewView({ review, player }: ReviewViewProps) {
         <MoveCard title="الأفضل" san={move.bestSan} kind="best" />
       </div>
       <MomentStrip moves={moves} current={move} onSelect={select} />
-      <ReviewTable game={review.moves} current={move} />
+      <ReviewTable game={review.moves} current={move} {...moveNames(player, opponent)} />
       <div className="page-end review-actions">
         <Button
           className="review-previous"

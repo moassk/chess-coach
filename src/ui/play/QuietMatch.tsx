@@ -81,6 +81,7 @@ function LiveMatch({ mode, session: { match, coachId }, onExit }: LiveMatchProps
       board={<GameBoard {...move.board} flipped={match.playerColor === 'b'} />}
       playerNote={myTurn ? 'دورك' : undefined}
       moves={position.sans}
+      playerColor={match.playerColor}
       slot={
         <PlaySlot
           mode={mode}

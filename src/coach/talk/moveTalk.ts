@@ -5,7 +5,7 @@ import { findMistake } from '../explain';
 import type { Finding, MistakeReason } from '../findings';
 import { closeSecond, isMistake } from '../gameReview';
 import { confirmedThreats, readHisMove } from '../hisMove';
-import { describeMove, type AnalyzedMove } from '../moves';
+import { describeApart, describeMove, type AnalyzedMove } from '../moves';
 import { noteWords } from '../noteWords';
 import { mine, yours, by } from '../pieceText';
 import { isThreat } from '../stops';
@@ -84,12 +84,12 @@ export const mateBefore = (game: TalkGame, ply: number): Mate | null =>
  * بلا فائدة مثبتة تُسمى النقلة وحدها.
  */
 export function bestTalk(game: TalkGame, ply: number, variant = moveAt(game, ply).n): Say[] {
-  const { bestSan, bestUci, uci, side } = moveAt(game, ply);
+  const { bestSan, bestUci, san, uci, side } = moveAt(game, ply);
   if (uci === bestUci) return [];
   const isHis = side !== game.player;
   const top = topBenefit(game, ply, bestUci);
   const reason = top ? `: ${benefitPhrase(top.benefit, top.mover, isHis)}` : '';
-  const best = `${describeMove(bestSan)}${reason}`;
+  const best = `${describeApart(bestSan, bestUci, san)}${reason}`;
   const options = isHis
     ? [`الأفضل عندي كان ${best}.`, `كان لازم ألعب ${best}.`]
     : [`الأفضل كان ${best}.`, `أقوى منها ${best}.`];
@@ -97,10 +97,10 @@ export function bestTalk(game: TalkGame, ply: number, variant = moveAt(game, ply
 }
 
 /** ثاني أفضل نقلة، إذا كان فرقها عن الأفضل أقل من 5%، وليست هي ما لُعب. */
-export function secondBest(game: TalkGame, ply: number): string | null {
+export function secondBest(game: TalkGame, ply: number): { san: string; uci: string } | null {
   const { fenBefore, uci } = moveAt(game, ply);
   const second = closeSecond(fenBefore, game.lines[ply] ?? []);
-  return second === null || second === uci ? null : sanOf(fenBefore, second);
+  return second === null || second === uci ? null : { san: sanOf(fenBefore, second), uci: second };
 }
 
 /** ما يهدده أقوى رد على نقلتك، مثبتة على الرقعة بعد الرد. */

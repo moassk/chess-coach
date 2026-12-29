@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { LabeledMove, Side } from '../../coach/moves';
 import { tableWindow } from '../../coach/review';
 import { MoveBadge } from '../components/MoveBadge';
+import { MoveColumns, type MoveNames } from '../components/MoveColumns';
 import '../components/moves.css';
 
-interface ReviewTableProps {
+interface ReviewTableProps extends MoveNames {
   game: readonly LabeledMove[];
   current: LabeledMove;
   /** الضغط على نقلة ينقل لها. بدونه الجدول للعرض فقط */
@@ -25,7 +26,7 @@ function MoveCell({ move, isCurrent, onPick }: MoveCellProps) {
       {move && (
         <Cell {...press}>
           <MoveBadge label={move.label} size="row" />
-          {move.san}
+          <bdi dir="ltr">{move.san}</bdi>
         </Cell>
       )}
     </td>
@@ -33,19 +34,26 @@ function MoveCell({ move, isCurrent, onPick }: MoveCellProps) {
 }
 
 /** 8 نقلات حول النقلة الحالية، على الكمبيوتر فقط. في النافذة القصيرة يتمرر داخل مكانه. */
-export function ReviewTable({ game, current, onPick }: ReviewTableProps) {
+export function ReviewTable({ game, current, onPick, white, black }: ReviewTableProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = box.current;
     const row = view?.querySelector('[aria-current]')?.closest('tr');
-    if (!view || !row) return;
+    const table = row?.closest('table');
+    if (!view || !row || !table) return;
     // يعمل مرة في البداية، ثم مع كل تغيّر في المقاس: وصول الخط، أو تغيير حجم النافذة.
     // ويمرّر الصندوق وحده، لأن scrollIntoView قد يحرّك الصفحة كلها
     const observer = new ResizeObserver(() => {
-      view.scrollTop = row.offsetTop - (view.clientHeight - row.offsetHeight) / 2;
+      const head = table.tHead?.offsetHeight ?? 0;
+      const end = table.offsetHeight - view.clientHeight;
+      const middle = Math.min(row.offsetTop - (view.clientHeight - row.offsetHeight) / 2, end);
+      // يبدأ من أول صف، فلا يبقى جزء من صف تحت الرأس
+      const starts = [...(table.tBodies[0]?.rows ?? [])].map(({ offsetTop }) => offsetTop - head);
+      view.scrollTop = Math.min(starts.find((start) => start >= middle) ?? middle, row.offsetTop - head);
     });
     observer.observe(view);
-    observer.observe(row);
+    // الجدول لا الصف: الخط قد يطوّل الرأس وحده، فتنزل الصفوف وهي بمقاسها
+    observer.observe(table);
     return () => observer.disconnect();
   }, [current]);
   const total = game[game.length - 1]?.n ?? 0;
@@ -60,7 +68,8 @@ export function ReviewTable({ game, current, onPick }: ReviewTableProps) {
   const numbers = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   return (
     <div className="review-scroll" ref={box}>
-      <table className="review-table" dir="ltr" aria-label="تصنيف النقلات">
+      <table className="review-table" aria-label="تصنيف النقلات">
+        <MoveColumns white={white} black={black} />
         <tbody>
           {numbers.map((n) => (
             <tr key={n}>

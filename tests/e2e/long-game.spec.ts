@@ -19,7 +19,7 @@ const WINDOWS = [
 const LENGTHS = [0, 5, 31, 63];
 
 const list = (page: Page) => page.locator('.moves-scroll, .review-scroll');
-const rows = (page: Page) => page.locator('.moves-table tr');
+const rows = (page: Page) => page.locator('.moves-table tbody tr');
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 /** الصفحة لا تتمرر، والرقعة و«خروج» وأزرار الأسفل ظاهرة كاملة، ومعها ما يخص الشاشة. */

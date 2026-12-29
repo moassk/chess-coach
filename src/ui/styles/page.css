@@ -44,7 +44,7 @@
   padding-inline: var(--page-x);
 }
 
-/* الكمبيوتر: اللوحة يمين والرقعة يسار، والعرض الأقصى 1140 في الوسط */
+/* الكمبيوتر: الرقعة يمين واللوحة يسار، والعرض الأقصى 1232 في الوسط */
 @media (min-width: 1000px) {
   #root {
     display: grid;
@@ -60,17 +60,24 @@
     align-self: start;
     max-width: none;
     height: auto;
-    padding: calc(24 * var(--u));
+    padding: calc(20 * var(--u)) calc(24 * var(--u)) calc(24 * var(--u));
     overflow: visible;
     container-type: normal;
   }
 
   .fit-body {
-    /* 660 كما في الصورة، وتصغر إذا كانت النافذة أقصر من 784، وتكبر مع الوحدة --u */
-    --desktop-board: clamp(420px, 100dvh - 124 * var(--u), 660 * var(--u));
+    /*
+     * 692 كما في الصورة، وتصغر إذا كانت النافذة أقصر من 800، وتكبر مع الوحدة --u.
+     * 108 ما فوقها وتحتها. وفي نافذة أضيق من 1280 تترك للّوحة 460 على الأقل.
+     */
+    --desktop-board: clamp(
+      420px,
+      min(100dvh - 108 * var(--u), 100vw - 540 * var(--u)),
+      692 * var(--u)
+    );
     display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--desktop-board);
-    column-gap: calc(32 * var(--u));
+    grid-template-columns: var(--desktop-board) minmax(0, 1fr);
+    column-gap: calc(28 * var(--u));
     max-width: var(--desktop-max);
     min-height: 0;
     margin-inline: auto;
@@ -78,7 +85,8 @@
 
   .fit-body > header {
     grid-area: top;
-    margin-bottom: calc(20 * var(--u));
+    min-height: calc(48 * var(--u));
+    margin-bottom: calc(16 * var(--u));
   }
 
   .fit-body > .board {
@@ -97,5 +105,9 @@
   .fit,
   .page.result {
     align-self: center;
+  }
+
+  .fit {
+    padding-block: calc(22 * var(--u));
   }
 }

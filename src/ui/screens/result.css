@@ -217,14 +217,14 @@
     --result-row: clamp(24px, (100dvh - var(--result-rest)) / 10, 39 * var(--u));
     display: grid;
     grid-template:
-      'header board' auto
-      'table board' auto
-      'table lesson' auto
-      'table warning' auto
-      'table actions' 1fr / minmax(0, 7fr) minmax(0, 6fr);
+      'board header' auto
+      'board table' auto
+      'lesson table' auto
+      'warning table' auto
+      'actions table' 1fr / minmax(0, 6fr) minmax(0, 7fr);
     gap: calc(18 * var(--u)) calc(40 * var(--u));
     align-self: start;
-    max-width: calc(1128 * var(--u));
+    max-width: calc(1232 * var(--u));
     min-height: 0;
     padding-inline: calc(24 * var(--u));
   }
@@ -259,7 +259,7 @@
   .result-board {
     display: block;
     grid-area: board;
-    justify-self: end;
+    justify-self: start;
     width: min(100%, max(360px, 100dvh - 220 * var(--u)));
   }
 

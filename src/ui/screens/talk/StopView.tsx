@@ -178,8 +178,8 @@ export function StopView(props: StopViewProps) {
       <EvalBar chance={chanceFor(game, shownPly(game, stop), side)} color={game.player} />
       {move && (
         <TalkCards
-          played={move.san}
-          best={isOpen && differs ? move.bestSan : null}
+          played={move}
+          best={isOpen && differs ? { san: move.bestSan, uci: move.bestUci } : null}
           second={isOpen ? secondBest(game, stop as number) : null}
         />
       )}

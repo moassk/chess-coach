@@ -241,17 +241,15 @@
   .fit-body.placement {
     grid-template:
       'top top' auto
-      'head board' auto
-      'slot board' auto
-      'warning board' auto
-      'actions board' auto
-      '. board' 1fr / minmax(0, 1fr) var(--desktop-board);
-    row-gap: calc(8 * var(--u));
+      'board head' auto
+      'board slot' auto
+      'board warning' auto
+      'board actions' auto
+      'board .' 1fr / var(--desktop-board) minmax(0, 1fr);
   }
 
-  /* على حواف اللوحة والرقعة */
-  .placement .topbar {
-    padding-inline: 0;
+  .placement .page-end {
+    padding-top: calc(8 * var(--u));
   }
 
   .placement-head,

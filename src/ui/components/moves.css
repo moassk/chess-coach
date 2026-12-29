@@ -18,40 +18,53 @@
     display: none;
   }
 
-  .moves-table {
-    display: table;
-    width: 100%;
-    border-collapse: collapse;
-    font-size: calc(16 * var(--u));
-    text-align: left;
-  }
-
-  .moves-table td {
-    padding: calc(7 * var(--u)) 0;
-  }
-
-  .moves-table-number {
-    width: calc(36 * var(--u));
-    color: var(--text-muted);
-  }
-
+  .moves-table,
   .review-table {
     display: table;
+    table-layout: fixed;
     width: 100%;
     border-collapse: separate;
-    border-spacing: 0 calc(2 * var(--u));
+    border-spacing: 0 1px;
     font-size: calc(15 * var(--u));
-    text-align: left;
+    text-align: start;
   }
 
-  .review-table-number {
-    width: calc(34 * var(--u));
-    padding: 1px;
+  /* الرأس يبقى ظاهرًا والقائمة تتمرر تحته */
+  .moves-table th,
+  .review-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 0 calc(8 * var(--u)) calc(4 * var(--u));
+    background: var(--bg);
+    font-size: calc(14 * var(--u));
+    font-weight: 600;
+    text-align: start;
     color: var(--text-muted);
   }
 
+  .moves-table th.is-you,
+  .review-table th.is-you {
+    color: var(--text);
+  }
+
+  .moves-table .moves-head-number,
+  .review-table .moves-head-number {
+    width: calc(34 * var(--u));
+    padding-inline: 0;
+  }
+
+  .moves-table-number,
+  .review-table-number {
+    padding: 0;
+    font-size: calc(14 * var(--u));
+    color: var(--text-muted);
+  }
+
+  .moves-table-move,
   .review-table-move {
-    padding: calc(5 * var(--u)) calc(8 * var(--u));
+    height: calc(30 * var(--u));
+    padding: 0 calc(8 * var(--u));
     border-radius: calc(8 * var(--u));
   }
 

@@ -73,6 +73,7 @@ function ShortGame({ record, session }: { record: PlacementRecord; session: Plac
       board={<GameBoard {...move.board} flipped={match.playerColor === 'b'} />}
       playerNote={myTurn ? 'دورك' : undefined}
       moves={position.sans}
+      playerColor={match.playerColor}
       slot={
         measuring ? (
           <Measuring measuring={measuring} onRetry={() => tests.retry(record)} />

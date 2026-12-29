@@ -6,7 +6,7 @@ import type { BoardProps } from '../board/Board';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
-import { MovesTable } from '../components/MovesTable';
+import { moveNames, MovesTable } from '../components/MovesTable';
 import { RecentMoves } from '../components/RecentMoves';
 import { SAVE_FAILED_NOTE } from '../components/SaveWarning';
 import { CloseButton, SettingsButton, TopBar } from '../components/TopBar';
@@ -146,7 +146,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
         {!think && (
           <>
             <RecentMoves moves={position.sans} />
-            <MovesTable moves={position.sans} />
+            <MovesTable moves={position.sans} {...moveNames(match.playerColor, COACHES[coachId].name)} />
           </>
         )}
         {question || (

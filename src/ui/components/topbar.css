@@ -53,35 +53,30 @@
   display: inline;
 }
 
-/* شاشات اللعب على الكمبيوتر: العنوان يمين، والأزرار نص على اليسار */
+/* شاشات الرقعة على الكمبيوتر: العنوان يمين، والأزرار على اليسار و«خروج» آخرها */
 @media (min-width: 1000px) {
-  .play .topbar {
+  .fit-body .topbar {
     gap: calc(10 * var(--u));
     padding: 0;
   }
 
-  .play .topbar-title {
+  .fit-body .topbar-title {
     margin-inline-end: auto;
     font-size: calc(20 * var(--u));
   }
 
-  .play .topbar > :first-child {
+  .fit-body .topbar > :first-child {
     order: 1;
   }
 
-  .play .icon-button,
-  .play .topbar .small-button {
-    width: auto;
-    padding: 0 calc(18 * var(--u));
-    font-size: calc(15 * var(--u));
-    font-weight: 600;
+  .fit-body .icon-button:not(.icon-button--sure),
+  .review-header .icon-button {
+    width: calc(48 * var(--u));
+    height: calc(48 * var(--u));
   }
 
-  .play .icon-button svg {
-    display: none;
-  }
-
-  .play .icon-button-text {
-    display: inline;
+  .fit-body .icon-button--sure,
+  .fit-body .topbar .small-button {
+    height: calc(48 * var(--u));
   }
 }

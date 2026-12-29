@@ -1,30 +1,53 @@
 import type { Page } from '@playwright/test';
-import { analysesOf, WON } from '../games';
+import { analysesOf, longGame, WON } from '../games';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
+import { openCase, SCREENS as ALL_SCREENS, stateOf } from './screens';
 import { SITE } from './urls';
 
-/** scale: كم يكبر كل شيء عن الصورة. board: عرض رقعة اللعب، وفي الصورة 660. */
-const WINDOWS = [
-  { width: 1366, height: 650, scale: 1, board: 526 },
-  { width: 1280, height: 800, scale: 1, board: 660 },
-  { width: 1920, height: 950, scale: 950 / 800, board: 660 * (950 / 800) },
-  { width: 2560, height: 1310, scale: 1000 / 660, board: 1000 },
-  // طويلة وضيقة: العرض يوقفها قبل الارتفاع
-  { width: 1240, height: 1400, scale: 1240 / 1188, board: 660 * (1240 / 1188) },
-  // أكبر من كل الحدود
-  { width: 3840, height: 2000, scale: 1000 / 660, board: 1000 },
+const SCREENS_WITH_BOARD = [
+  '01-training',
+  '02-what-to-do',
+  '03-free-play',
+  '03-rated',
+  '04-won',
+  '04-rated',
+  '05-talk-start',
+  '05-talk-ask',
+  '05-talk-explain',
+  '05-talk-show',
+  '05-talk-end',
+  '07-placement',
+  '07-game',
+  '07-review',
 ];
 
-/** full: رقعتها هي رقعة اللعب. النهاية رقعتها أصغر، وتكبر بالنسبة نفسها. button: أقصر زر تحتها. */
+/** scale: كم يكبر كل شيء عن الصورة. board: عرض رقعة اللعب، وفي الصورة 692، وأقصاها 1200. */
+const WINDOWS = [
+  { width: 1366, height: 650, scale: 1, board: 542 },
+  { width: 1280, height: 800, scale: 1, board: 692 },
+  { width: 1920, height: 950, scale: 950 / 800, board: 692 * (950 / 800) },
+  // نافذة المستخدم
+  { width: 2560, height: 1310, scale: 1310 / 800, board: 692 * (1310 / 800) },
+  // طويلة وضيقة: العرض يوقفها قبل الارتفاع
+  { width: 1240, height: 1400, scale: 1, board: 692 },
+  { width: 1040, height: 900, scale: 1, board: 500 },
+  // أكبر من كل الحدود
+  { width: 3840, height: 2000, scale: 1200 / 692, board: 1200 },
+];
+
+/**
+ * board: كم تنقص رقعتها عن رقعة اللعب. في التحليل شريط التقييم 18 و12 بينهما، والنهاية لها رقعة أصغر.
+ * button: أقصر زر تحتها.
+ */
 const SCREENS = [
-  { name: 'اللعب', path: '/play/free', site: SITE, full: true, button: 52, text: '.play-name-text' },
-  { name: 'التدريب', path: '/play/training', site: SITE, full: true, button: 52, text: '.speech-text' },
-  { name: 'النهاية', path: '/result', site: SITE, full: false, button: 52, text: '.result-header h1' },
-  { name: 'التحليل', path: '/review', site: SITE, full: true, button: 48, text: '.verdict h2' },
+  { name: 'اللعب', path: '/play/free', site: SITE, less: 0, button: 52, text: '.play-name-text' },
+  { name: 'التدريب', path: '/play/training', site: SITE, less: 0, button: 52, text: '.speech-text' },
+  { name: 'النهاية', path: '/result', site: SITE, less: null, button: 52, text: '.result-header h1' },
+  { name: 'التحليل', path: '/review', site: SITE, less: 30, button: 48, text: '.verdict h2' },
 ];
 /** مقاس النص نفسه على 1280×800، كما في الصور. */
-const TEXT_SIZE: Record<string, number> = { اللعب: 18, التدريب: 20, النهاية: 34, التحليل: 22 };
+const TEXT_SIZE: Record<string, number> = { اللعب: 18, التدريب: 18, النهاية: 34, التحليل: 22 };
 
 const box = async (page: Page, selector: string) => {
   const found = await page.locator(selector).first().boundingBox();
@@ -42,7 +65,9 @@ for (const { width, height, scale, board } of WINDOWS) {
       test(`${screen.name}: الرقعة والنصوص والأزرار بالنسبة نفسها، والمحتوى في الوسط`, async ({ page }) => {
         await openScreen(page, screen.path, screen.site);
         await expect(page.locator(screen.text).first()).toBeVisible();
-        if (screen.full) expect((await box(page, '.board')).width).toBeCloseTo(board, 0);
+        if (screen.less !== null) {
+          expect((await box(page, '.board')).width).toBeCloseTo(board - screen.less * scale, 0);
+        }
 
         const size = await page
           .locator(screen.text)
@@ -68,6 +93,41 @@ for (const { width, height, scale, board } of WINDOWS) {
       });
     }
   });
+}
+
+/** كل شاشة فيها رقعة على الكمبيوتر: الرقعة يمين، وكل ما عداها يسارها. */
+const WITH_BOARD = SCREENS_WITH_BOARD.map((name) => {
+  const found = ALL_SCREENS.find((screen) => screen.name === name);
+  if (!found) throw new Error(name);
+  return found;
+});
+for (const screen of WITH_BOARD) {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1366, height: 650 },
+  ]) {
+    test.describe(`الرقعة يمين: ${screen.name} على ${viewport.width}×${viewport.height}`, () => {
+      test.use({ viewport, storageState: stateOf(screen) });
+      test('واللوحة يسارها، بلا تمرير', async ({ page }) => {
+        await openCase(page, screen);
+        const wrong = await page.evaluate(() => {
+          const board = document.querySelector('.board')?.getBoundingClientRect();
+          if (!board) return ['لا توجد رقعة'];
+          return [...document.querySelectorAll('.fit-body > *, .page.result > *')]
+            .filter((part) => !part.matches('.board, .result-board, .fit-body > header'))
+            .map((part) => ({ part, box: part.getBoundingClientRect() }))
+            // في النهاية الدرس والأزرار تحت الرقعة نفسها
+            .filter(({ part, box }) => box.width > 0 && !part.matches('.result-lesson, .result-actions, .save-warning'))
+            .filter(({ box }) => box.right > board.left + 1)
+            .map(({ part }) => part.className);
+        });
+        expect(wrong).toEqual([]);
+        const over = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+        expect(over).toBeLessThanOrEqual(0);
+        expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+      });
+    });
+  }
 }
 
 test.describe('الشاشات الأخرى', () => {
@@ -101,3 +161,39 @@ test.describe('السحب على الرقعة الكبيرة', () => {
     await expect(page.locator('.moves-table')).toContainText('e4');
   });
 });
+
+for (const [name, playerColor, heads] of [
+  ['بالأبيض', 'w', ['أنت', 'أبو صالح']],
+  ['بالأسود', 'b', ['أبو صالح', 'أنت']],
+] as const) {
+  test.describe(`جدول النقلات من اليمين، ${name}`, () => {
+    const live = { ...longGame(20), playerColor, id: 'live' };
+    const done = { ...WON, playerColor, id: 'done' };
+    test.use({
+      viewport: { width: 1280, height: 800 },
+      storageState: savedState({ welcomed: true }, [done, live], analysesOf([done])),
+    });
+    test('الأبيض في العمود الأيمن، والاسم فوق كل عمود، وكتابة النقلة من اليسار', async ({ page }) => {
+      for (const [path, table, first] of [
+        ['/play/free', '.moves-table', 'd4'],
+        ['/review?view=all&at=1', '.review-table', 'e4'],
+      ] as const) {
+        await openScreen(page, path);
+        await expect(page.locator(`${table} th`)).toHaveText(['', ...heads]);
+        const row = page.locator(`${table} tbody tr`).first();
+        await expect(row.locator('bdi').first()).toHaveText(first);
+        const [number, white, black] = await Promise.all([0, 1, 2].map((i) => row.locator('td').nth(i).boundingBox()));
+        if (!number || !white || !black) throw new Error('الصف غير ظاهر');
+        expect(number.x).toBeGreaterThan(white.x);
+        expect(white.x).toBeGreaterThan(black.x);
+        for (const san of await page.locator(`${table} bdi`).all()) {
+          expect(await san.evaluate((node) => getComputedStyle(node).direction)).toBe('ltr');
+        }
+        // الرأس فوق عموده، ويبقى ظاهرًا والقائمة تتمرر
+        const head = await page.locator(`${table} th`).nth(1).boundingBox();
+        expect(head?.x).toBeCloseTo(white.x, 0);
+        await expect(page.locator(`${table} th`).nth(1)).toBeInViewport({ ratio: 1 });
+      }
+    });
+  });
+}

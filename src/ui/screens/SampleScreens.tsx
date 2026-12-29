@@ -39,4 +39,6 @@ export function SampleResultScreen() {
   );
 }
 
-export const SampleReviewScreen = () => <ReviewView review={sampleReview} player="w" />;
+export const SampleReviewScreen = () => (
+  <ReviewView review={sampleReview} player="w" opponent={OPPONENT.name} />
+);

@@ -165,22 +165,23 @@
 
 @media (min-width: 1000px) {
   .review {
-    /* مكان البطاقات والمبدّل محجوز، فالرسم والجدول تحتهما لا يتحركان بين السؤال والشرح */
+    /* الرقعة 662 وجنبها الشريط 18 وبينهما 12: معًا مثل رقعة اللعب.
+       مكان البطاقات والمبدّل محجوز، فالرسم والجدول تحتهما لا يتحركان بين السؤال والشرح */
     grid-template:
       'top top top' auto
-      'verdict bar board' auto
-      'cards bar board' minmax(calc(65 * var(--u)), auto)
-      'tools bar board' minmax(calc(60 * var(--u)), auto)
-      'chart bar board' auto
-      'moments bar board' auto
-      'table bar board' 1fr
-      'actions bar board' auto / minmax(0, 1fr) calc(18 * var(--u)) var(--desktop-board);
+      'board bar verdict' auto
+      'board bar cards' minmax(calc(65 * var(--u)), auto)
+      'board bar tools' minmax(calc(60 * var(--u)), auto)
+      'board bar chart' auto
+      'board bar moments' auto
+      'board bar table' 1fr
+      'board bar actions' auto / calc(var(--desktop-board) - 30 * var(--u)) calc(18 * var(--u)) minmax(0, 1fr);
     column-gap: calc(12 * var(--u));
   }
 
   /* شريط التقييم أقرب للرقعة من اللوحة */
-  .review > :not(header, .board, .eval-bar) {
-    margin-inline-end: calc(8 * var(--u));
+  .review > :not(header, .board, .eval-bar, .chart) {
+    margin-inline-start: calc(8 * var(--u));
   }
 
   .review-header {
@@ -194,13 +195,13 @@
   }
 
   .review-header .segments {
-    flex: 0 0 calc(286 * var(--u));
+    padding: calc(2 * var(--u));
+    flex: 0 0 calc(320 * var(--u));
   }
 
-  /* الزر أقصى اليسار ومحاذٍ لأعلى الشريط مثل الصورة */
+  /* الزر أقصى اليسار مثل الصورة */
   .review-header .icon-button {
     order: 1;
-    align-self: flex-start;
   }
 
   .verdict {
@@ -241,7 +242,8 @@
 
   .moments {
     grid-area: moments;
-    margin: calc(12 * var(--u)) 0 0;
+    margin-block: calc(12 * var(--u)) 0;
+    margin-inline-end: 0;
   }
 
   /* مثل قائمة النقلات في play.css: لا يكبّر صفه ولا الصفحة، ويتمرر إذا قصرت النافذة */
@@ -250,6 +252,13 @@
     contain: size;
     margin-top: calc(16 * var(--u));
     overflow-y: auto;
+  }
+
+  /* مكان صف بعد الأخير: يقدر يبدأ من أول صف كامل حتى في آخر الجدول */
+  .review-scroll::after {
+    content: '';
+    display: block;
+    height: calc(31 * var(--u));
   }
 
   .review-actions {

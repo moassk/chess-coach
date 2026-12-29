@@ -1,5 +1,5 @@
 import type { ShowStep, TalkSide } from '../../../coach/talk/showMe';
-import { describeMove } from '../../../coach/moves';
+import { describeApart, describeMove } from '../../../coach/moves';
 import { Button } from '../../components/Button';
 import { FirstIcon, LastIcon, NextIcon, PlayIcon, PreviousIcon } from '../../components/icons';
 
@@ -15,30 +15,35 @@ export function Chance({ before, after }: { before: number; after: number | null
   );
 }
 
+interface CardMove {
+  san: string;
+  uci: string;
+}
+
 interface CardsProps {
-  played: string;
+  played: CardMove;
   /** null: قبل الجواب، أو لعبت الأفضل نفسها */
-  best: string | null;
+  best: CardMove | null;
   /** فرقها عن الأفضل أقل من 5% */
-  second: string | null;
+  second: CardMove | null;
 }
 
 /** «لعبت» و«الأفضل» و«ثاني أفضل»، على الكمبيوتر فقط. */
 export function TalkCards({ played, best, second }: CardsProps) {
   const cards = [
-    { kind: 'played', title: 'لعبت', san: played },
-    { kind: 'best', title: 'الأفضل', san: best },
-    { kind: 'second', title: 'ثاني أفضل', san: second },
+    { kind: 'played', title: 'لعبت', move: played, near: best },
+    { kind: 'best', title: 'الأفضل', move: best, near: played },
+    { kind: 'second', title: 'ثاني أفضل', move: second, near: best ?? played },
   ];
   return (
     <div className="talk-cards">
       {cards.map(
-        ({ kind, title, san }) =>
-          san && (
+        ({ kind, title, move, near }) =>
+          move && (
             <div key={kind} className={`talk-card talk-card--${kind}`}>
               <span className="talk-card-text">
                 {title}
-                <strong>{describeMove(san)}</strong>
+                <strong>{near ? describeApart(move.san, move.uci, near.san) : describeMove(move.san)}</strong>
               </span>
             </div>
           ),

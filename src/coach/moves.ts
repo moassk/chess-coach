@@ -58,6 +58,13 @@ export function describeMove(san: string): string {
   return `${piece} إلى ${target}`;
 }
 
+/** نقلتان لهما الوصف نفسه، مثل حصانين يوصلان f3: يُذكر من أين. «الحصان من g5 إلى f3». */
+export function describeApart(san: string, uci: string, other: string): string {
+  const described = describeMove(san);
+  if (described !== describeMove(other)) return described;
+  return described.replace(' إلى ', ` من ${uci.slice(0, 2)} إلى `);
+}
+
 /** «e2e4» تصير ['e2', 'e4']. */
 export function uciSquares(uci: string): [from: string, to: string] {
   return [uci.slice(0, 2), uci.slice(2, 4)];

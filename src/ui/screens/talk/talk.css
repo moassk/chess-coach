@@ -241,7 +241,7 @@
   .chart {
     grid-area: chart;
     /* اتجاهه LTR، فالجهة بالاسم */
-    margin: calc(12 * var(--u)) 0 0 calc(8 * var(--u));
+    margin: calc(12 * var(--u)) calc(8 * var(--u)) 0 0;
   }
 
   .chart-area {

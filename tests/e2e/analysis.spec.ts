@@ -159,7 +159,7 @@ test.describe('ترقية قاعدة قبل الخطوة 4', () => {
     expect(await readAnalyses(page)).toEqual([]);
 
     await page.getByRole('button', { name: /^كمّل مباراتك/ }).click();
-    await expect(page.locator('.moves-table tr')).toHaveCount(UNFINISHED.moves.length / 2);
+    await expect(page.locator('.moves-table tbody tr')).toHaveCount(UNFINISHED.moves.length / 2);
     await myTurn(page);
     const version = await page.evaluate(async () => {
       const databases = await indexedDB.databases();

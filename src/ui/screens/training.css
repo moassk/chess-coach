@@ -117,29 +117,20 @@
 }
 
 @media (min-width: 1000px) {
+  /* كلامه تحت اسمه وجنب دائرته، كما في الصورة 19 */
   .coach-talk {
     grid-area: coach;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    row-gap: calc(20 * var(--u));
-    padding: 0 0 calc(20 * var(--u));
-  }
-
-  .coach-talk .avatar {
-    grid-row: auto;
+    column-gap: calc(14 * var(--u));
+    padding: 0 0 calc(14 * var(--u));
   }
 
   .speech {
-    grid-column: 1 / -1;
-    padding: calc(18 * var(--u)) calc(20 * var(--u));
-    border-radius: calc(4 * var(--u)) calc(18 * var(--u)) calc(18 * var(--u)) calc(18 * var(--u));
-    font-size: calc(20 * var(--u));
-    line-height: 1.55;
+    padding: calc(12 * var(--u)) calc(16 * var(--u));
   }
 
   .speech-more {
     display: block;
-    margin-top: calc(8 * var(--u));
+    margin-top: calc(4 * var(--u));
     font-size: calc(16 * var(--u));
   }
 
@@ -148,13 +139,12 @@
   }
 
   .play-actions .button {
-    font-size: calc(17 * var(--u));
-    font-weight: 700;
+    min-height: calc(52 * var(--u));
   }
 
   .steps {
     grid-area: middle;
     align-self: start;
-    margin: calc(20 * var(--u)) 0 0;
+    margin: 0;
   }
 }
