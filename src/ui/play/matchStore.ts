@@ -4,9 +4,7 @@ import { EMPTY_LOG, Trainer } from '../../coach/trainer';
 import type { Analyses } from '../../data/analyses';
 import type { LocalData } from '../../data/localData';
 import type { GameRecord, PlayMode } from '../../data/records';
-import { MaiaOpponent } from '../../engine/maia/opponent';
 import { Match, type Opponent } from '../../engine/match';
-import { PriorityOpponent } from '../../engine/priority';
 
 export interface MatchSession {
   id: string;
@@ -26,8 +24,8 @@ interface NewMatch {
 
 type GameStart = Omit<GameRecord, 'savedAt' | 'outcome'>;
 
-/** randomUUID تحتاج https. على http من الواي فاي (التطوير) نبنيه من أرقام عشوائية. */
-function newId(): string {
+/** معرّف سجل جديد. randomUUID تحتاج https. على http من الواي فاي (التطوير) نبنيه من أرقام عشوائية. */
+export function newId(): string {
   if (crypto.randomUUID) return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -45,11 +43,12 @@ export class MatchStore {
   constructor(
     data: LocalData,
     analyses: Analyses,
+    opponent: Opponent,
     onChange: (session: MatchSession | null) => void,
   ) {
     this.#data = data;
     this.#analyses = analyses;
-    this.#opponent = new PriorityOpponent(new MaiaOpponent(), analyses.hold);
+    this.#opponent = opponent;
     this.#onChange = onChange;
   }
 

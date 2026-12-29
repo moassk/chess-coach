@@ -1,5 +1,7 @@
 import type { Page } from '@playwright/test';
-import type { GameRecord } from '../../src/data/records';
+import bank from '../../src/coach/placement/bank.json' with { type: 'json' };
+import { answerOf, type PlacementItem } from '../../src/coach/placement/item';
+import type { GameRecord, PlacementRecord } from '../../src/data/records';
 import { analysesOf, DRAWN, LOST, USER_A, WON } from '../games';
 import {
   playMove,
@@ -9,6 +11,7 @@ import {
   THREAT_SCRIPT,
   trainingGame,
 } from '../training';
+import { placement } from '../placement';
 import { savedState, setOpponent, type FakeOpponent } from './fixtures';
 import { openScreen } from './inspect';
 import { DEV_SITE, SITE } from './urls';
@@ -27,6 +30,8 @@ export interface ScreenCase {
   devOnly?: boolean;
   /** المباريات المحفوظة قبل فتحها، ومعها تحليلها */
   games?: GameRecord[];
+  /** اختبارات المستوى المحفوظة قبل فتحها */
+  placements?: PlacementRecord[];
   opponent?: FakeOpponent;
   /** عنصر يظهر بعد أن تجهز الشاشة */
   shows?: string;
@@ -39,6 +44,19 @@ async function askThreat(page: Page): Promise<void> {
   await playMove(page, 'd2d3');
   await page.getByText('وش أهدد الحين؟').waitFor();
 }
+/** اختبار بثمانية مواقف من البنك: 3 حماية و3 تهديد و2 خطة، والثالث أولها جوابه غلط. */
+const ITEMS = bank as unknown as PlacementItem[];
+const EIGHT = [0, 1, 2, 45, 46, 47, 90, 91].flatMap((i) => ITEMS[i] ?? []);
+const testAt = (answered: number, change: Partial<PlacementRecord> = {}) =>
+  placement({
+    items: EIGHT.map(({ id }) => id),
+    answers: EIGHT.slice(0, answered).map((item, i) => (i % 3 === 2 ? null : answerOf(item))),
+    ...change,
+  });
+const TEST_DONE = testAt(8, {
+  result: { finishedAt: '2026-12-01T08:10:00.000Z', level: 860, margin: 150 },
+});
+
 const TALK = { games: [USER_A], disabled: [], fits: true };
 const TRAINING = {
   path: '/play/training',
@@ -84,8 +102,24 @@ export const SCREENS: ScreenCase[] = [
     fits: true,
   },
   { name: '05-review-all', path: '/dev/review?view=all', devOnly: true, disabled: [], fits: true },
-  { name: '06-welcome', path: '/', disabled: ['اعرف مستواي'], firstVisit: true },
-  { name: '07-placement', path: '/test', devOnly: true, disabled: ['ما أدري، التالي'] },
+  { name: '06-welcome', path: '/', disabled: [], firstVisit: true },
+  { name: '07-placement', path: '/test', placements: [testAt(2)], disabled: [], fits: true, shows: '.board' },
+  { name: '07-start', path: '/test', disabled: [] },
+  { name: '07-game', path: '/test', placements: [testAt(8)], disabled: [], fits: true, shows: '.board' },
+  {
+    name: '07-result',
+    path: `/test?result=${TEST_DONE.id}`,
+    placements: [TEST_DONE],
+    disabled: [],
+  },
+  {
+    name: '07-review',
+    path: `/test?result=${TEST_DONE.id}&review=1`,
+    placements: [TEST_DONE],
+    disabled: ['السابق'],
+    fits: true,
+    shows: '.board',
+  },
   { name: '08-home', path: '/', disabled: [] },
   { name: '09-coaches', path: '/coaches', disabled: [] },
   {
@@ -109,10 +143,12 @@ export const SCREENS: ScreenCase[] = [
 export const siteOf = ({ devOnly }: ScreenCase) => (devOnly ? DEV_SITE : SITE);
 
 /** ما على الجهاز قبل فتح الشاشة. */
-export const stateOf = ({ firstVisit, games = [] }: ScreenCase) => {
+export const stateOf = ({ firstVisit, games = [], placements = [] }: ScreenCase) => {
   // الناقصة بلا تحليل محفوظ
   const finished = games.filter(({ outcome }) => outcome !== null);
-  return savedState(firstVisit ? null : { welcomed: true }, games, analysesOf(finished));
+  return savedState(firstVisit ? null : { welcomed: true }, games, analysesOf(finished), {
+    placements,
+  });
 };
 
 /** يفتح الشاشة ويوصلها إلى حالتها. */

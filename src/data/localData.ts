@@ -1,18 +1,26 @@
 import type { ReviewAnswer } from '../coach/talk/question';
 import type { Rating } from '../coach/rating';
 import { Game, otherColor, type Color } from '../engine/game';
-import { continues, withAnswers, type Backup } from './backup';
+import { continues, continuesTest, withAnswers, type Backup } from './backup';
 import type { Database, SavedData } from './database';
 import { playerRating } from './playerRating';
-import { DEFAULT_CHOICES, type Choices, type GameRecord, type PlayMode } from './records';
+import {
+  DEFAULT_CHOICES,
+  type Choices,
+  type GameRecord,
+  type PlacementRecord,
+  type PlayMode,
+} from './records';
 
 export interface DataSnapshot {
   choices: Choices;
   /** من الأقدم إلى الأحدث */
   games: readonly GameRecord[];
+  /** اختبارات المستوى، من الأقدم إلى الأحدث */
+  placements: readonly PlacementRecord[];
   /** المباراة التي لم تكتمل في كل وضع، ويكملها زر الوضع في الرئيسية */
   unfinished: Readonly<Record<PlayMode, GameRecord | null>>;
-  /** نقاطك، محسوبة من المصنفات المنتهية */
+  /** نقاطك، محسوبة من أول اختبار والمصنفات المنتهية */
   rating: Rating;
   /** آخر مباراة اكتملت، وتعرضها شاشة النهاية */
   lastFinished: GameRecord | null;
@@ -24,7 +32,10 @@ export interface DataSnapshot {
 const LOAD_LIMIT_MS = 3_000;
 const RETRY_MS = 5_000;
 
-const byStart = (a: GameRecord, b: GameRecord) => a.startedAt.localeCompare(b.startedAt);
+interface Started {
+  startedAt: string;
+}
+const byStart = (a: Started, b: Started) => a.startedAt.localeCompare(b.startedAt);
 
 /** سجل خربان لا يوقف التطبيق: يبقى محفوظًا ولا يُعرض للإكمال. */
 function isBroken({ moves, outcome }: GameRecord): boolean {
@@ -45,6 +56,7 @@ export class LocalData {
   readonly #requestPersistence: () => void;
   readonly #listeners = new Set<() => void>();
   #games = new Map<string, GameRecord>();
+  #placements = new Map<string, PlacementRecord>();
   /** معرّفات السجلات الخربانة، تُفحص مرة عند القراءة */
   #broken = new Set<string>();
   #choices = DEFAULT_CHOICES;
@@ -54,6 +66,7 @@ export class LocalData {
   #loaded = false;
   #saveFailed = false;
   #unsavedGames = new Map<string, GameRecord>();
+  #unsavedPlacements = new Map<string, PlacementRecord>();
   #choicesUnsaved = false;
   #clearUnsaved = false;
   readonly #writing = new Set<Promise<void>>();
@@ -105,10 +118,22 @@ export class LocalData {
     this.#unsavedGames.set(game.id, game);
     this.#publish();
     this.#save();
-    if (!this.#persistenceAsked) {
-      this.#persistenceAsked = true;
-      this.#requestPersistence();
-    }
+    this.#askPersistence();
+  }
+
+  /** اختبار المستوى بعد كل جواب ونقلة. */
+  savePlacement(placement: PlacementRecord): void {
+    this.#placements.set(placement.id, placement);
+    this.#unsavedPlacements.set(placement.id, placement);
+    this.#publish();
+    this.#save();
+    this.#askPersistence();
+  }
+
+  #askPersistence(): void {
+    if (this.#persistenceAsked) return;
+    this.#persistenceAsked = true;
+    this.#requestPersistence();
   }
 
   /** جواب في المراجعة. جواب جديد على النقلة نفسها يحل محل القديم. */
@@ -124,7 +149,7 @@ export class LocalData {
    * يضيف المباريات الناقصة من ملف مفحوص، ولا يحذف الموجود. الاختيارات تؤخذ من الملف.
    * added: الجديدة، والموجودة التي أكملها الملف. kept: الموجودة كما هي.
    */
-  restore({ games, choices }: Backup): { added: number; kept: number } {
+  restore({ games, placements, choices }: Backup): { added: number; kept: number } {
     const incoming = games.flatMap((game) => {
       const existing = this.#games.get(game.id);
       if (!existing || continues(game, existing)) return [game];
@@ -136,15 +161,23 @@ export class LocalData {
       this.#games.set(game.id, game);
       this.#unsavedGames.set(game.id, game);
     }
+    for (const placement of placements) {
+      const existing = this.#placements.get(placement.id);
+      if (existing && !continuesTest(placement, existing)) continue;
+      this.#placements.set(placement.id, placement);
+      this.#unsavedPlacements.set(placement.id, placement);
+    }
     // من فتح الإعدادات تجاوز أول دخول، حتى لو الملف أقدم منها
     this.changeChoices({ ...choices, welcomed: choices.welcomed || this.#choices.welcomed });
     return { added: incoming.length, kept: games.length - incoming.length };
   }
 
-  /** «امسح التقدم»: كل المباريات والاختيارات. */
+  /** «امسح التقدم»: كل المباريات والاختبارات والاختيارات. */
   clear(): void {
     this.#games.clear();
     this.#unsavedGames.clear();
+    this.#placements.clear();
+    this.#unsavedPlacements.clear();
     this.#choices = DEFAULT_CHOICES;
     this.#changes = {};
     this.#choicesUnsaved = false;
@@ -174,10 +207,14 @@ export class LocalData {
     this.#merge(saved);
   }
 
-  #merge({ games, choices }: SavedData): void {
+  #merge({ games, placements, choices }: SavedData): void {
     this.#broken = new Set(games.filter(isBroken).map((game) => game.id));
     // ما لُعب في هذه الجلسة أحدث من المحفوظ
     this.#games = new Map([...games.map((game) => [game.id, game] as const), ...this.#games]);
+    this.#placements = new Map([
+      ...placements.map((placement) => [placement.id, placement] as const),
+      ...this.#placements,
+    ]);
     this.#choices = {
       ...DEFAULT_CHOICES,
       ...choices,
@@ -212,14 +249,20 @@ export class LocalData {
     if (!this.#loaded) await this.#readSaved();
     const clear = this.#clearUnsaved;
     const games = [...this.#unsavedGames.values()];
+    const placements = [...this.#unsavedPlacements.values()];
     const choices = this.#choicesUnsaved ? this.#choices : null;
-    if (!clear && games.length === 0 && !choices) return;
+    if (!clear && games.length === 0 && placements.length === 0 && !choices) return;
 
-    await this.#database.write({ clear, games, choices });
+    await this.#database.write({ clear, games, placements, choices });
     if (clear) this.#clearUnsaved = false;
     // ما تغيّر أثناء الكتابة يبقى معلّمًا، وله كتابته
     for (const game of games) {
       if (this.#unsavedGames.get(game.id) === game) this.#unsavedGames.delete(game.id);
+    }
+    for (const placement of placements) {
+      if (this.#unsavedPlacements.get(placement.id) === placement) {
+        this.#unsavedPlacements.delete(placement.id);
+      }
     }
     if (choices && choices === this.#choices) this.#choicesUnsaved = false;
   }
@@ -237,18 +280,20 @@ export class LocalData {
 
   #read(): DataSnapshot {
     const games = [...this.#games.values()].sort(byStart);
+    const placements = [...this.#placements.values()].sort(byStart);
     const unfinishedIn = (mode: PlayMode) =>
       games.findLast((game) => game.mode === mode && !game.outcome && !this.#broken.has(game.id)) ??
       null;
     return {
       choices: this.#choices,
       games,
+      placements,
       unfinished: {
         free: unfinishedIn('free'),
         training: unfinishedIn('training'),
         rated: unfinishedIn('rated'),
       },
-      rating: playerRating(games),
+      rating: playerRating(games, placements),
       lastFinished: games.findLast(({ outcome }) => outcome !== null) ?? null,
       saveFailed: this.#saveFailed,
     };

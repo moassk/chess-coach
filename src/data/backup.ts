@@ -9,6 +9,8 @@ import {
   PLAY_MODES,
   type Choices,
   type GameRecord,
+  type PlacementRecord,
+  type PlacementResult,
   type PlayMode,
   type Settings,
 } from './records';
@@ -16,12 +18,13 @@ import {
 const APP = 'chess-coach';
 /**
  * يزيد فقط إذا تغيّر شكل الملف بما لا تفهمه النسخ القديمة.
- * 2: مباريات التدريب وسجل توقفاتها. 3: المصنفات. الأقدم يُقرأ كما هو.
+ * 2: مباريات التدريب وسجل توقفاتها. 3: المصنفات واختبارات المستوى. الأقدم يُقرأ كما هو.
  */
 const VERSION = 3;
 
 export interface Backup {
   games: GameRecord[];
+  placements: PlacementRecord[];
   choices: Choices;
 }
 
@@ -39,9 +42,9 @@ export class BackupError extends Error {
 export const backupName = (now: Date): string =>
   `${APP}-${now.toISOString().slice(0, 10)}.json`;
 
-export function writeBackup({ games, choices }: Backup, now: Date): string {
+export function writeBackup({ games, placements, choices }: Backup, now: Date): string {
   const head = { app: APP, version: VERSION, savedAt: now.toISOString() };
-  return JSON.stringify({ ...head, choices, games });
+  return JSON.stringify({ ...head, choices, games, placements });
 }
 
 function check(valid: boolean, detail: string): asserts valid {
@@ -152,6 +155,49 @@ function readGame(value: unknown): GameRecord {
   return game;
 }
 
+function readPlacementResult(value: unknown): PlacementResult | null {
+  if (value === null) return null;
+  check(isObject(value), 'نتيجة الاختبار');
+  const { finishedAt, level, margin } = value;
+  check(isTime(finishedAt) && isCount(level) && isCount(margin) && margin > 0, 'نتيجة الاختبار');
+  return { finishedAt, level, margin };
+}
+
+function readPlacement(value: unknown): PlacementRecord {
+  check(isObject(value), 'الاختبار');
+  const { id, startedAt, savedAt, chosen, items, answers, game } = value;
+  check(typeof id === 'string' && id.length > 0 && id.length <= 100, 'معرّف الاختبار');
+  check(isTime(startedAt) && isTime(savedAt) && isCount(chosen), 'الاختبار');
+  check(Array.isArray(items) && items.every((item) => typeof item === 'string'), 'مواقف الاختبار');
+  check(
+    Array.isArray(answers) &&
+      answers.length <= items.length &&
+      answers.every((move) => move === null || typeof move === 'string'),
+    'أجوبة الاختبار',
+  );
+  check(isObject(game), 'مباراة الاختبار');
+  const { coachId, strength, playerColor, moves, resigned } = game;
+  check(isCoach(coachId) && isStrength(strength), 'مباراة الاختبار');
+  check(playerColor === 'w' || playerColor === 'b', 'مباراة الاختبار');
+  check(typeof resigned === 'boolean', 'مباراة الاختبار');
+  check(Array.isArray(moves) && moves.every((move) => typeof move === 'string'), 'مباراة الاختبار');
+  try {
+    new Game(moves);
+  } catch {
+    throw new BackupError('damaged', 'نقلة غير قانونية');
+  }
+  return {
+    id,
+    startedAt,
+    savedAt,
+    chosen,
+    items,
+    answers,
+    game: { coachId, strength, playerColor, moves, resigned },
+    result: readPlacementResult(value.result),
+  };
+}
+
 function readChoices(value: unknown): Choices {
   check(isObject(value), 'الاختيارات');
   const { coachId, strengths, settings, welcomed } = value;
@@ -194,7 +240,10 @@ export function readBackup(text: string): Backup {
   check(Array.isArray(file.games), 'المباريات');
   const games = file.games.map(readGame);
   check(new Set(games.map((game) => game.id)).size === games.length, 'معرّف مكرر');
-  return { games, choices: readChoices(file.choices) };
+  // الإصداران 1 و2 قبل الاختبار
+  const placements = (file.version as number) < 3 ? [] : file.placements;
+  check(Array.isArray(placements), 'الاختبارات');
+  return { games, placements: placements.map(readPlacement), choices: readChoices(file.choices) };
 }
 
 /**
@@ -205,6 +254,14 @@ export function continues(fromFile: GameRecord, existing: GameRecord): boolean {
   if (existing.outcome) return false;
   const longer = fromFile.moves.length > existing.moves.length || fromFile.outcome !== null;
   return longer && existing.moves.every((move, i) => fromFile.moves[i] === move);
+}
+
+/** الاختبار نفسه، وفي الملف أكمل بعد الموجود. المنتهي لا يتغير. */
+export function continuesTest(fromFile: PlacementRecord, existing: PlacementRecord): boolean {
+  if (existing.result) return false;
+  const steps = ({ answers, game, result }: PlacementRecord) =>
+    answers.length + game.moves.length + (result ? 1 : 0);
+  return steps(fromFile) > steps(existing);
 }
 
 /** المباراة الموجودة ومعها أجوبة الملف الناقصة عنها. null إذا لا جديد، أو ليست المباراة نفسها. */

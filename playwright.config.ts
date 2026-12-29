@@ -29,6 +29,7 @@ const EVERYWHERE = [
   'training.spec.ts',
   'games.spec.ts',
   'rated.spec.ts',
+  'placement.spec.ts',
 ];
 
 export default defineConfig({

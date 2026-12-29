@@ -148,7 +148,7 @@ for (const [name, change] of [
 
 test.describe('ترقية قاعدة قبل الخطوة 4', () => {
   const games = [...manyGames(50), UNFINISHED];
-  test.use({ storageState: savedState({ ...QUICK, coachId: 'noura' }, games, [], 1) });
+  test.use({ storageState: savedState({ ...QUICK, coachId: 'noura' }, games, [], { version: 1 }) });
 
   test('50 مباراة وواحدة ناقصة تبقى كلها كما هي، والتحليل ينحفظ', async ({ page }) => {
     await openScreen(page, '/');
@@ -165,7 +165,7 @@ test.describe('ترقية قاعدة قبل الخطوة 4', () => {
       const databases = await indexedDB.databases();
       return databases.find(({ name }) => name === 'chess-coach')?.version;
     });
-    expect(version).toBe(2);
+    expect(version).toBe(3);
   });
 });
 
@@ -183,7 +183,14 @@ test.describe('النسخة الاحتياطية', () => {
     for await (const chunk of stream) chunks.push(chunk as Buffer);
     const backup = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     expect(backup.games).toEqual([WON]);
-    expect(Object.keys(backup).sort()).toEqual(['app', 'choices', 'games', 'savedAt', 'version']);
+    expect(Object.keys(backup).sort()).toEqual([
+      'app',
+      'choices',
+      'games',
+      'placements',
+      'savedAt',
+      'version',
+    ]);
     expect(JSON.stringify(backup)).not.toMatch(/analys|stockfish|"pv"/);
   });
 });

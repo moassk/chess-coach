@@ -10,6 +10,7 @@ import type { Route } from './routes';
 import { CoachesScreen } from './screens/CoachesScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { PlacementScreen } from './screens/placement/PlacementScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
@@ -25,6 +26,7 @@ const SCREENS: Record<Route, ReactNode> = {
   '/play/free': <QuietMatch key="free" mode="free" />,
   '/play/rated': <QuietMatch key="rated" mode="rated" />,
   '/play/training': <TrainingScreen />,
+  '/test': <PlacementScreen />,
   '/result': <ResultScreen />,
   '/review': <ReviewScreen />,
   '/games': <GamesScreen />,

@@ -30,6 +30,38 @@ export interface GameRecord {
   answers?: readonly ReviewAnswer[];
 }
 
+/** ما قاسه اختبار منتهٍ. */
+export interface PlacementResult {
+  finishedAt: string;
+  level: number;
+  margin: number;
+}
+
+/**
+ * اختبار «اعرف مستواي»، ناقص أو منتهٍ. كل جواب وكل نقلة تُحفظ فيه، فالخروج يحفظ المكان.
+ * مباراته القصيرة ليست من «مبارياتي»: تقف بعد 20 نقلة بلا نتيجة.
+ */
+export interface PlacementRecord {
+  id: string;
+  startedAt: string;
+  savedAt: string;
+  /** الرقم الذي اخترته لنفسك قبله */
+  chosen: number;
+  /** معرّفات المواقف في البنك، بترتيبها */
+  items: readonly string[];
+  /** أجوبتك بالترتيب نفسه. null: «ما أدري» */
+  answers: readonly (string | null)[];
+  game: {
+    coachId: CoachId;
+    strength: number;
+    playerColor: Color;
+    moves: readonly string[];
+    resigned: boolean;
+  };
+  /** null إلى أن ينتهي */
+  result: PlacementResult | null;
+}
+
 /**
  * تحليل مباراة منتهية، بمعرّفها. يُعاد حسابه إذا ضاع، فلا يدخل النسخة الاحتياطية.
  * نحفظ جواب المحرك فقط، والتصنيف والشرح يُحسبان منه كل مرة.

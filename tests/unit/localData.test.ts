@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Changes, Database, SavedData } from '../../src/data/database';
 import { LocalData } from '../../src/data/localData';
-import { DEFAULT_CHOICES, type Choices, type GameRecord } from '../../src/data/records';
+import {
+  DEFAULT_CHOICES,
+  type Choices,
+  type GameRecord,
+  type PlacementRecord,
+} from '../../src/data/records';
+import { placement } from '../placement';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -9,6 +15,7 @@ afterEach(() => void vi.useRealTimers());
 /** قاعدة في الذاكرة، تتعطل بأمر. */
 class FakeDatabase implements Database {
   games = new Map<string, GameRecord>();
+  placements = new Map<string, PlacementRecord>();
   choices: Partial<Choices> | null = null;
   broken = false;
   hangs = false;
@@ -21,15 +28,21 @@ class FakeDatabase implements Database {
     return result();
   }
   readAll = (): Promise<SavedData> =>
-    this.#work(() => ({ games: [...this.games.values()], choices: this.choices }));
-  write = ({ clear, games, choices }: Changes) =>
+    this.#work(() => ({
+      games: [...this.games.values()],
+      placements: [...this.placements.values()],
+      choices: this.choices,
+    }));
+  write = ({ clear, games, placements, choices }: Changes) =>
     this.#work(() => {
       this.writes += 1;
       if (clear) {
         this.games.clear();
+        this.placements.clear();
         this.choices = null;
       }
       for (const game of games) this.games.set(game.id, game);
+      for (const placement of placements) this.placements.set(placement.id, placement);
       if (choices) this.choices = choices;
     });
 }
@@ -60,6 +73,7 @@ describe('أول تشغيل والقراءة', () => {
     expect(data.snapshot).toEqual({
       choices: DEFAULT_CHOICES,
       games: [],
+      placements: [],
       unfinished: { free: null, training: null, rated: null },
       rating: { points: 700, ratedGames: 0, steps: new Map() },
       lastFinished: null,
@@ -110,6 +124,20 @@ describe('أول تشغيل والقراءة', () => {
     expect(again.data.snapshot.rating).toEqual(data.snapshot.rating);
     data.clear();
     expect(data.snapshot.rating).toMatchObject({ points: 700, ratedGames: 0 });
+  });
+
+  it('اختبار المستوى يُحفظ بعد كل خطوة ويرجع، والمسح يمسحه', async () => {
+    const { data, database } = await open();
+    data.savePlacement(placement({ answers: [] }));
+    data.savePlacement(placement());
+    await data.settled();
+    const again = await open(database);
+    expect(again.data.snapshot.placements).toEqual([placement()]);
+    expect(again.data.snapshot.rating.points).toBe(900);
+    again.data.clear();
+    await again.data.settled();
+    expect(database.placements.size).toBe(0);
+    expect(again.data.snapshot.rating.points).toBe(700);
   });
 
   it('سجل خربان لا يوقف التطبيق ولا يُحذف', async () => {

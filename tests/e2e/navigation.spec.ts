@@ -14,7 +14,7 @@ test('كل شاشة لعب لها عنوانها، و«خروج» يرجع لل�
     ['/play/free', 'لعب حر', SITE],
     ['/play/training', 'تدريب: حماية القطع', SITE],
     ['/play/rated', 'مصنفة', SITE],
-    ['/test', 'اختبار المستوى', DEV_SITE],
+    ['/test', 'اختبار المستوى', SITE],
   ] as const) {
     await openScreen(page, path, site);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);

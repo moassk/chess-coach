@@ -36,10 +36,10 @@ const GAME: GameRecord = {
 test.describe('أول تشغيل', () => {
   test.use({ storageState: savedState(null) });
 
-  test('أول دخول تظهر مرة وحدة، والاختبار ينتظر الخطوة 7', async ({ page }) => {
+  test('أول دخول تظهر مرة وحدة', async ({ page }) => {
     await openScreen(page, '/');
     await expect(page.getByRole('heading', { name: /العب شطرنج/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /اعرف مستواي/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /اعرف مستواي/ })).toBeEnabled();
     // إغلاقها بدون اختيار لا يُحسب دخولًا
     await page.reload();
     await page.getByRole('button', { name: /العب حر الآن/ }).click();

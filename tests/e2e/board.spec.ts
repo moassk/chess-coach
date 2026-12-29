@@ -1,4 +1,6 @@
-import { expect, test } from './fixtures';
+import bank from '../../src/coach/placement/bank.json' with { type: 'json' };
+import { placement } from '../placement';
+import { expect, savedState, test } from './fixtures';
 import { openScreen } from './inspect';
 import { DEV_SITE, SITE } from './urls';
 
@@ -6,8 +8,16 @@ const WITH_BOARD = [
   ['/play/free', SITE],
   ['/play/training', SITE],
   ['/dev/review', DEV_SITE],
-  ['/test', DEV_SITE],
+  ['/test', SITE],
 ] as const;
+
+/** أول موقف في الاختبار دوره للأبيض، فالرقعة غير مقلوبة. */
+const white = bank.find(({ fen }) => fen.split(' ')[1] === 'w');
+test.use({
+  storageState: savedState({ welcomed: true }, [], [], {
+    placements: [placement({ items: [white?.id ?? ''], answers: [] })],
+  }),
+});
 
 for (const [path, site] of WITH_BOARD) {
   test(`الرقعة في ${path}: ltr، وa1 أسفل اليسار وداكن`, async ({ page }) => {

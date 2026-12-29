@@ -4,6 +4,7 @@ import {
   type AnalysisRecord,
   type Choices,
   type GameRecord,
+  type PlacementRecord,
   type Settings,
 } from '../../src/data/records';
 import type { MaiaReply, MaiaRequest } from '../../src/engine/maia/protocol';
@@ -15,6 +16,8 @@ import { DEV_SITE, SITE } from './urls';
 export interface FakeOpponent {
   /** نقلاته بالترتيب، لكل المباريات في الصفحة */
   replies?: string[];
+  /** نقلته لكل موقف بـ FEN، ولا تُؤخذ من replies. يجاوب بها قياس القوة أيضًا */
+  replyTo?: Record<string, string>;
   /** كم مرة يفشل قبل أن يرد */
   failures?: number;
   /** كم مرة يسكت بدون رد */
@@ -84,7 +87,7 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
           failures -= 1;
           send({ type: 'failed', id: message.id, message: 'فشل مقصود' });
         } else {
-          const uci = replies.shift();
+          const uci = plan.replyTo?.[message.input.fen] ?? replies.shift();
           if (!uci) return;
           const value = { loss: 0, draw: 1, win: 0 };
           const result = { moves: [{ uci, probability: 1 }], value, milliseconds: 1 };
@@ -115,13 +118,13 @@ type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Se
 
 /**
  * ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB.
- * version: 1 قاعدة قبل الخطوة 4، بدون مخزن التحليلات.
+ * version: 1 قاعدة قبل الخطوة 4، بلا مخزن التحليلات. 2 قبل الخطوة 7، بلا مخزن الاختبارات.
  */
 export function savedState(
   choices: SavedChoices | null,
   games: GameRecord[] = [],
   analyses: AnalysisRecord[] = [],
-  version: 1 | 2 = 2,
+  { version = 3, placements = [] }: { version?: 1 | 2 | 3; placements?: PlacementRecord[] } = {},
 ) {
   const stores: object[] = [
     {
@@ -138,9 +141,13 @@ export function savedState(
       records: games.map((value) => ({ value })),
     },
   ];
-  if (version === 2) {
+  if (version >= 2) {
     const records = analyses.map((value) => ({ value }));
     stores.push({ name: 'analyses', autoIncrement: false, keyPath: 'id', indexes: [], records });
+  }
+  if (version >= 3) {
+    const records = placements.map((value) => ({ value }));
+    stores.push({ name: 'placements', autoIncrement: false, keyPath: 'id', indexes: [], records });
   }
   const indexedDB = [{ name: 'chess-coach', version, stores }];
   const origins = [SITE, DEV_SITE].map((site) => ({

@@ -19,9 +19,9 @@ export function BackupRows() {
   const [restored, setRestored] = useState({ text: 'اختر ملف محفوظ', failed: false });
 
   const download = async () => {
-    const { games, choices } = data.snapshot;
+    const { games, placements, choices } = data.snapshot;
     const now = new Date();
-    const text = writeBackup({ games: [...games], choices }, now);
+    const text = writeBackup({ games: [...games], placements: [...placements], choices }, now);
     if ((await saveFile(backupName(now), text)) === 'saved') {
       setSaved(`طلعت نسخة فيها ${gameCountText(games.length)}`);
     }

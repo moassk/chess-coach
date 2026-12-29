@@ -7,6 +7,13 @@ export const RATED_GAMES_TO_SETTLE = 10;
 export const LEAST_POINTS = 400;
 /** بلا اختبار ولا اختيار: «ما أعرف رقمي» */
 export const UNKNOWN_POINTS = 700;
+/** «كم تلعب شطرنج؟» قبل الاختبار */
+export const STARTING_CHOICES = [
+  { title: 'جديد', points: 600 },
+  { title: 'ألعب أحيانًا', points: 900 },
+  { title: 'ألعب كثير', points: 1200 },
+  { title: 'ما أعرف رقمي', points: UNKNOWN_POINTS },
+] as const;
 /** الاختبار يبعد عن اختيارك هذا أو أقل. قرار المستخدم. */
 export const TEST_REACH = 200;
 

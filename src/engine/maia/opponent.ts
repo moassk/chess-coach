@@ -2,6 +2,7 @@ import { ActiveTimer, withActiveLimit } from '../activeTimer';
 import type { MoveRequest, Opponent } from '../match';
 import { opponentElos, pickMove } from '../pick';
 import { Maia } from './client';
+import type { MaiaInput, MaiaResult } from './session';
 
 /** النقلة تأخذ أقل من 0.1 ثانية على الآيفون. 4 ثوان بدون رد تعني أن المحرك توقف. */
 const REPLY_LIMIT_MS = 4_000;
@@ -24,13 +25,18 @@ export class MaiaOpponent implements Opponent {
     await this.#engine();
   }
 
+  async choose({ fen, strength, playerPoints }: MoveRequest): Promise<string> {
+    const { moves } = await this.evaluate({ fen, ...opponentElos(strength, playerPoints) });
+    return pickMove(moves, this.#random);
+  }
+
   /** محاولة، وإذا فشلت يُعاد تشغيل المحرك وتُعاد مرة واحدة. بعدها يُترك القرار للاعب. */
-  async choose(request: MoveRequest): Promise<string> {
+  async evaluate(input: MaiaInput): Promise<MaiaResult> {
     try {
-      return await this.#evaluate(request);
+      return await this.#evaluate(input);
     } catch {
       this.close();
-      return this.#evaluate(request);
+      return this.#evaluate(input);
     }
   }
 
@@ -40,14 +46,9 @@ export class MaiaOpponent implements Opponent {
     this.#ready = null;
   }
 
-  async #evaluate({ fen, strength, playerPoints }: MoveRequest): Promise<string> {
+  async #evaluate(input: MaiaInput): Promise<MaiaResult> {
     const maia = await this.#engine();
-    const { moves } = await withActiveLimit(
-      maia.evaluate({ fen, ...opponentElos(strength, playerPoints) }),
-      REPLY_LIMIT_MS,
-      'المحرك لم يرد',
-    );
-    return pickMove(moves, this.#random);
+    return withActiveLimit(maia.evaluate(input), REPLY_LIMIT_MS, 'المحرك لم يرد');
   }
 
   #engine(): Promise<Maia> {

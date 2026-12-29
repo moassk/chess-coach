@@ -25,8 +25,11 @@ export function WelcomeScreen() {
         />
         <ChoiceButton
           title="اعرف مستواي"
-          note="10 دقائق، ويطلع لك نقاط وخطة"
-          disabled
+          note="10 دقائق، ويطلع لك نقاطك ومهاراتك"
+          onClick={() => {
+            navigate('/test');
+            data.changeChoices({ welcomed: true });
+          }}
         />
       </div>
     </main>

@@ -8,6 +8,7 @@ import { ChoiceButton, SmallButton } from '../components/Button';
 import { StrengthSlider } from '../components/StrengthSlider';
 import { SettingsButton } from '../components/TopBar';
 import { SaveWarning } from '../components/SaveWarning';
+import { TestRow } from './TestRow';
 import { useSavedData } from '../data';
 import { navigate } from '../router';
 import { useAppState } from '../state';
@@ -36,6 +37,7 @@ export function HomeScreen() {
         </div>
         {settle && <p>{settle}</p>}
       </header>
+      <TestRow />
       <section className="home-coach">
         <div className="coach-line">
           <Avatar coach={coach} size="medium" />

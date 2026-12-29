@@ -1,5 +1,12 @@
-import { ratingOf, startingRating, UNKNOWN_POINTS, type RatedResult, type Rating } from '../coach/rating';
-import type { GameRecord } from './records';
+import {
+  ratingOf,
+  startingPoints,
+  startingRating,
+  UNKNOWN_POINTS,
+  type RatedResult,
+  type Rating,
+} from '../coach/rating';
+import type { GameRecord, PlacementRecord } from './records';
 
 /** المصنفات المنتهية ونتيجة كل واحدة لك. الناقصة لا تُحسب إلى أن تنتهي. */
 function ratedResults(games: readonly GameRecord[]): RatedResult[] {
@@ -10,6 +17,37 @@ function ratedResults(games: readonly GameRecord[]): RatedResult[] {
   });
 }
 
-/** نقاط اللاعب من سجلاته. المصدر الوحيد لها في التطبيق. */
-export const playerRating = (games: readonly GameRecord[]): Rating =>
-  ratingOf(startingRating(UNKNOWN_POINTS, false), ratedResults(games));
+/** وقت بداية أول مصنفة. بعدها لا يغيّر الاختبار شيئًا في النقاط. */
+const firstRatedAt = (games: readonly GameRecord[]): string | null =>
+  games.reduce<string | null>(
+    (first, { mode, startedAt }) =>
+      mode === 'rated' && (first === null || startedAt < first) ? startedAt : first,
+    null,
+  );
+
+const firstBy = <T>(items: readonly T[], time: (item: T) => string | undefined, until: string | null) =>
+  items
+    .flatMap((item) => ({ item, at: time(item) ?? '' }))
+    .filter(({ at }) => at !== '' && (until === null || at <= until))
+    .sort((a, b) => a.at.localeCompare(b.at))[0]?.item;
+
+/** الاختبار الذي حدد رقم البداية: أول اختبار انتهى قبل أول مصنفة. ما بعده يقارنك بنفسك فقط. */
+export const startingTest = (
+  games: readonly GameRecord[],
+  placements: readonly PlacementRecord[],
+): PlacementRecord | null =>
+  firstBy(placements, ({ result }) => result?.finishedAt, firstRatedAt(games)) ?? null;
+
+/**
+ * نقاط اللاعب من سجلاته. المصدر الوحيد لها في التطبيق.
+ * من اختار رقمه وترك الاختبار ناقصًا يبدأ من اختياره.
+ */
+export function playerRating(
+  games: readonly GameRecord[],
+  placements: readonly PlacementRecord[],
+): Rating {
+  const test = startingTest(games, placements);
+  const begun = test ?? firstBy(placements, ({ startedAt }) => startedAt, firstRatedAt(games));
+  const start = startingPoints(begun?.chosen ?? UNKNOWN_POINTS, test?.result ?? null);
+  return ratingOf(startingRating(start, test !== null), ratedResults(games));
+}

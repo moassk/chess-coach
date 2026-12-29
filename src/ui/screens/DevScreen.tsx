@@ -11,6 +11,7 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
       ['تدريب', '/play/training'],
       ['لعب حر', '/play/free'],
       ['مصنفة', '/play/rated'],
+      ['اختبار المستوى', '/test'],
       ['نهاية آخر مباراة', '/result'],
       ['مناقشة آخر مباراة', '/review'],
       ['مبارياتي', '/games'],
@@ -23,7 +24,6 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
     title: 'شاشات ببيانات تجريبية',
     items: [
       ['نهاية مباراة المثال', '/dev/result'],
-      ['اختبار المستوى', '/test'],
     ],
   },
   {

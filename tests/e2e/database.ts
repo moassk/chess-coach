@@ -1,19 +1,23 @@
 import type { Page } from '@playwright/test';
-import type { GameRecord } from '../../src/data/records';
+import type { GameRecord, PlacementRecord } from '../../src/data/records';
 
 /** ما هو مكتوب فعلًا في القاعدة، بدون المرور على التطبيق. */
-export const readDatabase = (page: Page): Promise<GameRecord[]> =>
-  page.evaluate(async () => {
+const readStore = (page: Page, name: string): Promise<unknown[]> =>
+  page.evaluate(async (store) => {
     const connection = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('chess-coach');
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const games = await new Promise<unknown[]>((resolve, reject) => {
-      const request = connection.transaction('games').objectStore('games').getAll();
+    const all = await new Promise<unknown[]>((resolve, reject) => {
+      const request = connection.transaction(store).objectStore(store).getAll();
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
     connection.close();
-    return games as GameRecord[];
-  });
+    return all;
+  }, name);
+
+export const readDatabase = async (page: Page) => (await readStore(page, 'games')) as GameRecord[];
+export const readPlacements = async (page: Page) =>
+  (await readStore(page, 'placements')) as PlacementRecord[];

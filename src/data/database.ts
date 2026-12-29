@@ -1,8 +1,9 @@
 import { withActiveLimit } from '../engine/activeTimer';
-import type { AnalysisRecord, Choices, GameRecord } from './records';
+import type { AnalysisRecord, Choices, GameRecord, PlacementRecord } from './records';
 
 export interface SavedData {
   games: GameRecord[];
+  placements: PlacementRecord[];
   /** null في أول تشغيل */
   choices: Partial<Choices> | null;
 }
@@ -11,6 +12,7 @@ export interface Changes {
   /** يمسح كل شيء قبل الكتابة: «امسح التقدم» */
   clear: boolean;
   games: readonly GameRecord[];
+  placements: readonly PlacementRecord[];
   /** null إذا ما تغيّرت */
   choices: Choices | null;
 }
@@ -29,11 +31,12 @@ export interface AnalysisDatabase {
 }
 
 const NAME = 'chess-coach';
-/** 1: المباريات والاختيارات. 2: التحليلات */
-const VERSION = 2;
+/** 1: المباريات والاختيارات. 2: التحليلات. 3: اختبارات المستوى */
+const VERSION = 3;
 const GAMES = 'games';
 const CHOICES = 'choices';
 const ANALYSES = 'analyses';
+const PLACEMENTS = 'placements';
 const CHOICES_KEY = 'device';
 /** iOS قد يعلّق القاعدة بدون خطأ، فنعتبرها فشلت */
 const REPLY_LIMIT_MS = 4_000;
@@ -55,28 +58,32 @@ export class BrowserDatabase implements Database, AnalysisDatabase {
   #connection: Promise<IDBDatabase> | null = null;
 
   async readAll(): Promise<SavedData> {
-    return this.#run('readonly', [GAMES, CHOICES], async (transaction) => {
-      const [games, choices] = await Promise.all([
+    return this.#run('readonly', [GAMES, PLACEMENTS, CHOICES], async (transaction) => {
+      const [games, placements, choices] = await Promise.all([
         asPromise(transaction.objectStore(GAMES).getAll() as IDBRequest<GameRecord[]>),
+        asPromise(transaction.objectStore(PLACEMENTS).getAll() as IDBRequest<PlacementRecord[]>),
         asPromise(
           transaction.objectStore(CHOICES).get(CHOICES_KEY) as IDBRequest<Choices | undefined>,
         ),
       ]);
-      return { games, choices: choices ?? null };
+      return { games, placements, choices: choices ?? null };
     });
   }
 
-  async write({ clear, games, choices }: Changes): Promise<void> {
-    const stores = clear ? [GAMES, CHOICES, ANALYSES] : [GAMES, CHOICES];
+  async write({ clear, games, placements, choices }: Changes): Promise<void> {
+    const stores = [GAMES, PLACEMENTS, CHOICES, ...(clear ? [ANALYSES] : [])];
     await this.#run('readwrite', stores, (transaction) => {
       const gameStore = transaction.objectStore(GAMES);
+      const placementStore = transaction.objectStore(PLACEMENTS);
       const choiceStore = transaction.objectStore(CHOICES);
       if (clear) {
         gameStore.clear();
+        placementStore.clear();
         choiceStore.clear();
         transaction.objectStore(ANALYSES).clear();
       }
       for (const game of games) gameStore.put(game);
+      for (const placement of placements) placementStore.put(placement);
       if (choices) choiceStore.put(choices, CHOICES_KEY);
       // يثبّتها الآن بدون انتظار الصفحة، فإغلاقها بعد لحظة لا يلغيها
       transaction.commit?.();
@@ -133,6 +140,7 @@ export class BrowserDatabase implements Database, AnalysisDatabase {
           request.result.createObjectStore(CHOICES);
         }
         if (oldVersion < 2) request.result.createObjectStore(ANALYSES, { keyPath: 'id' });
+        if (oldVersion < 3) request.result.createObjectStore(PLACEMENTS, { keyPath: 'id' });
       };
       request.onsuccess = () => {
         const connection = request.result;

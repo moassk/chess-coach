@@ -1,0 +1,289 @@
+.placement-count {
+  width: calc(56 * var(--u));
+  font-size: calc(14 * var(--u));
+  color: var(--text-muted);
+  text-align: left;
+}
+
+/* الموقف: شاشة رقعة، لا تتمرر */
+.placement .board {
+  flex: none;
+}
+
+.placement-progress {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: calc(5 * var(--u));
+  padding: calc(4 * var(--u)) var(--page-x) 0;
+}
+
+.placement-progress > div {
+  height: calc(6 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: var(--surface-2);
+}
+
+.placement-progress > .is-done {
+  background: var(--accent);
+}
+
+.placement-question {
+  padding: calc(20 * var(--u)) var(--page-x) calc(18 * var(--u));
+}
+
+.placement-question h2 {
+  font-size: calc(22 * var(--u));
+  line-height: 1.45;
+  font-weight: 700;
+}
+
+.placement-question p {
+  margin-top: calc(6 * var(--u));
+  font-size: calc(16 * var(--u));
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* الجملة أو التأكيد: ارتفاع واحد، فلا تتحرك الرقعة ولا «ما أدري» */
+.placement-slot {
+  display: grid;
+  align-items: center;
+  min-height: calc(76 * var(--u));
+  padding: calc(8 * var(--u)) var(--page-x);
+}
+
+.placement-note {
+  font-size: calc(15 * var(--u));
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.placement-actions {
+  display: grid;
+}
+
+.placement-skip {
+  font-size: calc(17 * var(--u));
+}
+
+/* البداية */
+.placement-start {
+  --page-bottom: max(24px, var(--safe-bottom));
+}
+
+.placement-choices {
+  padding-inline: var(--page-x);
+}
+
+.placement-rating {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.placement-rating label {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.placement-rating input {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  padding-inline: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  direction: ltr;
+  text-align: center;
+}
+
+.placement-rating .button {
+  min-height: 48px;
+  padding-inline: 20px;
+}
+
+.placement-rating p {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.placement-rating .is-refused {
+  color: var(--danger-text);
+}
+
+/* النتيجة */
+.placement-result {
+  --page-bottom: max(24px, var(--safe-bottom));
+}
+
+.placement-points {
+  padding: 28px var(--page-x) 20px;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.placement-points h2 {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.placement-points .home-points {
+  color: var(--text);
+}
+
+.placement-points .placement-estimate {
+  margin-top: 12px;
+  font-size: 18px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.placement-skills {
+  display: grid;
+  gap: 14px;
+  margin: 0 var(--page-x);
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--surface);
+  font-size: 15px;
+  list-style: none;
+}
+
+.placement-skills li {
+  display: flex;
+  justify-content: space-between;
+}
+
+.placement-skills li > :last-child {
+  color: var(--text-muted);
+}
+
+.placement-result-actions {
+  display: grid;
+  gap: 10px;
+  padding: 20px var(--page-x) 0;
+}
+
+/* المراجعة */
+.placement-verdict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: calc(12 * var(--u));
+  min-height: calc(150 * var(--u));
+  padding: calc(8 * var(--u)) var(--page-x) calc(14 * var(--u));
+}
+
+.placement-verdict h2 {
+  font-size: calc(20 * var(--u));
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.placement-verdict p {
+  font-size: calc(16 * var(--u));
+  line-height: 1.5;
+}
+
+.placement-verdict--right {
+  color: var(--move-best);
+}
+
+.placement-verdict--wrong {
+  color: var(--move-mistake);
+}
+
+.placement-review-actions {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: calc(10 * var(--u));
+}
+
+/* آيفون داخل Safari: الرقعة بعرض الشاشة، والسطر الثانوي يختفي */
+@container fit (height < calc(min(100vw, 480px) + 345px)) {
+  .placement-progress {
+    padding-top: 0;
+  }
+
+  .placement-question {
+    padding-block: 8px;
+  }
+
+  .placement-question h2 {
+    font-size: 20px;
+    line-height: 1.35;
+  }
+
+  .placement-question p {
+    display: none;
+  }
+
+  .placement-slot {
+    min-height: 60px;
+    padding-block: 4px;
+  }
+
+  .placement-note {
+    font-size: 14px;
+    line-height: 1.45;
+  }
+
+  .placement-verdict {
+    min-height: 128px;
+    padding-block: 0 6px;
+  }
+
+  .placement-verdict p {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+}
+
+@media (min-width: 1000px) {
+  .fit-body.placement {
+    grid-template:
+      'top top' auto
+      'head board' auto
+      'slot board' auto
+      'warning board' auto
+      'actions board' auto
+      '. board' 1fr / minmax(0, 1fr) var(--desktop-board);
+    row-gap: calc(8 * var(--u));
+  }
+
+  /* على حواف اللوحة والرقعة */
+  .placement .topbar {
+    padding-inline: 0;
+  }
+
+  .placement-head,
+  .placement-verdict {
+    grid-area: head;
+    padding-inline: 0;
+  }
+
+  .placement-head .placement-progress,
+  .placement-head .placement-question,
+  .placement-slot {
+    padding-inline: 0;
+  }
+
+  .placement-slot {
+    grid-area: slot;
+  }
+
+  .placement .save-warning {
+    grid-area: warning;
+  }
+}

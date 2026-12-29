@@ -58,6 +58,8 @@ test.describe('أول دخول', () => {
   test('يعد بالتحليل', async ({ page }) => {
     await openScreen(page, '/');
     await expect(page.getByText('بدون اختبار، وبعدها تحليل كامل')).toBeVisible();
+    // الخطة خطوة 8، فلا يعد بها
+    await expect(page.getByText('10 دقائق، ويطلع لك نقاطك ومهاراتك')).toBeVisible();
   });
 });
 
