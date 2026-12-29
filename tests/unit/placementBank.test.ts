@@ -63,6 +63,46 @@ describe('بنك المواقف', () => {
   });
 });
 
+describe('الجواب ياخذ قطعة بلا مقابل: يُذكر الأكل أولًا', () => {
+  const texts = (id: string, solved: boolean) => {
+    const item = ITEMS.find((one) => one.id === id);
+    if (!item) throw new Error(id);
+    return explainItem(item, solved ? answerOf(item) : null, null).at(-1)?.text;
+  };
+
+  it.each([
+    // وزير ياخذ الوزير الذي يهدد بالمات. الأبيض ثم الأسود
+    ['1400-1200-48-38', 'أخذت وزيري على h3 بلا مقابل، ووقفت كش المات اللي كنت أهدد فيه.', 'الأفضل كان الوزير إلى h3: ياخذ وزيري على h3 بلا مقابل، ويوقف كش المات.'],
+    ['800-600-109-57', 'أخذت وزيري على g7 بلا مقابل، ووقفت كش المات اللي كنت أهدد فيه.', 'الأفضل كان الوزير إلى g7: ياخذ وزيري على g7 بلا مقابل، ويوقف كش المات.'],
+    // يخسر القلعة بعده، والحساب له
+    ['800-600-149-50', 'أخذت وزيري على e5، وتكسب في التبادل، ووقفت كش المات اللي كنت أهدد فيه.', 'الأفضل كان القلعة إلى e5: تاخذ وزيري على e5، وتكسب في التبادل، وتوقف كش المات.'],
+    ['1400-1200-11-49', 'أخذت وزيري على e2، وتكسب في التبادل، وأنقذت وزيرك على h1 من التهديد.', 'الأفضل كان القلعة إلى e2: تاخذ وزيري على e2، وتكسب في التبادل، وتنقذ وزيرك على h1 من التهديد.'],
+    // تبادل وزيرين متكافئ، وأكل بيدق: كما كانت
+    ['1400-1200-122-48', 'وقفت كش المات اللي كنت أهدد فيه.', 'الأفضل كان الوزير إلى d5: يوقف كش المات.'],
+    ['1200-1000-198-28', 'وقفت كش المات اللي كنت أهدد فيه.', 'الأفضل كان القلعة إلى e4: توقف كش المات.'],
+  ])('%s', (id, praised, best) => {
+    expect(texts(id, true)).toBe(praised);
+    expect(texts(id, false)).toBe(best);
+  });
+
+  it('كل جواب في البنك ياخذ قطعة بلا أي رد: الجملة تقول «بلا مقابل» أول شيء', () => {
+    let taken = 0;
+    for (const item of ITEMS) {
+      const [from, to] = [answerOf(item).slice(0, 2), answerOf(item).slice(2, 4)];
+      const before = new Game([], item.fen).position;
+      const target = new Scene(item.fen).captured(answerOf(item));
+      const after = new Game([answerOf(item)], item.fen).position;
+      const isFree = !after.legal.some(({ uci }) => uci.slice(2, 4) === to);
+      if (!target || target.kind === 'p' || !isFree) continue;
+      taken += 1;
+      expect(before.legal.some(({ uci }) => uci.startsWith(from))).toBe(true);
+      expect(texts(item.id, true), item.id).toMatch(new RegExp(`^أخذت \\S+ على ${target.square} بلا مقابل`));
+      expect(texts(item.id, false), item.id).toMatch(new RegExp(`: [يت]اخذ \\S+ على ${target.square} بلا مقابل`));
+    }
+    expect(taken).toBeGreaterThanOrEqual(12);
+  });
+});
+
 describe('مواقف اختبار واحد', () => {
   const random = () => seededRandom(5);
 

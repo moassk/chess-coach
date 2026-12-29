@@ -120,6 +120,13 @@ export function pointsChangeText({ before, after, n }: RatingStep, isLast: boole
   return `نقاطك ${isLast ? '' : 'بعدها '}${pointsText(after, n)}، ${verb}`;
 }
 
+/** سطر صغير تحته في أول 10: أول خسارة تنقص أكثر من 100، فيعرف اللاعب السبب. null بعدها. */
+export function unsettledText({ n }: RatingStep): string | null {
+  return n > RATED_GAMES_TO_SETTLE
+    ? null
+    : `أول ${gameCountText(RATED_GAMES_TO_SETTLE)} رقمك يتحرك كثير`;
+}
+
 /** «باقي 3 مباريات ويثبت رقمك». null إذا ثبت. */
 export function settleText(ratedGames: number): string | null {
   const left = ratedGamesLeft(ratedGames);

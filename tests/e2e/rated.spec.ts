@@ -60,6 +60,7 @@ test.describe('أول مصنفة', () => {
     await button(page, 'شوف النتيجة').click();
     const line = page.locator('.result-points');
     await expect(line).toHaveText(/^نقاطك \d+؟، نقصت \d+$/);
+    await expect(page.getByText('أول 10 مباريات رقمك يتحرك كثير')).toBeVisible();
     await page.screenshot({ path: `screenshots/${info.project.name}/rated-result.png` });
     const after = (await line.textContent())?.match(/\d+/)?.[0];
 
@@ -106,6 +107,29 @@ test.describe('مصنفة ناقصة', () => {
     await expect(page.locator('.board')).toHaveAttribute('data-fen', /^r1bqkbnr\//);
     const games = await readDatabase(page);
     expect(games.filter(({ mode }) => mode === 'rated')).toHaveLength(2);
+  });
+});
+
+test.describe('سطر «أول 10 مباريات» تحت النقاط', () => {
+  const games = rated(11);
+  // أطول عنوان، والمباراة نفسها مع جدولها ودرسها
+  if (games[0]) games[0] = { ...games[0], outcome: { winner: null, reason: 'fifty-moves' } };
+  const [first, tenth, eleventh] = [games[0], games[9], games[10]];
+  test.use({ storageState: savedState(QUICK, games, analysesOf([games[0], games[10]].filter((one) => !!one))) });
+
+  test('من الأولى إلى العاشرة فقط، والنتيجة كاملة بلا تمرير', async ({ page }) => {
+    const note = page.getByText('أول 10 مباريات رقمك يتحرك كثير');
+    for (const [game, shown] of [[first, 1], [tenth, 1], [eleventh, 0]] as const) {
+      await openScreen(page, `/result?game=${game?.id}`);
+      await expect(page.locator('.result-points')).toBeVisible();
+      await expect(note).toHaveCount(shown);
+      if (game !== tenth) await expect(page.locator('.result-lesson')).toBeVisible();
+      expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      );
+      expect(over).toBeLessThanOrEqual(0);
+    }
   });
 });
 

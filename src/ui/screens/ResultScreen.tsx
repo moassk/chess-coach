@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { COACHES, TRAINING_COACH } from '../../coach/coaches';
 import { moveCountText, outcomeText } from '../../coach/outcome';
-import { pointsChangeText } from '../../coach/rating';
+import { pointsChangeText, unsettledText } from '../../coach/rating';
 import { MODES } from '../../data/modes';
 import type { GameRecord } from '../../data/records';
 import { Game } from '../../engine/game';
@@ -49,6 +49,7 @@ function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
       title={title}
       note={`${moveCountText(moves.length)}، ${mode}`}
       points={step && pointsChangeText(step, step.n === rating.ratedGames)}
+      unsettled={step && unsettledText(step)}
       pgn={toPgn({
         event: mode,
         date: new Date(game.startedAt),

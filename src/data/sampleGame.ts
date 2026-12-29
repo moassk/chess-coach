@@ -35,6 +35,7 @@ const mine = sampleGame.moves.flatMap((move, ply): ReviewedMove[] => {
         ? { kind: 'missed-attack', text: moment.text, focus: moment.focus ?? [] }
         : null,
       alsoGood: null,
+      allowsMate: false,
     },
   ];
 });

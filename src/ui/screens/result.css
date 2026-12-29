@@ -34,16 +34,6 @@
   color: var(--text-muted);
 }
 
-/* سطر النقاط يأخذ ارتفاعه من الصفوف العشرة */
-.result--rated {
-  --result-rest: 528px;
-}
-
-.result-header .result-points {
-  font-weight: 600;
-  color: var(--text);
-}
-
 .result-copy {
   min-width: calc(103 * var(--u));
 }
@@ -222,8 +212,9 @@
 @media (min-width: 1000px) {
   .result {
     --page-top: calc(32 * var(--u));
-    /* 39 كما في الصورة، وتصغر مع الرقعة في النافذة الأقصر من 800 */
-    --result-row: clamp(24px, (100dvh - 410 * var(--u)) / 10, 39 * var(--u));
+    /* 39 كما في الصورة، وتصغر مع الرقعة في النافذة الأقصر من 800، ومع سطري النقاط */
+    --result-rest: calc(410 * var(--u));
+    --result-row: clamp(24px, (100dvh - var(--result-rest)) / 10, 39 * var(--u));
     display: grid;
     grid-template:
       'header board' auto

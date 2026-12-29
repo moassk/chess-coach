@@ -5,7 +5,7 @@ import { abuSalehSays } from '../abuSaleh';
 import { findMistake } from '../explain';
 import { describeMove } from '../moves';
 import { mine, yours, by } from '../pieceText';
-import type { MoveBenefit } from '../talk/benefit';
+import { moveBenefits, winsPiece, type MoveBenefit } from '../talk/benefit';
 import { say, type Say } from '../talk/game';
 import { benefitPhrase, praise } from '../talk/words';
 import { mateThreats, threatenedPieces } from '../threats';
@@ -43,6 +43,13 @@ function situation({ fen }: PlacementItem): Say | null {
   );
 }
 
+/** الجواب ياخذ قطعة بلا مقابل أو يكسب في التبادل، وفائدة الموقف شيء ثانٍ: يُذكر الأكل أولًا. */
+function winsFirst({ fen, lines }: PlacementItem, benefit: MoveBenefit): MoveBenefit | null {
+  if (benefit.kind === 'takes') return null;
+  return moveBenefits(new Scene(fen), answerOf({ lines }), lines[0] ?? null).find(winsPiece) ?? null;
+}
+
+
 /** إذا كانت الجملة الأولى قالت إن القطعة نفسها مهددة، لا نعيدها: يكفي أنها نجت. */
 function praiseFor({ fen, lines }: PlacementItem, benefit: MoveBenefit, mover: ScenePiece): string {
   const position = new Scene(fen);
@@ -52,6 +59,15 @@ function praiseFor({ fen, lines }: PlacementItem, benefit: MoveBenefit, mover: S
     if (from === threat.piece.square) return by(threat.piece, 'ونقلتك أنقذته.', 'ونقلتك أنقذتها.');
   }
   return praise(benefit, mover, 0);
+}
+
+/** «أخذت وزيري على h4 بلا مقابل، ووقفت كش المات.» */
+function praiseBoth(wins: MoveBenefit, benefit: MoveBenefit, mover: ScenePiece): string {
+  const well =
+    benefit.kind === 'saves'
+      ? `أنقذت ${yours(benefit.piece)} من التهديد.`
+      : praise(benefit, mover, 0);
+  return `${praise(wins, mover, 0).replace(/\.$/, '')}، و${well}`;
 }
 
 /** سبب ضعف جوابك إذا ثبت. after: تحليل الموقف بعده. */
@@ -74,14 +90,17 @@ export function explainItem(
   const benefit = answerBenefit(item.skill, item.fen, item.lines);
   if (!mover || !benefit) throw new Error(`موقف بلا شرح: ${item.id}`);
   const before = situation(item);
+  const wins = winsFirst(item, benefit);
   if (answer === best) {
-    return [...(before ? [before] : []), say(praiseFor(item, benefit, mover), [mover.square])];
+    const well = wins ? praiseBoth(wins, benefit, mover) : praiseFor(item, benefit, mover);
+    return [...(before ? [before] : []), say(well, [mover.square])];
   }
   const wrong = answer !== null && after ? whyWrong(item, answer, after) : null;
   const move = describeMove(sanOf(item.fen, best));
+  const why = [wins, benefit].flatMap((one) => (one ? [benefitPhrase(one, mover)] : [])).join('، و');
   return [
     ...(before ? [before] : []),
     ...(wrong ? [wrong] : []),
-    say(`الأفضل كان ${move}: ${benefitPhrase(benefit, mover)}.`),
+    say(`الأفضل كان ${move}: ${why}.`),
   ];
 }

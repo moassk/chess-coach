@@ -4,6 +4,7 @@ import { isMistake, lessonOf, MOMENTS, reviewGame, type ReviewedMove } from '../
 import type { MoveLabel } from '../../src/coach/moves';
 import { momentsText } from '../../src/coach/review';
 import { PIECE_VALUES } from '../../src/engine/scene';
+import type { PositionLines } from '../../src/engine/stockfish/lines';
 import { analyzeGame } from '../engine/stockfish';
 import { DRAWN, linesOf, LOST, USER_C, WON } from '../games';
 
@@ -89,27 +90,72 @@ describe('المات الفائت والجمود، من مباراة المست�
 });
 
 describe('درسك', () => {
-  const move = (label: MoveLabel, kind: ReasonKind | null, loss = 12) =>
-    ({ label, loss, explanation: kind && ({ kind, text: '', focus: [] } as Explanation) }) as ReviewedMove;
+  const move = (label: MoveLabel, kind: ReasonKind | 'reply' | null, loss = 12, allowsMate = false) =>
+    ({
+      label,
+      loss,
+      allowsMate,
+      explanation: kind && ({ kind, text: '', focus: [] } as Explanation),
+    }) as ReviewedMove;
+  const GENERAL = 'أكبر أخطائك ما لها سبب واحد أكيد. قبل كل نقلة، شوف كل كش وكل أكل.';
 
-  it('أكثر سبب تكرر، وعند التساوي الأكثر خسارة', () => {
+  it('السبب الذي خسّرك أكثر في المجموع، لا الذي تكرر أكثر', () => {
     expect(
       lessonOf([
         move('mistake', 'hung-piece'),
         move('blunder', 'missed-mate', 50),
         move('weak', 'hung-piece', 6),
       ]),
-    ).toMatch(/^تركت قطعة بلا حماية مرتين\./);
-    expect(lessonOf([move('weak', 'hung-piece', 6), move('blunder', 'missed-mate', 50)])).toMatch(
-      /^فاتك كش مات مرة\./,
+    ).toMatch(/^فاتك كش مات مرة\./);
+    // المجموع لا أكبر واحدة: 18 + 18 أكثر من 30
+    const twice = [move('mistake', 'hung-piece', 18), move('mistake', 'hung-piece', 18)];
+    expect(lessonOf([move('blunder', 'missed-mate', 30), ...twice])).toMatch(
+      /^تركت قطعة بلا حماية مرتين\./,
     );
     const five = Array.from({ length: 5 }, () => move('mistake', 'missed-capture'));
     expect(lessonOf(five)).toMatch(/^فاتك أكل مجاني 5 مرات\./);
   });
 
-  it('بدون سبب مثبت لا درس', () => {
+  it('الجمود يسبق غيره مهما خسر', () => {
+    expect(lessonOf([move('blunder', 'hung-piece', 90), move('blunder', 'stalemated', 40)])).toBe(
+      'قبل كل نقلة، تأكد إن ملكه يقدر يتحرك أو إنه في كش.',
+    );
+  });
+
+  it('مع خطأ كبير أو سماح بكش مات البيدق ليس الدرس: سببه المثبت، وإلا درس عام', () => {
+    const pawns = [move('mistake', 'lost-pawn', 19), move('weak', 'missed-pawn', 8)];
+    expect(lessonOf(pawns)).toMatch(/^خسرت بيدق مرة\./);
+    // بلاغ المستخدم: خسارة وفيها خطآن كبيران بلا سبب، والدرس كان «خسرت بيدق مرة»
+    expect(lessonOf([...pawns, move('blunder', 'reply', 40), move('blunder', null, 30)])).toBe(GENERAL);
+    expect(lessonOf([...pawns, move('good', null, 2, true)])).toBe(GENERAL);
+    // البيدق نفسه هو الخطأ الكبير: جزء من السبب لا كله، فلا يصير الدرس
+    expect(lessonOf([move('blunder', 'lost-pawn', 25)])).toBe(GENERAL);
+    expect(lessonOf([...pawns, move('blunder', 'allowed-mate', 45)])).toMatch(/^سمحت لخصمك بكش مات مرة\./);
+    expect(lessonOf([...pawns, move('blunder', 'reply', 40), move('weak', 'hung-piece', 6)])).toMatch(
+      /^تركت قطعة بلا حماية مرة\./,
+    );
+  });
+
+  it('سماح بكش مات يُعرف من المحرك، ولو لم تنقص الفرصة. ولا يُحسب إذا كان المات قادمًا مهما لعبت', () => {
+    // الأبيض خسران، ثم 2.g4 تسمح بالمات والأفضل يمنعه
+    const moves = ['f2f3', 'e7e5', 'g2g4'];
+    const linesWith = (best: PositionLines[number]['score']): PositionLines[] => [
+      [{ score: { cp: 0 }, pv: ['f2f3'] }],
+      [{ score: { cp: 1500 }, pv: ['e7e5'] }],
+      [{ score: best, pv: ['e2e3'] }],
+      [{ score: { mate: 1 }, pv: ['d8h4'] }],
+    ];
+    const last = (best: PositionLines[number]['score']) =>
+      reviewGame(moves, linesWith(best), 'w').mine.at(-1);
+    expect(last({ cp: -1500 })).toMatchObject({ label: 'good', allowsMate: true });
+    expect(last({ mate: -3 })).toMatchObject({ allowsMate: false });
+  });
+
+  it('لا خطأ كبير ولا سبب مثبت: لا درس', () => {
     expect(lessonOf([])).toBeNull();
-    expect(lessonOf([move('blunder', null, 60), move('mistake', null)])).toBeNull();
+    expect(lessonOf([move('weak', null, 6), move('mistake', null)])).toBeNull();
+    // والخطأ الكبير بلا سبب له درس عام
+    expect(lessonOf([move('blunder', null, 60), move('mistake', null)])).toBe(GENERAL);
     expect(review(DRAWN).lesson).toBe(lessonOf(review(DRAWN).mine));
   });
 });

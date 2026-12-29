@@ -13,6 +13,8 @@ export interface ReviewedMove extends LabeledMove {
   fenBefore: string;
   /** نقلة ثانية قريبة من الأفضل، تُقبل في «جرّبها بنفسك» */
   alsoGood: string | null;
+  /** بعدها عند خصمك كش مات، والأفضل ما يسمح به. ولو لم ينقص فرصتك */
+  allowsMate: boolean;
 }
 
 export interface GameReview {
@@ -23,7 +25,7 @@ export interface GameReview {
   /** أهم اللحظات بترتيب المباراة. 5 أو أقل */
   moments: ReviewedMove[];
   summary: Record<Side, SideSummary>;
-  /** null إذا لم يثبت سبب لأي خطأ */
+  /** null إذا لا يوجد خطأ كبير، ولم يثبت سبب لأي خطأ */
   lesson: string | null;
 }
 
@@ -33,6 +35,10 @@ export interface RealReview extends GameReview {
 }
 
 export const MOMENTS = 5;
+
+/** صاحب الدور عنده كش مات قادم، أو قادم عليه. */
+const isMating = ([best]: PositionLines) => !!best && 'mate' in best.score && best.score.mate > 0;
+const isMated = ([best]: PositionLines) => !!best && 'mate' in best.score && best.score.mate < 0;
 
 const MISTAKES = new Set(['weak', 'miss', 'mistake', 'blunder']);
 export const isMistake = ({ label }: LabeledMove): boolean => MISTAKES.has(label);
@@ -81,16 +87,26 @@ const LESSONS: Record<ReasonKind, [lesson: (times: string) => string, habit: str
 };
 
 export interface Lesson {
-  kind: ReasonKind;
+  /** general: أكبر الأخطاء بلا سبب مثبت، فلا ندّعي لها سببًا */
+  kind: ReasonKind | 'general';
   /** فاضي للجمود: نتيجته تكفي */
   lesson: string;
   habit: string;
 }
 
+const GENERAL: Lesson = {
+  kind: 'general',
+  lesson: 'أكبر أخطائك ما لها سبب واحد أكيد.',
+  habit: 'قبل كل نقلة، شوف كل كش وكل أكل.',
+};
+
 /** أسباب البيدق آخرًا، حتى لو تكررت: القطعة أهم. */
 const isSmall = (kind: ReasonKind) => kind === 'lost-pawn' || kind === 'missed-pawn';
 
-/** أكثر سبب مثبت تكرر في أخطاء اللاعب. إذا تساوى سببان، فالأكثر خسارة. والجمود أولًا: ضيّع الفوز كله. */
+/**
+ * السبب المثبت الذي خسّرك أكثر في المباراة كلها، لا الذي تكرر أكثر. والجمود أولًا: ضيّع الفوز كله.
+ * مع خطأ كبير أو سماح بكش مات لا يكون البيدق هو الدرس: إذا لم يثبت سبب أكبر منه، فدرس عام.
+ */
 export function findLesson(mine: readonly ReviewedMove[]): Lesson | null {
   const totals = new Map<ReasonKind, { times: number; loss: number }>();
   for (const move of mine.filter(isMistake)) {
@@ -104,9 +120,11 @@ export function findLesson(mine: readonly ReviewedMove[]): Lesson | null {
     ([a, one], [b, two]) =>
       Number(b === 'stalemated') - Number(a === 'stalemated') ||
       Number(isSmall(a)) - Number(isSmall(b)) ||
-      two.times - one.times ||
-      two.loss - one.loss,
+      two.loss - one.loss ||
+      two.times - one.times,
   );
+  const isSerious = mine.some(({ label, allowsMate }) => label === 'blunder' || allowsMate);
+  if (isSerious && (!most || isSmall(most[0]))) return GENERAL;
   if (!most) return null;
   const [kind, { times }] = most;
   const [lesson, habit] = LESSONS[kind];
@@ -146,6 +164,7 @@ export function reviewGame(
         fenBefore,
         explanation,
         alsoGood: second && gap !== null && gap < LIMITS.weak ? (second.pv[0] ?? null) : null,
+        allowsMate: isMating(after) && !isMated(before),
       },
     ];
   });

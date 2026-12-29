@@ -30,6 +30,10 @@ export type MoveBenefit =
   | { kind: 'protects'; piece: ScenePiece }
   | { kind: 'more-moves'; before: number; after: number };
 
+/** ياخذ قطعة ويكسب. أوضح من «وقفت المات» و«أنقذت قطعتك»، ولو أخذ القطعة التي تهدد. */
+export const winsPiece = (benefit: MoveBenefit): boolean =>
+  benefit.kind === 'takes' && /free|wins/.test(benefit.how) && valueOf(benefit.target) >= PIECE;
+
 /** أهم فائدة أولًا. كلها من جهة صاحب الدور في before. */
 export function moveBenefits(
   before: Scene,
@@ -44,11 +48,9 @@ export function moveBenefits(
   if (!after || !piece) return [];
   if (after.isCheckmate) return [{ kind: 'mate', moves: 1 }];
   const taken = takes(before, after, uci, takenOn);
-  // أخذ قطعة بلا مقابل أوضح من «وقفت المات»، ولو أخذت القطعة التي تهدد به
-  const winsPiece = taken?.kind === 'takes' && /free|wins/.test(taken.how) && valueOf(taken.target) >= PIECE;
   const found: (MoveBenefit | null)[] = [
     mateBenefit(before, uci, line),
-    winsPiece ? taken : null,
+    taken && winsPiece(taken) ? taken : null,
     mateThreats(before).length > 0 && !after.matesInOne ? { kind: 'stops-mate' } : null,
     uci.length > 4 && after.capturers(to).length === 0 ? { kind: 'promotes' } : null,
     taken,

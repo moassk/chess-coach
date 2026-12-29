@@ -17,6 +17,8 @@ interface ResultViewProps {
   note: string;
   /** المصنفة فقط: نقاطك بعدها وكم تغيّرت */
   points?: string | undefined;
+  /** أول 10 مصنفات: سطر صغير تحت النقاط */
+  unsettled?: string | null | undefined;
   pgn: string;
   coach: Coach;
   player: Side;
@@ -33,12 +35,22 @@ interface ResultViewProps {
 
 /** شاشة النهاية كما في الصورتين 04 و13، للمباراة الحقيقية ومباراة المثال. */
 export function ResultView(props: ResultViewProps) {
-  const { title, note, points, pgn, coach, player, review, waiting, board, reviewPath, onNewGame } = props;
+  const { title, note, points, unsettled, pgn, coach, player, review, waiting, board, reviewPath, onNewGame } = props;
   const { onExit = () => navigate('/') } = props;
   const { copy, text } = useCopyGame(pgn);
   return (
-    <main className={`page result ${points ? 'result--rated' : ''}`}>
-      <ResultHeader title={title} note={note} points={points} copy={copy} copyText={text} onExit={onExit} />
+    <main
+      className={`page result ${points ? 'result--rated' : ''} ${unsettled ? 'result--unsettled' : ''}`}
+    >
+      <ResultHeader
+        title={title}
+        note={note}
+        points={points}
+        unsettled={unsettled}
+        copy={copy}
+        copyText={text}
+        onExit={onExit}
+      />
       <div className="result-main">
         {review ? (
           <ResultTable
