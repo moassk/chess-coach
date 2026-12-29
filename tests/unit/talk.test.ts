@@ -245,7 +245,7 @@ describe('مباريات المستخدم الثلاث', () => {
       }
     }
     for (const count of [proven, unproven, denied]) expect(count).toBeGreaterThan(3);
-  }, 60_000);
+  }, 120_000);
 
   it('قبل أن تجرّب لا ينكشف الأفضل: لا في السؤال ولا في الرد على أي جواب', () => {
     for (const [record, game] of games) {

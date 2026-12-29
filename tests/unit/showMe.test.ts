@@ -63,67 +63,67 @@ it.each([
 /** كتابة ثانية لما تدّعيه الجملة، من رقعة قبل النقلة وبعدها وحدهما. */
 const STEMS = { وزير: 'q', قلعت: 'r', فيل: 'b', حصان: 'n', بيدق: 'p', ملك: 'k' } as const;
 
+// مباراة لكل اختبار: مباراتان معًا تتجاوزان دقيقة على جهاز النشر
 describe.each([
-  ['بالأبيض', [USER_B, LONG_WHITE]],
-  ['بالأسود', [USER_A, LONG_BLACK]],
-] as const)('كل خطوة في مباريات كاملة %s', (_, records) => {
+  ['بالأبيض', USER_B],
+  ['بالأبيض، أطول الجمل', LONG_WHITE],
+  ['بالأسود', USER_A],
+  ['بالأسود، أطول الجمل', LONG_BLACK],
+] as const)('كل خطوة في مباراة كاملة %s', (_, record) => {
   it('قانونية، من نقلة إلى أربع، وكل قطعة ومربع فيها موجودان على الرقعة', { timeout: 60_000 }, () => {
     let checked = 0;
-    for (const record of records) {
-      const game: TalkGame = gameOf(record);
-      for (const [ply, move] of game.review.moves.entries()) {
-        for (const side of ['played', 'best'] as const) {
-          const steps = showSteps(game, ply, side);
-          expect(steps.length).toBeLessThanOrEqual(4);
-          let scene = new Scene(side === 'played' ? move.fenAfter : move.fenBefore);
-          for (const [i, step] of steps.entries()) {
-            const next = scene.after(step.uci);
-            if (!next) throw new Error(`غير قانونية: ${step.uci}`);
-            expect(step.fen).toBe(next.fen);
-            expect(step.isYours).toBe(scene.turn === record.playerColor);
-            const ended = next.isCheckmate || next.replies().length === 0;
-            if (steps.length === 1 && i === 0 && !ended) {
-              // خط من نقلة واحدة فقط
-              const pv = game.lines[side === 'played' ? ply + 1 : ply]?.[0]?.pv ?? [];
-              expect(pv).toHaveLength(1);
-            }
-            expect(step.text.includes('كش مات.') && !step.text.includes('يهدد') && !step.text.includes('تهدد')).toBe(next.isCheckmate);
-            if (step.text.endsWith('كش.')) expect(next.isCheck).toBe(true);
-            // «حصانك على f3»: قطعتك هناك، قبل النقلة إذا أُكلت، وبعدها إذا هُددت
-            for (const [, stem, owner, square] of step.text.matchAll(
-              /(وزير|قلعت|فيل|حصان|بيدق)([يك])(?: الثاني| الثانية)? على ([a-h][1-8])/g,
-            )) {
-              const piece = scene.at(square ?? '') ?? scene.captured(step.uci);
-              expect(piece?.kind, step.text).toBe(STEMS[stem as keyof typeof STEMS]);
-              expect(piece?.color === record.playerColor, step.text).toBe(owner === 'ك');
-              checked += 1;
-            }
-            if (step.threat) {
-              // يقدر ياخذها فعلًا لو مرّر الطرف الثاني دوره
-              const idle = next.pass();
-              const from = step.uci.slice(2, 4);
-              expect(idle?.capturers(step.threat).some(({ square }) => square === from), step.text).toBe(true);
-            }
-            scene = next;
+    const game: TalkGame = gameOf(record);
+    for (const [ply, move] of game.review.moves.entries()) {
+      for (const side of ['played', 'best'] as const) {
+        const steps = showSteps(game, ply, side);
+        expect(steps.length).toBeLessThanOrEqual(4);
+        let scene = new Scene(side === 'played' ? move.fenAfter : move.fenBefore);
+        for (const [i, step] of steps.entries()) {
+          const next = scene.after(step.uci);
+          if (!next) throw new Error(`غير قانونية: ${step.uci}`);
+          expect(step.fen).toBe(next.fen);
+          expect(step.isYours).toBe(scene.turn === record.playerColor);
+          const ended = next.isCheckmate || next.replies().length === 0;
+          if (steps.length === 1 && i === 0 && !ended) {
+            // خط من نقلة واحدة فقط
+            const pv = game.lines[side === 'played' ? ply + 1 : ply]?.[0]?.pv ?? [];
+            expect(pv).toHaveLength(1);
           }
+          expect(step.text.includes('كش مات.') && !step.text.includes('يهدد') && !step.text.includes('تهدد')).toBe(next.isCheckmate);
+          if (step.text.endsWith('كش.')) expect(next.isCheck).toBe(true);
+          // «حصانك على f3»: قطعتك هناك، قبل النقلة إذا أُكلت، وبعدها إذا هُددت
+          for (const [, stem, owner, square] of step.text.matchAll(
+            /(وزير|قلعت|فيل|حصان|بيدق)([يك])(?: الثاني| الثانية)? على ([a-h][1-8])/g,
+          )) {
+            const piece = scene.at(square ?? '') ?? scene.captured(step.uci);
+            expect(piece?.kind, step.text).toBe(STEMS[stem as keyof typeof STEMS]);
+            expect(piece?.color === record.playerColor, step.text).toBe(owner === 'ك');
+            checked += 1;
+          }
+          if (step.threat) {
+            // يقدر ياخذها فعلًا لو مرّر الطرف الثاني دوره
+            const idle = next.pass();
+            const from = step.uci.slice(2, 4);
+            expect(idle?.capturers(step.threat).some(({ square }) => square === from), step.text).toBe(true);
+          }
+          scene = next;
         }
       }
     }
-    expect(checked).toBeGreaterThan(80);
+    // أكثر من 80 في كل مباراتين كما كان
+    expect(checked).toBeGreaterThan(40);
   });
 
   it('لا تنتهي بعكس الحقيقة: إذا كان الخط يخسّر قطعة فآخر خطوة خاسرة أيضًا', { timeout: 60_000 }, () => {
-    for (const record of records) {
-      const game = gameOf(record);
-      for (const move of game.review.mine) {
-        const kind = move.explanation?.kind;
-        if (kind !== 'hung-piece' && kind !== 'losing-trade') continue;
-        const ply = plyOf(record, move.n);
-        const last = showSteps(game, ply, 'played').at(-1);
-        const color = record.playerColor;
-        const change = new Scene(last?.fen ?? '').balance(color) - new Scene(move.fenBefore).balance(color);
-        expect(change, `${move.n} ${move.san}`).toBeLessThanOrEqual(-2);
-      }
+    const game = gameOf(record);
+    for (const move of game.review.mine) {
+      const kind = move.explanation?.kind;
+      if (kind !== 'hung-piece' && kind !== 'losing-trade') continue;
+      const ply = plyOf(record, move.n);
+      const last = showSteps(game, ply, 'played').at(-1);
+      const color = record.playerColor;
+      const change = new Scene(last?.fen ?? '').balance(color) - new Scene(move.fenBefore).balance(color);
+      expect(change, `${move.n} ${move.san}`).toBeLessThanOrEqual(-2);
     }
   });
 });
