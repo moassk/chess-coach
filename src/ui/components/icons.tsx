@@ -23,6 +23,29 @@ export function SettingsIcon({ size = 20 }: IconProps) {
   );
 }
 
+/** أيقونة بخط واحد. الاتجاهات بصرية: السابق لليمين والتالي لليسار، مثل قراءة العربي. */
+const lineIcon = (path: string) =>
+  function LineIcon() {
+    return (
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <path
+          d={path}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.200"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  };
+
+export const FirstIcon = lineIcon('M5 4l6 6-6 6M15 4v12');
+export const PreviousIcon = lineIcon('M7.500 4l6 6-6 6');
+export const NextIcon = lineIcon('M12.500 4l-6 6 6 6');
+export const LastIcon = lineIcon('M15 4l-6 6 6 6M5 4v12');
+export const PlayIcon = lineIcon('M14 4L6 10l8 6z');
+
 export function StarIcon() {
   return (
     <svg viewBox="0 0 20 20" aria-hidden="true">

@@ -3,6 +3,8 @@ import { SITE } from './urls';
 
 /** نصوص أصغر من 14 مسموحة: أرقام الرقعة، ورموز التصنيف، وأرقام الخطوات كما في الصورة. */
 const SMALL_TEXT_ALLOWED = '.square-rank, .square-file, .badge, .step-number';
+/** أزرار أقصر من 44 مسموحة: صفوف قائمة النقلات على الكمبيوتر، 30 كما في الصورتين 18 و19. للماوس فقط. */
+const SHORT_BUTTONS_ALLOWED = '.review-table button, .moves-table button';
 
 export interface LayoutProblems {
   horizontalScroll: string[];
@@ -14,7 +16,7 @@ export interface LayoutProblems {
 
 /** يفحص الصفحة المعروضة ويرجّع كل مشكلة بنصها، عشان الفشل يكون مفهوم. */
 export function inspectLayout(page: Page): Promise<LayoutProblems> {
-  return page.evaluate((smallTextAllowed) => {
+  return page.evaluate(([smallTextAllowed, shortButtonsAllowed]) => {
     const problems: LayoutProblems = {
       horizontalScroll: [],
       clippedText: [],
@@ -29,7 +31,7 @@ export function inspectLayout(page: Page): Promise<LayoutProblems> {
 
     for (const control of document.querySelectorAll('button, select, input, a')) {
       const { height, width } = control.getBoundingClientRect();
-      if (width > 0 && height < 43.9) {
+      if (width > 0 && height < 43.9 && !(innerWidth >= 1000 && control.matches(shortButtonsAllowed))) {
         problems.shortButtons.push(`${control.textContent || control.id}: ${height}`);
       }
     }
@@ -91,7 +93,7 @@ export function inspectLayout(page: Page): Promise<LayoutProblems> {
       }
     }
     return problems;
-  }, SMALL_TEXT_ALLOWED);
+  }, [SMALL_TEXT_ALLOWED, SHORT_BUTTONS_ALLOWED] as const);
 }
 
 export const NO_PROBLEMS: LayoutProblems = {

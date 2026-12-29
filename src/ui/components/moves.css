@@ -59,9 +59,23 @@
     background: var(--surface-2);
   }
 
-  .review-table-move > span {
+  .review-table-move > span,
+  .review-table-move > button {
     display: flex;
     align-items: center;
     gap: calc(8 * var(--u));
+  }
+
+  /* الصف كله يُضغط */
+  .review-table-move:has(> button) {
+    padding: 0;
+  }
+
+  .review-table-move > button {
+    width: 100%;
+    height: calc(30 * var(--u));
+    padding-inline: calc(8 * var(--u));
+    border-radius: calc(8 * var(--u));
+    background: transparent;
   }
 }

@@ -16,12 +16,12 @@ const WINDOWS = [
   { width: 3840, height: 2000, scale: 1000 / 660, board: 1000 },
 ];
 
-/** full: رقعتها هي رقعة اللعب. النهاية رقعتها أصغر، وتكبر بالنسبة نفسها. */
+/** full: رقعتها هي رقعة اللعب. النهاية رقعتها أصغر، وتكبر بالنسبة نفسها. button: أقصر زر تحتها. */
 const SCREENS = [
-  { name: 'اللعب', path: '/play/free', site: SITE, full: true, text: '.play-name-text' },
-  { name: 'التدريب', path: '/play/training', site: SITE, full: true, text: '.speech-text' },
-  { name: 'النهاية', path: '/result', site: SITE, full: false, text: '.result-header h1' },
-  { name: 'التحليل', path: '/review', site: SITE, full: true, text: '.verdict h2' },
+  { name: 'اللعب', path: '/play/free', site: SITE, full: true, button: 52, text: '.play-name-text' },
+  { name: 'التدريب', path: '/play/training', site: SITE, full: true, button: 52, text: '.speech-text' },
+  { name: 'النهاية', path: '/result', site: SITE, full: false, button: 52, text: '.result-header h1' },
+  { name: 'التحليل', path: '/review', site: SITE, full: true, button: 48, text: '.verdict h2' },
 ];
 /** مقاس النص نفسه على 1280×800، كما في الصور. */
 const TEXT_SIZE: Record<string, number> = { اللعب: 18, التدريب: 20, النهاية: 34, التحليل: 22 };
@@ -49,9 +49,9 @@ for (const { width, height, scale, board } of WINDOWS) {
           .first()
           .evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
         expect(size).toBeCloseTo((TEXT_SIZE[screen.name] ?? 0) * scale, 1);
-        const buttons = page.locator('.page-end .button');
+        const buttons = page.locator('.page-end .button:visible');
         if (await buttons.count()) {
-          expect((await box(page, '.page-end .button')).height).toBeGreaterThanOrEqual(52 * scale - 0.5);
+          expect((await box(page, '.page-end .button:visible')).height).toBeGreaterThanOrEqual(screen.button * scale - 0.5);
         }
 
         const content = await box(page, '.fit-body, .page.result');

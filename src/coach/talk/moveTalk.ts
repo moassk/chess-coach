@@ -1,8 +1,9 @@
+import { sanOf } from '../../engine/replay';
 import { Scene, type ScenePiece } from '../../engine/scene';
 import { abuSalehSays, THREAT_WORDS } from '../abuSaleh';
 import { findMistake } from '../explain';
 import type { Finding, MistakeReason } from '../findings';
-import { isMistake } from '../gameReview';
+import { closeSecond, isMistake } from '../gameReview';
 import { confirmedThreats, readHisMove } from '../hisMove';
 import { describeMove, type AnalyzedMove } from '../moves';
 import { noteWords } from '../noteWords';
@@ -78,23 +79,28 @@ export function threatsBefore(game: TalkGame, ply: number): Threatened[] {
 export const mateBefore = (game: TalkGame, ply: number): Mate | null =>
   mateThreats(new Scene(moveAt(game, ply).fenBefore))[0] ?? null;
 
-/** «الأفضل كان الحصان إلى d5: يهدد وزيري على b6.» */
-function bestMove(game: TalkGame, ply: number, variant: number): Say {
-  const { bestSan, bestUci } = moveAt(game, ply);
+/**
+ * جهة «الأفضل»: «الأفضل كان الحصان إلى d5: يهدد وزيري على b6.» فارغة إذا لُعبت هي نفسها.
+ * بلا فائدة مثبتة تُسمى النقلة وحدها.
+ */
+export function bestTalk(game: TalkGame, ply: number, variant = moveAt(game, ply).n): Say[] {
+  const { bestSan, bestUci, uci, side } = moveAt(game, ply);
+  if (uci === bestUci) return [];
+  const isHis = side !== game.player;
   const top = topBenefit(game, ply, bestUci);
-  const reason = top ? `: ${benefitPhrase(top.benefit, top.mover)}` : '';
-  const best = describeMove(bestSan);
-  return say(rotate([`الأفضل كان ${best}${reason}.`, `أقوى منها ${best}${reason}.`], variant));
+  const reason = top ? `: ${benefitPhrase(top.benefit, top.mover, isHis)}` : '';
+  const best = `${describeMove(bestSan)}${reason}`;
+  const options = isHis
+    ? [`الأفضل عندي كان ${best}.`, `كان لازم ألعب ${best}.`]
+    : [`الأفضل كان ${best}.`, `أقوى منها ${best}.`];
+  return [say(rotate(options, variant))];
 }
 
-/** فرصتك قبل النقلة وبعدها. المات الذي فاتك قد لا يغيّرها. */
-function chances({ chanceBefore, chanceAfter, gaveAway }: AnalyzedMove, variant: number): Say {
-  const [before, after] = [percent(chanceBefore), percent(chanceAfter)];
-  if (before === after && gaveAway) return say(`فرصتك كانت ${before} أصلًا، فما نزلت.`);
-  if (before === after) return say(`فرصتك بقيت ${after}، لكن المباراة كانت تنتهي هنا.`);
-  return say(
-    rotate([`فرصتك كانت ${before}، وصارت ${after}.`, `نزلت فرصتك من ${before} إلى ${after}.`], variant),
-  );
+/** ثاني أفضل نقلة، إذا كان فرقها عن الأفضل أقل من 5%، وليست هي ما لُعب. */
+export function secondBest(game: TalkGame, ply: number): string | null {
+  const { fenBefore, uci } = moveAt(game, ply);
+  const second = closeSecond(fenBefore, game.lines[ply] ?? []);
+  return second === null || second === uci ? null : sanOf(fenBefore, second);
 }
 
 /** ما يهدده أقوى رد على نقلتك، مثبتة على الرقعة بعد الرد. */
@@ -111,10 +117,7 @@ function threatOfReply(game: TalkGame, ply: number): ReplyThreat | null {
   return mover && target ? { mover, target } : null;
 }
 
-/** جملتها فيها أفضل نقلة. «فاتك بيدق» تسمي البيدق وحده. */
-const namesBest = ({ kind }: Finding) => kind.startsWith('missed-') && kind !== 'missed-pawn';
-
-/** ضعيفة، خطأ، خطأ كبير، فرصة ضائعة: السبب، ثم ما كان يهددك، ثم الأفضل، ثم فرصتك. */
+/** ضعيفة، خطأ، خطأ كبير، فرصة ضائعة: السبب، ثم ما كان يهددك. الأفضل في جهته، والفرصة رقم على الشاشة. */
 function yourMistake(game: TalkGame, ply: number, variant: number): Say[] {
   const finding = findingAt(game, ply);
   const sayings: Say[] = [];
@@ -135,8 +138,7 @@ function yourMistake(game: TalkGame, ply: number, variant: number): Say[] {
     const was = by(attacker, 'كان يهدد', 'كانت تهدد');
     sayings.push(say(`وقبلها ${mine(attacker)} ${was} ${yours(piece)}.`));
   }
-  if (!finding || !namesBest(finding)) sayings.push(bestMove(game, ply, variant));
-  return [...sayings, chances(moveAt(game, ply), variant)];
+  return sayings;
 }
 
 function yourGoodMove(game: TalkGame, ply: number, variant: number): Say[] {
@@ -182,26 +184,27 @@ function hisMove(game: TalkGame, ply: number, variant: number): Say[] {
   if (!isMistake(move)) return [action()];
   const finding = findingAt(game, ply);
   const reason = finding && finding.kind !== 'reply' ? ownMistake(finding as MistakeReason) : null;
-  const best = describeMove(move.bestSan);
-  // فرصتك أنت: عكس فرصته
-  const [before, after] = [percent(100 - move.chanceBefore), percent(100 - move.chanceAfter)];
   return [
     ...(isUrgent ? [action()] : []),
     say(
       reason ?? rotate(['غلطت هنا.', 'هذي ما كانت زينة مني.', 'كان عندي أحسن منها.'], variant),
       reason && finding ? finding.focus : [],
     ),
-    say(rotate([`الأفضل عندي كان ${best}.`, `كان لازم ألعب ${best}.`], variant)),
-    ...(before === after ? [] : [say(`فرصتك ارتفعت من ${before} إلى ${after}.`)]),
   ];
 }
 
 /**
- * كل ما يقوله المدرب عن نقلة، جملة جملة، كل واحدة سطران أو أقل.
+ * جهة «لعبت»: سبب ما لُعب، جملة جملة، كل واحدة سطران أو أقل. لا تسمي الأفضل إلا إذا كان هو ما فاتك.
  * variant يتغيّر بين نقلة والتي بعدها، فلا تتكرر الصيغة نفسها مرتين متتاليتين.
  */
-export function talkAbout(game: TalkGame, ply: number, variant = moveAt(game, ply).n): Say[] {
+export function playedTalk(game: TalkGame, ply: number, variant = moveAt(game, ply).n): Say[] {
   const move = moveAt(game, ply);
   if (move.side !== game.player) return hisMove(game, ply, variant);
   return isMistake(move) ? yourMistake(game, ply, variant) : yourGoodMove(game, ply, variant);
 }
+
+/** كل ما يقوله عن نقلة: جهة «لعبت»، ثم جهة «الأفضل». */
+export const talkAbout = (game: TalkGame, ply: number, variant = moveAt(game, ply).n): Say[] => [
+  ...playedTalk(game, ply, variant),
+  ...bestTalk(game, ply, variant),
+];

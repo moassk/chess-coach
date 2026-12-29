@@ -77,8 +77,11 @@ export function TalkTry({ game, ply, variant, probe, map, onDone }: TalkTryProps
       <TalkHead
         coachId={game.coachId}
         title={<span className={solved ? 'label-text--best' : ''}>جرّبها بنفسك</span>}
-        text={text}
-      />
+      >
+        <div className="talk-text">
+          <p>{text}</p>
+        </div>
+      </TalkHead>
       <GameBoard {...move.board} flipped={game.player === 'b'} />
       {map}
       {move.pending?.promotion ? (

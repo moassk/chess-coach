@@ -1,0 +1,290 @@
+/* تحت الرقعة في المراجعة: المبدّل و«ورّني وش يصير»، وخطواته، وأزرار التنقل */
+.talk-tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: 1.15fr;
+  grid-auto-columns: 1fr;
+  gap: calc(10 * var(--u));
+  margin: calc(10 * var(--u)) var(--page-x) 0;
+}
+
+/* لعبت الأفضل نفسها: لا مبدّل */
+.talk-tools:not(:has(.talk-sides)):not(.talk-steps) {
+  grid-template-columns: 1fr;
+}
+
+/* 48 كما في الصورة، والزر نفسه 44 للمس */
+.talk-tools .talk-sides {
+  padding: calc(2 * var(--u));
+}
+
+.talk-tools .talk-show {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(8 * var(--u));
+  min-height: calc(48 * var(--u));
+  font-size: calc(15 * var(--u));
+}
+
+.talk-show svg {
+  width: calc(18 * var(--u));
+  height: calc(18 * var(--u));
+}
+
+.talk-steps {
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: calc(8 * var(--u));
+}
+
+.talk-steps button {
+  height: calc(48 * var(--u));
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: calc(15 * var(--u));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.talk-steps button[aria-current] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* أربع خطوات على الجوال */
+.talk-steps:has(:nth-child(4)) button {
+  font-size: calc(14 * var(--u));
+}
+
+.talk-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: calc(10 * var(--u));
+}
+
+.talk-actions--try {
+  grid-template-columns: 1fr 1.6fr 1fr;
+}
+
+.talk-actions--one {
+  grid-template-columns: 1fr;
+}
+
+.talk-actions .button {
+  padding-inline: calc(6 * var(--u));
+}
+
+.move-buttons,
+.talk-cards,
+.eval-bar {
+  display: none;
+}
+
+.square-button {
+  display: grid;
+  place-items: center;
+  width: calc(48 * var(--u));
+  height: calc(48 * var(--u));
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.square-button svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+/* متوسط: الفراغات فقط. منها الآيفون بعد حواف الساعة والشريط */
+@container fit (height < calc(min(100vw, 480px) + 400px)) {
+  .review .segments {
+    padding: 2px;
+  }
+
+  .verdict.talk {
+    padding-block: 2px 8px;
+  }
+
+  .review .chart,
+  .talk-tools {
+    margin-top: 8px;
+  }
+
+  .review .moment {
+    height: 48px;
+    gap: 1px;
+  }
+
+  .talk-actions .button {
+    min-height: 48px;
+  }
+}
+
+@container fit (height < calc(min(100vw, 480px) + 345px)) {
+  .review .segments,
+  .talk-tools .talk-sides {
+    padding: 1px;
+  }
+
+  .review .review-header {
+    padding-block: 2px;
+  }
+
+  .verdict.talk {
+    padding-block: 0 4px;
+  }
+
+  .review .chart,
+  .talk-tools {
+    margin-top: 4px;
+  }
+
+  .talk-tools .talk-show {
+    min-height: 46px;
+  }
+
+  .talk-steps button {
+    height: 46px;
+  }
+
+  .fit-body .talk-actions .button {
+    min-height: 44px;
+  }
+}
+
+/* الشاشة القصيرة (آيفون داخل Safari): صف المبدّل يأخذ مكانه من الحشوة السفلية */
+@media (max-width: 999.98px) and (max-height: 700px) {
+  .fit:has(.talk-actions, .talk-answers) {
+    --page-bottom: max(8px, var(--safe-bottom));
+  }
+}
+
+@media (min-width: 1000px) {
+  .talk-tools {
+    grid-area: tools;
+    grid-template-columns: 1fr;
+    margin: calc(12 * var(--u)) 0 0;
+    margin-inline-end: calc(8 * var(--u));
+  }
+
+  .talk-tools .talk-show {
+    font-size: calc(16 * var(--u));
+  }
+
+  .talk-cards {
+    grid-area: cards;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: calc(8 * var(--u));
+    margin-top: calc(14 * var(--u));
+  }
+
+  .talk-card {
+    display: flex;
+    align-items: center;
+    gap: calc(9 * var(--u));
+    min-width: 0;
+    padding: calc(8 * var(--u)) calc(10 * var(--u));
+    border-radius: var(--radius-s);
+    background: var(--surface);
+  }
+
+  .talk-card::before {
+    content: '';
+    flex: none;
+    width: calc(5 * var(--u));
+    height: calc(34 * var(--u));
+    border-radius: calc(3 * var(--u));
+  }
+
+  .talk-card--played::before {
+    background: var(--arrow-played);
+  }
+
+  .talk-card--best::before {
+    background: var(--arrow-best);
+  }
+
+  .talk-card--second::before {
+    background: var(--move-good);
+  }
+
+  .talk-card-text {
+    font-size: calc(14 * var(--u));
+    line-height: 1.35;
+    white-space: nowrap;
+    color: var(--text-muted);
+  }
+
+  .talk-card strong {
+    display: block;
+    font-size: calc(15 * var(--u));
+    color: var(--text);
+  }
+
+  .verdict.talk {
+    padding: 0;
+  }
+
+  .eval-bar {
+    grid-area: bar;
+    position: relative;
+    display: block;
+    width: calc(18 * var(--u));
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: calc(6 * var(--u));
+    background: var(--eval-black);
+  }
+
+  .eval-bar i {
+    position: absolute;
+    inset: auto 0 0;
+    background: var(--eval-white);
+  }
+
+  /* اللاعب بالأسود: لونه من تحت */
+  .eval-bar--b {
+    background: var(--eval-white);
+  }
+
+  .eval-bar--b i {
+    background: var(--eval-black);
+  }
+
+  .talk-actions {
+    padding-top: calc(12 * var(--u));
+  }
+
+  /* أزرار التنقل الأربعة، ثم الزر الأصفر. «السابق» و«التالي» للجوال */
+  .talk-actions:has(.move-buttons) {
+    display: flex;
+    gap: calc(8 * var(--u));
+  }
+
+  .move-buttons {
+    display: flex;
+    gap: calc(8 * var(--u));
+  }
+
+  .talk-actions:has(.move-buttons) .button {
+    flex: 1;
+  }
+
+  .talk-actions .button {
+    min-height: calc(48 * var(--u));
+  }
+
+  .talk-actions .talk-previous,
+  .talk-actions--try .talk-previous ~ .button:last-child {
+    display: none;
+  }
+
+  .review .moment {
+    flex-direction: row;
+    gap: calc(6 * var(--u));
+    height: calc(44 * var(--u));
+  }
+}

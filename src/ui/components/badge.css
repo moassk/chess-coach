@@ -33,6 +33,12 @@
   font-size: calc(14 * var(--u));
 }
 
+.badge--board {
+  --badge: calc(26 * var(--u));
+  --icon: calc(15 * var(--u));
+  font-size: calc(15 * var(--u));
+}
+
 .badge--title {
   --badge: calc(44 * var(--u));
   --icon: calc(26 * var(--u));

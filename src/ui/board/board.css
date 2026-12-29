@@ -131,7 +131,7 @@
 }
 
 .square[data-dragging] {
-  z-index: 2;
+  z-index: 3;
 }
 
 .square[data-dragging] .piece {
@@ -163,8 +163,10 @@
   stroke: var(--piece-black-line);
 }
 
+/* فوق القطعة التي انزلقت للتو */
 .board-arrows {
   position: absolute;
+  z-index: 2;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -187,4 +189,17 @@
 
 .arrow--best {
   fill: var(--arrow-best);
+}
+
+.arrow--his {
+  fill: var(--arrow-his);
+}
+
+/* على زاوية المربع، ولا تخرج عن الرقعة في الصف الأعلى ولا العمود الأخير */
+.board-badge {
+  position: absolute;
+  left: min(calc(var(--corner-x) - 19 * var(--u)), calc(100% - 26 * var(--u)));
+  top: max(calc(var(--corner-y) - 7 * var(--u)), 0px);
+  z-index: 2;
+  pointer-events: none;
 }

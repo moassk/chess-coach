@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { closingTalk, chancesOf, openingTalk, turningPoint } from '../../src/coach/talk/gameTalk';
 import { moveBenefits } from '../../src/coach/talk/benefit';
 import type { TalkGame } from '../../src/coach/talk/game';
-import { talkAbout, topBenefit } from '../../src/coach/talk/moveTalk';
+import { bestTalk, playedTalk, secondBest, talkAbout, topBenefit } from '../../src/coach/talk/moveTalk';
 import {
   askAbout,
   commentOnTry,
@@ -12,8 +12,10 @@ import {
   type ReviewAnswer,
 } from '../../src/coach/talk/question';
 import type { GameRecord } from '../../src/data/records';
+import { winChance } from '../../src/coach/winChance';
 import { Scene } from '../../src/engine/scene';
 import type { UciEngine } from '../../src/engine/stockfish/uci';
+import { closeSecond } from '../../src/coach/gameReview';
 import { talkGameOf } from '../coach/talkGame';
 import { cp, linesOf as written, play } from '../coach/lines';
 import { loadStockfish } from '../engine/stockfish';
@@ -103,17 +105,62 @@ describe('مباريات المستخدم الثلاث', () => {
     }
   }, 60_000);
 
-  it('الخطأ: السبب، والأفضل وفائدته، وفرصتك قبل وبعد', () => {
+  it('الخطأ: السبب في جهة «لعبت»، والأفضل وفائدته في جهته، والفرصة ليست جملة', () => {
     expect(texts(USER_A, 8)).toEqual([
       'حصانك على f6 كان مهدد من بيدقي على e5، وما عالجته.',
       'الأفضل كان الحصان إلى h5: يطلع من التهديد.',
-      'فرصتك كانت 88%، وصارت 44%.',
     ]);
     expect(texts(USER_B, 11)).toEqual([
       'حصانك على e4 مكشوف. بيدقي على d5 ياخذه، وما عندك قطعة ترد.',
       'الأفضل كان الفيل إلى f6: ياخذ حصاني على f6.',
-      'فرصتك كانت 90%، وصارت 47%.',
     ]);
+    const sides = (record: GameRecord, n: number) =>
+      [playedTalk, bestTalk].map((side) => side(of(record), plyOf(record, n), 0).map(({ text }) => text));
+    expect(sides(USER_B, 11)).toEqual([
+      ['حصانك على e4 مكشوف. بيدقي على d5 ياخذه، وما عندك قطعة ترد.'],
+      ['الأفضل كان الفيل إلى f6: ياخذ حصاني على f6.'],
+    ]);
+  });
+
+  it('لعبت الأفضل: لا جهة ثانية. ونقلته لها أفضلها من جهته هو', () => {
+    for (const [, game] of games) {
+      for (const [ply, move] of game.review.moves.entries()) {
+        const [best, ...more] = bestTalk(game, ply);
+        expect(more).toEqual([]);
+        if (move.uci === move.bestUci) {
+          expect(best).toBeUndefined();
+          continue;
+        }
+        const isHis = move.side !== game.player;
+        expect(best?.text).toMatch(isHis ? /^(الأفضل عندي كان|كان لازم ألعب) / : /^(الأفضل كان|أقوى منها) /);
+        // ما تاخذه أو تهدده نقلته قطعتك، ونقلتك قطعته
+        for (const [, owner] of (best?.text ?? '').matchAll(/(?:ياخذ|تاخذ|يهدد|تهدد) (?:وزير|قلعت|فيل|حصان|بيدق)([يك]) على/g)) {
+          expect(owner, best?.text).toBe(isHis ? 'ك' : 'ي');
+        }
+      }
+    }
+  }, 60_000);
+
+  it('ثاني أفضل: فرقه عن الأفضل أقل من 5%، وليس ما لُعب', () => {
+    let shown = 0;
+    for (const [, game] of games) {
+      for (const [ply, move] of game.review.moves.entries()) {
+        const second = secondBest(game, ply);
+        const [best, other] = game.lines[ply] ?? [];
+        const gap = best && other ? winChance(best.score) - winChance(other.score) : Infinity;
+        if (second === null) {
+          // لا تظهر وهي بعيدة، أو هي ما لُعب، أو تسلّم قطعة
+          const uci = other?.pv[0];
+          if (gap < 5 && uci !== move.uci) expect(closeSecond(move.fenBefore, game.lines[ply] ?? [])).toBeNull();
+          continue;
+        }
+        shown += 1;
+        expect(gap).toBeLessThan(5);
+        expect(second).not.toBe(move.san);
+        expect(second).not.toBe(move.bestSan);
+      }
+    }
+    expect(shown).toBeGreaterThan(50);
   });
 
   it('ما كان يهددك قبلها، إذا أكده المحرك وليس هو السبب نفسه', () => {
@@ -125,7 +172,7 @@ describe('مباريات المستخدم الثلاث', () => {
   it('مات فاتك وفرصتك لم تتغير، والجمود', () => {
     expect(texts(USER_C, 30)).toEqual([
       'كان عندك كش مات في نقلة وحدة: القلعة إلى c8.',
-      'فرصتك بقيت 98%، لكن المباراة كانت تنتهي هنا.',
+      'الأفضل كان القلعة إلى c8: كش مات.',
     ]);
     expect(texts(USER_C, 44)[0]).toBe('ما بقى لي ولا نقلة وأنا مو في كش. هذي جمود وتعادل.');
   });
@@ -224,6 +271,8 @@ describe('مباريات المستخدم الثلاث', () => {
         for (const [i, sayings] of talk.entries()) {
           expect(sayings.length).toBeGreaterThan(0);
           for (const text of sayings) expect(talk[i + 1] ?? [], text).not.toContain(text);
+          // الفرصة رقم على الشاشة، لا جملة
+          expect(sayings.join(' ')).not.toMatch(/فرصتك (كانت|بقيت|ارتفعت)|نزلت فرصتك/);
         }
       }
     }

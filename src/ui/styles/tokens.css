@@ -33,6 +33,7 @@
   --piece-black-line: #e9efed;
   --arrow-played: #f0a15e;
   --arrow-best: #7fd1ae;
+  --arrow-his: #e5484d;
 
   /* تصنيف النقلات */
   --move-great: #7cc4f2;
@@ -43,6 +44,10 @@
   --move-mistake: #f28b6b;
   --move-blunder: #f4707a;
   --move-ink: #101a18;
+
+  /* شريط التقييم */
+  --eval-white: #eaf2ef;
+  --eval-black: #0c1514;
 
   /*
    * وحدة المقاسات في شاشات الرقعة والنهاية: 1px دائمًا، وتكبر على نافذة الكمبيوتر الكبيرة (تحت).

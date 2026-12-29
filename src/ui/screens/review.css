@@ -165,13 +165,22 @@
 
 @media (min-width: 1000px) {
   .review {
+    /* مكان البطاقات والمبدّل محجوز، فالرسم والجدول تحتهما لا يتحركان بين السؤال والشرح */
     grid-template:
-      'top top' auto
-      'verdict board' auto
-      'cards board' auto
-      'moments board' auto
-      'table board' 1fr
-      'actions board' auto / minmax(0, 1fr) var(--desktop-board);
+      'top top top' auto
+      'verdict bar board' auto
+      'cards bar board' minmax(calc(65 * var(--u)), auto)
+      'tools bar board' minmax(calc(60 * var(--u)), auto)
+      'chart bar board' auto
+      'moments bar board' auto
+      'table bar board' 1fr
+      'actions bar board' auto / minmax(0, 1fr) calc(18 * var(--u)) var(--desktop-board);
+    column-gap: calc(12 * var(--u));
+  }
+
+  /* شريط التقييم أقرب للرقعة من اللوحة */
+  .review > :not(header, .board, .eval-bar) {
+    margin-inline-end: calc(8 * var(--u));
   }
 
   .review-header {
@@ -232,7 +241,7 @@
 
   .moments {
     grid-area: moments;
-    margin: calc(16 * var(--u)) 0 0;
+    margin: calc(12 * var(--u)) 0 0;
   }
 
   /* مثل قائمة النقلات في play.css: لا يكبّر صفه ولا الصفحة، ويتمرر إذا قصرت النافذة */

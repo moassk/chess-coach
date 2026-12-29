@@ -16,41 +16,45 @@ export const rotate = <T>(options: readonly T[], variant: number): T =>
 const it = (piece: { kind: ScenePiece['kind'] }) => by(piece, 'ه', 'ها');
 const was = (piece: { kind: ScenePiece['kind'] }) => by(piece, 'كان', 'كانت');
 
-/** «الأفضل كان الحصان إلى d5: يهدد وزيري على b6». الفاعل هو القطعة التي تتحرك. */
-export function benefitPhrase(benefit: MoveBenefit, mover: ScenePiece): string {
+/**
+ * «الأفضل كان الحصان إلى d5: يهدد وزيري على b6». الفاعل هو القطعة التي تتحرك.
+ * isHis: نقلة للمدرب نفسه، فالمأكول قطعتك والمحمي قطعته.
+ */
+export function benefitPhrase(benefit: MoveBenefit, mover: ScenePiece, isHis = false): string {
   const verb = (masculine: string, feminine: string) => by(mover, masculine, feminine);
+  const [other, own] = isHis ? [yours, mine] : [mine, yours];
   switch (benefit.kind) {
     case 'mate':
       return benefit.moves === 1 ? 'كش مات' : `كش مات في ${movesText(benefit.moves)}`;
     case 'promotes':
       return 'يترقى البيدق';
     case 'takes': {
-      const target = mine(benefit.target);
+      const target = other(benefit.target);
       if (benefit.how === 'free') return `${verb('ياخذ', 'تاخذ')} ${target} بلا مقابل`;
       if (benefit.how === 'back') return `${verb('يرد وياخذ', 'ترد وتاخذ')} ${target}`;
-      if (benefit.how === 'wins') return `${verb('ياخذ', 'تاخذ')} ${target}، وتكسب في التبادل`;
+      if (benefit.how === 'wins') return `${verb('ياخذ', 'تاخذ')} ${target}، ${isHis ? 'وأكسب' : 'وتكسب'} في التبادل`;
       return `${verb('ياخذ', 'تاخذ')} ${target}`;
     }
     case 'saves':
       return benefit.moved
         ? verb('يطلع من التهديد', 'تطلع من التهديد')
-        : `${verb('ينقذ', 'تنقذ')} ${yours(benefit.piece)} من التهديد`;
+        : `${verb('ينقذ', 'تنقذ')} ${own(benefit.piece)} من التهديد`;
     case 'stops-mate':
       return verb('يوقف كش المات', 'توقف كش المات');
     case 'threatens-mate':
       return verb('يهدد بكش مات', 'تهدد بكش مات');
     case 'threatens':
-      return `${verb('يهدد', 'تهدد')} ${mine(benefit.target)}`;
+      return `${verb('يهدد', 'تهدد')} ${other(benefit.target)}`;
     case 'checks':
-      return 'كش على ملكي';
+      return isHis ? 'كش على ملكك' : 'كش على ملكي';
     case 'castles':
-      return 'ملكك يصير آمن ورا البيادق';
+      return isHis ? 'ملكي يصير آمن ورا البيادق' : 'ملكك يصير آمن ورا البيادق';
     case 'open-file':
       return 'تمسك عمود مفتوح';
     case 'develops':
       return 'يدخل اللعب';
     case 'protects':
-      return `${verb('يحمي', 'تحمي')} ${yours(benefit.piece)}`;
+      return `${verb('يحمي', 'تحمي')} ${own(benefit.piece)}`;
     case 'more-moves':
       return `${verb('يصير له', 'يصير لها')} ${movesText(benefit.after)} بدل ${benefit.before}`;
   }

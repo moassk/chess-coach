@@ -139,11 +139,15 @@ export function lessonOf(mine: readonly ReviewedMove[]): string | null {
   return found && [found.lesson, found.habit].filter(Boolean).join(' ');
 }
 
-/** ثاني أفضل نقلة، إذا كانت لا تسلّم قطعة ولا تسمح بمات. ردّ الخصم عليها من خطها نفسه. */
-function closeSecond(fenBefore: string, before: PositionLines): string | null {
-  const [, second] = before;
+/**
+ * ثاني أفضل نقلة، إذا كان فرقها عن الأفضل أقل من 5%، ولا تسلّم قطعة ولا تسمح بمات.
+ * رد الخصم عليها من خطها نفسه.
+ */
+export function closeSecond(fenBefore: string, before: PositionLines): string | null {
+  const [best, second] = before;
   const [uci, ...pv] = second?.pv ?? [];
-  if (!second || !uci) return null;
+  if (!best || !second || !uci) return null;
+  if (winChance(best.score) - winChance(second.score) >= LIMITS.weak) return null;
   const { score } = second;
   const his = 'mate' in score ? { mate: -score.mate } : { cp: -score.cp };
   return givesAway({ fenBefore, uci, before, after: [{ score: his, pv }] }) === null ? uci : null;
@@ -175,7 +179,7 @@ export function reviewGame(
         ...move,
         fenBefore,
         explanation,
-        alsoGood: gap !== null && gap < LIMITS.weak ? closeSecond(fenBefore, before) : null,
+        alsoGood: closeSecond(fenBefore, before),
         allowsMate: isMating(after) && !isMated(before),
       },
     ];

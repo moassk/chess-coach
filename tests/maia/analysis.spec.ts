@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { isMistake, reviewGame } from '../../src/coach/gameReview';
 import { openingTalk } from '../../src/coach/talk/gameTalk';
-import { talkAbout } from '../../src/coach/talk/moveTalk';
+import { bestTalk, playedTalk } from '../../src/coach/talk/moveTalk';
 import type { AnalysisRecord, GameRecord } from '../../src/data/records';
 import { seededRandom } from '../../src/engine/pick';
 import { legalMoves } from '../../src/engine/rules';
@@ -73,16 +73,22 @@ for (const [name, color, before] of [
       const talk = await talkGameOf(engine, game, await analyzeGame(game.moves, engine));
       if (!game.outcome) throw new Error('المباراة لم تنتهِ');
       const says = page.locator('.talk p');
-      await expect(says).toHaveText(openingTalk(talk, game.outcome)[0]?.text ?? '', { timeout: 15_000 });
+      // السطران قد يتسعان لأكثر من جملة، والأولى أولها دائمًا
+      await expect(says).toContainText(openingTalk(talk, game.outcome)[0]?.text ?? '', { timeout: 15_000 });
       await page.getByRole('button', { name: /^كل النقلات/ }).click();
-      for (const ply of talk.review.moves.keys()) {
-        await page.getByRole('button', { name: 'التالي' }).click();
-        await expect(says).toHaveText(talkAbout(talk, ply)[0]?.text ?? '');
+      for (const [ply, move] of talk.review.moves.entries()) {
+        await page.keyboard.press('ArrowLeft');
+        await expect(says).toContainText(playedTalk(talk, ply)[0]?.text ?? '');
+        await expect(page.locator('.board')).toHaveAttribute('data-fen', move.fenAfter);
+        const [best] = bestTalk(talk, ply);
+        if (!best) continue;
+        await page.getByRole('button', { name: 'الأفضل', exact: true }).click();
+        await expect(says).toHaveText(best.text);
       }
       const mistake = talk.review.moves.findIndex((move) => move.side === color && isMistake(move));
       if (mistake < 0) throw new Error('مباراة عشوائية بلا أي خطأ');
       await openScreen(page, `/review?view=all&at=${mistake + 1}`);
-      await expect(says).toHaveText(talkAbout(talk, mistake)[0]?.text ?? '');
+      await expect(says).toContainText(playedTalk(talk, mistake)[0]?.text ?? '');
       expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
       await page.screenshot({ path: `screenshots/real-review-${color}-${info.project.name}.png` });
       expect(errors).toEqual([]);

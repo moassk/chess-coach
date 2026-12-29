@@ -3,10 +3,10 @@ import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
 import { openCase, SCREENS, stateOf } from './screens';
 
 for (const screen of SCREENS) {
-  const { name, disabled } = screen;
+  const { name, disabled, disabledOnDesktop = disabled } = screen;
   test.describe(name, () => {
     test.use({ storageState: stateOf(screen) });
-    test('سليمة', async ({ page }, info) => {
+    test('سليمة', async ({ page, viewport }, info) => {
     const errors = watchErrors(page);
     await openCase(page, screen);
     await page.screenshot({
@@ -15,15 +15,18 @@ for (const screen of SCREENS) {
     });
 
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
-    // الزر من سطرين: اسمه هو العنوان
+    // الزر من سطرين: اسمه هو العنوان. وزر الأيقونة اسمه aria-label
     const names = await page
       .locator('button:disabled:visible')
       .evaluateAll((buttons) =>
         buttons.map(
-          (button) => (button.querySelector('.choice-title') ?? button).textContent ?? '',
+          (button) =>
+            button.getAttribute('aria-label') ??
+            (button.querySelector('.choice-title') ?? button).textContent ??
+            '',
         ),
       );
-    expect(names).toEqual(disabled);
+    expect(names).toEqual((viewport?.width ?? 0) >= 1000 ? disabledOnDesktop : disabled);
     // القياس بين Maia وMaia لا يثبت أن الرقم تقييم Lichess
     await expect(page.getByText(/lichess/i)).toHaveCount(0);
     await expect(page.getByText('قريبًا')).toHaveCount(0);

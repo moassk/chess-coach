@@ -1,0 +1,209 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { MOVE_LABELS } from '../../../coach/moves';
+import { isMistake } from '../../../coach/gameReview';
+import { closingTalk, openingTalk } from '../../../coach/talk/gameTalk';
+import type { Say } from '../../../coach/talk/game';
+import { bestTalk, moveAt, playedTalk, secondBest } from '../../../coach/talk/moveTalk';
+import {
+  askAbout,
+  INTENT_TEXT,
+  INTENTS,
+  reply,
+  type Intent,
+} from '../../../coach/talk/question';
+import { showSteps, type TalkSide } from '../../../coach/talk/showMe';
+import { Button } from '../../components/Button';
+import { GameBoard } from '../../components/GameBoard';
+import { MoveBadge } from '../../components/MoveBadge';
+import { counter } from '../../format';
+import { TalkHead } from './TalkHead';
+import { Chance, EvalBar, MoveButtons, ShowSteps, TalkCards, TalkSides, type Moves } from './TalkParts';
+import { TalkText, useTalkPages } from './TalkText';
+import { TalkTry } from './TalkTry';
+import type { TalkViewProps } from './TalkView';
+import { boardFor, chanceFor } from './talkBoard';
+import { useShow } from './useShow';
+import { shownPly, type Stop } from './useTalk';
+
+interface StopViewProps extends TalkViewProps {
+  stop: Stop;
+  variant: number;
+  /** لحظة فيها خطأ لك: يسأل قبل أن يكشف */
+  asks: boolean;
+  moves: Moves;
+  /** الرسم وشريط اللحظات والجدول */
+  map: ReactNode;
+}
+
+/**
+ * ask: السؤال، ولا شيء ينكشف. reply: رده على جوابك، والأفضل ما زال مخفيًا لأنك قد تجرّب.
+ * try: «جرّبها بنفسك». explain: الشرح، بجهتيه وأسهمه.
+ */
+type Phase = 'ask' | 'reply' | 'try' | 'explain';
+
+/** مكان واحد في المراجعة. الرقعة والأسهم والكلام من حالة واحدة، فلا يبقى كلام نقلة فوق رقعة ثانية. */
+export function StopView(props: StopViewProps) {
+  const { game, record, stop, variant, asks, moves, onAnswer, onDone, probe, map } = props;
+  const answers = record.answers ?? [];
+  const move = typeof stop === 'number' ? moveAt(game, stop) : null;
+  const known = move && answers.find(({ n }) => n === move.n);
+  const [phase, setPhase] = useState<Phase>(asks && !known ? 'ask' : 'explain');
+  const [intent, setIntent] = useState<Intent>('unsure');
+  const [side, setSide] = useState<TalkSide>('played');
+  const steps = useMemo(
+    () => (typeof stop === 'number' ? showSteps(game, stop, side) : []),
+    [game, stop, side],
+  );
+  const show = useShow(steps.length);
+  const step = show.at === null ? null : (steps[show.at] ?? null);
+
+  const says = useMemo((): Say[] => {
+    if (step) return [{ text: step.text, focus: [] }];
+    if (stop === 'start') return record.outcome ? openingTalk(game, record.outcome) : [];
+    if (stop === 'end') return closingTalk(game, answers);
+    if (phase === 'ask') return [askAbout(game, variant)];
+    if (phase === 'reply') return reply(game, stop, intent, variant);
+    return side === 'best' ? bestTalk(game, stop, variant) : playedTalk(game, stop, variant);
+  }, [game, stop, phase, intent, side, step, variant, answers.length]);
+  const pages = useTalkPages(says, phase !== 'try');
+
+  const explain = (next: TalkSide = 'played') => {
+    setPhase('explain');
+    setSide(next);
+  };
+  const answer = (chosen: Intent) => {
+    if (move) onAnswer({ n: move.n, intent: chosen });
+    setIntent(chosen);
+    setPhase(chosen === 'skip' ? 'explain' : 'reply');
+  };
+
+  if (phase === 'try' && typeof stop === 'number') {
+    return (
+      <TalkTry
+        game={game}
+        ply={stop}
+        variant={variant}
+        probe={probe}
+        map={map}
+        onDone={() => explain()}
+      />
+    );
+  }
+
+  const isMine = move?.side === game.player;
+  const isBest = side === 'best' && phase === 'explain';
+  const label = isBest ? 'best' : move?.label;
+  const title = move && label ? (
+    <>
+      <MoveBadge label={label} size="chip" />
+      <span className={`label-text--${label}`}>{isBest ? 'الأفضل' : MOVE_LABELS[label]}</span>
+      <span className="talk-move">
+        {isMine ? 'نقلة' : 'نقلتي'} {move.n}
+      </span>
+    </>
+  ) : stop === 'start' ? (
+    'نظرة على المباراة'
+  ) : (
+    'الختام'
+  );
+  const yourChance = (chance: number) => (isMine ? chance : 100 - chance);
+  const aside = step
+    ? counter((show.at ?? 0) + 1, steps.length)
+    : move && (
+        <Chance
+          before={yourChance(move.chanceBefore)}
+          after={isBest ? null : yourChance(move.chanceAfter)}
+        />
+      );
+
+  const isOpen = phase === 'explain';
+  const differs = move !== null && move.uci !== move.bestUci;
+  const board = boardFor(game, stop, {
+    side,
+    step: step && { ...step, key: `show-${side}-${show.at}` },
+    showBest: isOpen,
+    focus: phase === 'ask' ? [] : pages.shown.flatMap(({ focus }) => focus),
+  });
+  const canTry = move !== null && isMine && differs && isMistake(move);
+
+  const buttons = () => {
+    if (phase === 'ask') {
+      return (
+        <div className="page-end talk-answers" role="group" aria-label="وش كان في بالك؟">
+          {INTENTS.map((one) => (
+            <Button key={one} className={`talk-answer--${one}`} onClick={() => answer(one)}>
+              {INTENT_TEXT[one]}
+            </Button>
+          ))}
+        </div>
+      );
+    }
+    if (step) {
+      return (
+        <div className="page-end talk-actions talk-actions--show">
+          <Button onClick={show.open}>أعدها</Button>
+          <Button look="primary" onClick={show.close}>
+            ارجع للشرح
+          </Button>
+        </div>
+      );
+    }
+    const next = (
+      <Button look={canTry ? 'surface' : 'primary'} onClick={() => (moves.next ?? onDone)()}>
+        {moves.next ? 'التالي' : 'خلصنا'}
+      </Button>
+    );
+    return (
+      <div className={`page-end talk-actions ${canTry ? 'talk-actions--try' : ''}`}>
+        <MoveButtons {...moves} />
+        <Button className="talk-previous" disabled={!moves.previous} onClick={() => moves.previous?.()}>
+          السابق
+        </Button>
+        {canTry && (
+          <Button look="primary" onClick={() => setPhase('try')}>
+            جرّبها بنفسك
+          </Button>
+        )}
+        {next}
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <TalkHead coachId={game.coachId} title={title} aside={aside}>
+        <TalkText pages={pages} />
+      </TalkHead>
+      <GameBoard {...board} flipped={game.player === 'b'} />
+      <EvalBar chance={chanceFor(game, shownPly(game, stop), side)} color={game.player} />
+      {move && (
+        <TalkCards
+          played={move.san}
+          best={isOpen && differs ? move.bestSan : null}
+          second={isOpen ? secondBest(game, stop as number) : null}
+        />
+      )}
+      {map}
+      {step ? (
+        <ShowSteps steps={steps} at={show.at ?? 0} onPick={show.pick} />
+      ) : (
+        move &&
+        phase !== 'ask' && (
+          <TalkSides
+            side={differs ? side : null}
+            onSide={explain}
+            onShow={
+              steps.length === 0
+                ? null
+                : () => {
+                    setPhase('explain');
+                    show.open();
+                  }
+            }
+          />
+        )
+      )}
+      {buttons()}
+    </>
+  );
+}

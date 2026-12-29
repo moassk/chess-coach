@@ -1,5 +1,8 @@
+import type { CSSProperties } from 'react';
 import { FILES, parseFen, squarePosition, type BoardSquare } from '../../engine/fen';
 import type { Step } from '../../engine/game';
+import type { MoveLabel } from '../../coach/moves';
+import { MoveBadge } from '../components/MoveBadge';
 import { arrowPoints } from './arrow';
 import { Piece } from './Piece';
 import { PIECE_NAMES } from './pieceNames';
@@ -9,7 +12,14 @@ import './board.css';
 export interface BoardArrow {
   from: string;
   to: string;
-  kind: 'played' | 'best';
+  /** المراجعة: ما لُعب، والأفضل ونقلاتك بعده، ونقلات المدرب */
+  kind: 'played' | 'best' | 'his';
+}
+
+/** شارة التصنيف على زاوية مربع الوصول. */
+export interface BoardBadge {
+  square: string;
+  label: MoveLabel;
 }
 
 export interface BoardTarget {
@@ -24,6 +34,7 @@ export interface BoardProps {
   /** المربعات المهددة، حولها إطار أحمر */
   focus?: readonly string[];
   arrows?: readonly BoardArrow[];
+  badge?: BoardBadge | null;
   /** الأرقام والحروف حول الرقعة */
   coordinates?: boolean;
   /** اللاعب بالأسود: h8 أسفل اليسار */
@@ -52,12 +63,20 @@ function slideOffset({ from, to }: Step, flipped: boolean) {
   return { columns: (start.file - end.file) * side, rows: (start.row - end.row) * side };
 }
 
+/** زاوية المربع بالنسبة للرقعة، كما تظهر على الشاشة. */
+function cornerOf(square: string, flipped: boolean): CSSProperties {
+  const { file, row } = squarePosition(square);
+  const [column, line] = flipped ? [7 - file, 7 - row] : [file, row];
+  return { '--corner-x': `${(column + 1) * 12.5}%`, '--corner-y': `${line * 12.5}%` } as CSSProperties;
+}
+
 /** الرقعة الوحيدة في التطبيق. اتجاهها LTR دائمًا، وللأبيض a1 أسفل اليسار. */
 export function Board({
   fen,
   last,
   focus = [],
   arrows = [],
+  badge = null,
   coordinates = true,
   flipped = false,
   check = null,
@@ -126,6 +145,11 @@ export function Board({
             />
           ))}
         </svg>
+      )}
+      {badge && (
+        <span className="board-badge" data-badge={badge.square} style={cornerOf(badge.square, flipped)}>
+          <MoveBadge label={badge.label} size="board" />
+        </span>
       )}
     </div>
   );

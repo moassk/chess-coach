@@ -9,7 +9,7 @@ import { ThinkSession } from '../../src/coach/thinking';
 import { mateThreats } from '../../src/coach/threats';
 import { closingTalk } from '../../src/coach/talk/gameTalk';
 import type { TalkGame } from '../../src/coach/talk/game';
-import { talkAbout } from '../../src/coach/talk/moveTalk';
+import { playedTalk, talkAbout } from '../../src/coach/talk/moveTalk';
 import { commentOnTry, reply, type Intent } from '../../src/coach/talk/question';
 import { Scene } from '../../src/engine/scene';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
@@ -306,13 +306,15 @@ describe('المحرك الحقيقي', () => {
     const STOPPED = 'd2d3 e7e5 h2h3 d8h4 b1d2 f8c5 g2g3 h4e7';
     const texts = (game: TalkGame, ply: number, variant = 0) =>
       talkAbout(game, ply, variant).map(({ text }) => text);
+    const played = (game: TalkGame, ply: number, variant = 0) =>
+      playedTalk(game, ply, variant).map(({ text }) => text);
     const answer = (game: TalkGame, ply: number, intent: Intent) =>
       reply(game, ply, intent, 0).map(({ text }) => text);
 
     it('نقلته: يقول التهديد، ولا يقول «هادية»', async () => {
       const game = await talkOf(IGNORED);
-      expect(texts(game, 5, 0)).toEqual(['هنا أهدد بكش مات في نقلة: الوزير إلى f2.']);
-      expect(texts(game, 5, 1)).toEqual(['ملكك في خطر: الوزير إلى f2، كش مات لو تركتني.']);
+      expect(played(game, 5, 0)).toEqual(['هنا أهدد بكش مات في نقلة: الوزير إلى f2.']);
+      expect(played(game, 5, 1)).toEqual(['ملكك في خطر: الوزير إلى f2، كش مات لو تركتني.']);
     });
 
     it('تركته: هو السبب، والأفضل يوقفه', async () => {
@@ -354,13 +356,12 @@ describe('المحرك الحقيقي', () => {
         'خسرت بيدقك على f2، وموقفك صار أضعف كمان.',
         'وقبلها كنت أهدد بكش مات: الوزير إلى f2.',
         'الأفضل كان البيدق إلى g3: يوقف كش المات.',
-        'فرصتك كانت 52%، وصارت 15%.',
       ]);
     });
 
     it('وأنت بالأسود: مات نابليون', async () => {
       const game = await talkOf('e2e4 e7e5 f1c4 b8c6 d1h5 f8c5 h5f7', 'b');
-      expect(texts(game, 4)).toEqual(['هنا أهدد بكش مات في نقلة: الوزير إلى f7.']);
+      expect(played(game, 4)).toEqual(['هنا أهدد بكش مات في نقلة: الوزير إلى f7.']);
       expect(texts(game, 5)[0]).toBe('كنت أهدد بكش مات في نقلة، وما وقفته: الوزير إلى f7.');
     });
 

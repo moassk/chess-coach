@@ -43,7 +43,7 @@ for (const screen of SCREENS) {
     expect((await page.locator('.board').boundingBox())?.width).toBe(viewport.width);
 
     // الحشوة السفلية هي الأكبر من 20 و34، لا مجموعهما
-    const buttons = page.locator('.play-actions, .review-actions');
+    const buttons = page.locator('.play-actions, .review-actions, .talk-actions');
     if ((await buttons.count()) > 0) {
       const box = await buttons.boundingBox();
       expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(viewport.height - SAFE.bottom, 0);

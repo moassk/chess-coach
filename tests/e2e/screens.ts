@@ -20,8 +20,10 @@ import { DEV_SITE, SITE } from './urls';
 export interface ScreenCase {
   name: string;
   path: string;
-  /** الأزرار المعطّلة فقط. مكتوبة في docs/STATUS.md مع رقم خطوتها */
+  /** الأزرار المعطّلة فقط. مكتوبة في docs/STATUS.md مع سببها */
   disabled: string[];
+  /** على الكمبيوتر إذا كانت غيرها */
+  disabledOnDesktop?: string[];
   /** شاشة رقعة: ممنوع تتمرر على الجوال */
   fits?: boolean;
   /** تظهر في أول تشغيل فقط */
@@ -86,11 +88,37 @@ export const SCREENS: ScreenCase[] = [
   { name: '04-rated', path: '/result', games: [{ ...WON, mode: 'rated' }], disabled: [] },
   { name: '04-lost', path: '/result', games: [LOST], disabled: [] },
   { name: '04-draw', path: '/result', games: [DRAWN], disabled: [] },
-  { ...TALK, name: '05-talk-start', path: '/review' },
+  {
+    ...TALK,
+    name: '05-talk-start',
+    path: '/review',
+    disabled: ['السابق'],
+    disabledOnDesktop: ['أول المباراة', 'النقلة السابقة'],
+  },
   { ...TALK, name: '05-talk-ask', path: '/review?view=key&at=16', shows: '.talk-answers' },
   { ...TALK, name: '05-talk-explain', path: '/review?view=all&at=16' },
+  {
+    ...TALK,
+    name: '05-talk-best',
+    path: '/review?view=all&at=16',
+    prepare: (page) => page.getByRole('button', { name: 'الأفضل', exact: true }).click(),
+  },
+  {
+    ...TALK,
+    name: '05-talk-show',
+    path: '/review?view=all&at=16',
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'ورّني وش يصير' }).click();
+      await page.locator('.talk-steps').waitFor();
+    },
+  },
   { ...TALK, name: '05-talk-his-move', path: '/review?view=all&at=17' },
-  { ...TALK, name: '05-talk-end', path: '/review?at=end' },
+  {
+    ...TALK,
+    name: '05-talk-end',
+    path: '/review?at=end',
+    disabledOnDesktop: ['النقلة التالية', 'آخر المباراة'],
+  },
   { name: '05-talk-white', path: '/review?view=all&at=39', games: [WON], disabled: [], fits: true },
   { name: 'games', path: '/games', games: [WON], disabled: [] },
   { name: '05-review', path: '/dev/review', devOnly: true, disabled: [], fits: true },

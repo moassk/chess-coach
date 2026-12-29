@@ -7,23 +7,33 @@ import '../components/moves.css';
 interface ReviewTableProps {
   game: readonly LabeledMove[];
   current: LabeledMove;
+  /** الضغط على نقلة ينقل لها. بدونه الجدول للعرض فقط */
+  onPick?: ((ply: number) => void) | undefined;
 }
 
-function MoveCell({ move, isCurrent }: { move: LabeledMove | undefined; isCurrent: boolean }) {
+interface MoveCellProps {
+  move: LabeledMove | undefined;
+  isCurrent: boolean;
+  onPick?: (() => void) | undefined;
+}
+
+function MoveCell({ move, isCurrent, onPick }: MoveCellProps) {
+  const Cell = onPick ? 'button' : 'span';
+  const press = onPick && move && { type: 'button' as const, onClick: onPick, 'aria-label': `نقلة ${move.n}: ${move.san}` };
   return (
     <td className="review-table-move" aria-current={isCurrent ? 'true' : undefined}>
       {move && (
-        <span>
+        <Cell {...press}>
           <MoveBadge label={move.label} size="row" />
           {move.san}
-        </span>
+        </Cell>
       )}
     </td>
   );
 }
 
 /** 8 نقلات حول النقلة الحالية، على الكمبيوتر فقط. في النافذة القصيرة يتمرر داخل مكانه. */
-export function ReviewTable({ game, current }: ReviewTableProps) {
+export function ReviewTable({ game, current, onPick }: ReviewTableProps) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const view = box.current;
@@ -42,7 +52,11 @@ export function ReviewTable({ game, current }: ReviewTableProps) {
   const [first, last] = tableWindow(current.n, total);
   const find = (n: number, side: Side) =>
     game.find((move) => move.n === n && move.side === side);
-  const isCurrent = (n: number, side: Side) => current.n === n && current.side === side;
+  const cell = (n: number, side: Side) => {
+    const move = find(n, side);
+    const pick = onPick && move ? () => onPick(game.indexOf(move)) : undefined;
+    return <MoveCell move={move} isCurrent={current.n === n && current.side === side} onPick={pick} />;
+  };
   const numbers = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   return (
     <div className="review-scroll" ref={box}>
@@ -51,8 +65,8 @@ export function ReviewTable({ game, current }: ReviewTableProps) {
           {numbers.map((n) => (
             <tr key={n}>
               <td className="review-table-number">{n}</td>
-              <MoveCell move={find(n, 'w')} isCurrent={isCurrent(n, 'w')} />
-              <MoveCell move={find(n, 'b')} isCurrent={isCurrent(n, 'b')} />
+              {cell(n, 'w')}
+              {cell(n, 'b')}
             </tr>
           ))}
         </tbody>

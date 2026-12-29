@@ -1,11 +1,18 @@
 import { useMemo } from 'react';
 import { closestMove, type ReviewView } from '../../../coach/review';
 import { isMistake } from '../../../coach/gameReview';
+import { turningPoint } from '../../../coach/talk/gameTalk';
 import type { TalkGame } from '../../../coach/talk/game';
 import { setQuery, useQuery } from '../../router';
 
 /** أين نحن في المراجعة: كلمة الافتتاح، أو نقلة برقمها من صفر، أو الختام. */
 export type Stop = 'start' | number | 'end';
+
+/** النقلة التي على الرقعة وفي الجدول. الافتتاح يعرض مكان الانقلاب، والختام الموقف الأخير. */
+export function shownPly(game: TalkGame, stop: Stop): number {
+  if (typeof stop === 'number') return stop;
+  return (stop === 'start' ? turningPoint(game) : null) ?? game.review.moves.length - 1;
+}
 
 /** المكان كله في الرابط: العرض والنقلة، فتحديث الصفحة يبقيه. at هو رقم الموقف بعد النقلة. */
 export function useTalk({ review, player }: TalkGame) {
@@ -45,6 +52,7 @@ export function useTalk({ review, player }: TalkGame) {
     stops,
     stop,
     index: stops.indexOf(stop),
+    previous: stops[stops.indexOf(stop) - 1] ?? null,
     next: stops[stops.indexOf(stop) + 1] ?? null,
     select: (next: Stop) => go(view, next),
     /** من الرسم: لحظة مهمة تبقى في عرضها، وأي نقلة ثانية في «كل النقلات» */

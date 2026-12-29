@@ -5,34 +5,23 @@ import { Avatar } from '../../components/Avatar';
 interface TalkHeadProps {
   coachId: CoachId;
   title: ReactNode;
-  /** «2 من 3» */
-  count?: string | undefined;
-  /** الضغط على العدّاد يرجع جملة. بدونه هذي أول جملة */
-  onBack?: (() => void) | undefined;
-  text: string;
+  /** الطرف الثاني من سطر العنوان: «90% ← 47%»، أو «1 من 3» */
+  aside?: ReactNode;
+  /** الكلام: نص، أو TalkText إذا كان له بقية */
+  children: ReactNode;
 }
 
 /** المدرب وكلامه فوق الرقعة. مكان سطرين محجوز دائمًا، فالرقعة لا تتحرك. */
-export function TalkHead({ coachId, title, count, onBack, text }: TalkHeadProps) {
+export function TalkHead({ coachId, title, aside, children }: TalkHeadProps) {
   return (
     <section className="verdict talk" aria-live="polite">
       <Avatar coach={COACHES[coachId]} size="small" />
       <div>
         <div className="talk-title">
           <h2>{title}</h2>
-          {count && !onBack && <span className="talk-count">{count}</span>}
-          {count && onBack && (
-            <button
-              type="button"
-              className="talk-count"
-              aria-label={`${count}، ارجع للجملة السابقة`}
-              onClick={onBack}
-            >
-              <span>{count}</span>
-            </button>
-          )}
+          {aside && <span className="talk-aside">{aside}</span>}
         </div>
-        <p>{text}</p>
+        {children}
       </div>
     </section>
   );
