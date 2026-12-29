@@ -27,13 +27,23 @@ function Row({ title, mine, badge, theirs, className = '', note }: RowProps) {
   );
 }
 
-function PlayerCell({ letter, name, me = false }: { letter: string; name: string; me?: boolean }) {
+interface PlayerCellProps {
+  letter: string;
+  name: string;
+  me?: boolean;
+  strength?: number | undefined;
+}
+
+function PlayerCell({ letter, name, me = false, strength }: PlayerCellProps) {
   return (
     <span className="result-player">
       <span className={`result-letter ${me ? 'result-letter--me' : ''}`} aria-hidden="true">
         {letter}
       </span>
-      {name}
+      <span>
+        {name}
+        {strength && <span className="result-strength"> {strength}</span>}
+      </span>
     </span>
   );
 }
@@ -42,17 +52,18 @@ interface ResultTableProps {
   mine: SideSummary;
   theirs: SideSummary;
   opponent: Coach;
+  strength?: number | undefined;
 }
 
 /** مقارنة نقلاتك ونقلات خصمك. كل الأرقام من summarizeSide. */
-export function ResultTable({ mine, theirs, opponent }: ResultTableProps) {
+export function ResultTable({ mine, theirs, opponent, strength }: ResultTableProps) {
   const weakest = weakestPhase(mine);
   return (
     <div role="table" aria-label={`مقارنة نقلاتك ونقلات ${opponent.name}`} className="result-table">
       <Row
         title="اللاعبين"
         mine={<PlayerCell me letter="أ" name="أنت" />}
-        theirs={<PlayerCell letter={opponent.letter} name={opponent.name} />}
+        theirs={<PlayerCell letter={opponent.letter} name={opponent.name} strength={strength} />}
       />
       <Row
         className="result-row--accuracy"

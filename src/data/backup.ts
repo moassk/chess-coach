@@ -129,6 +129,14 @@ function readAnswers(value: unknown): ReviewAnswer[] {
   });
 }
 
+/** رقم أو null لكل نقلة لك، بعددها بالضبط. */
+function readTimes(value: unknown, moves: readonly string[], playerColor: 'w' | 'b'): (number | null)[] {
+  const own = Math.ceil((moves.length - (playerColor === 'w' ? 0 : 1)) / 2);
+  check(Array.isArray(value) && value.length === own, 'أزمنة النقلات');
+  check(value.every((time) => time === null || isCount(time)), 'أزمنة النقلات');
+  return value as (number | null)[];
+}
+
 function readGame(value: unknown): GameRecord {
   check(isObject(value), 'المباراة');
   const { id, startedAt, savedAt, mode, coachId, strength, playerColor, moves } = value;
@@ -143,6 +151,8 @@ function readGame(value: unknown): GameRecord {
   const base = { id, startedAt, savedAt, coachId, strength, playerColor } as const;
   const training = mode === 'training' ? { training: readTraining(value.training) } : {};
   const answers = value.answers === undefined ? {} : { answers: readAnswers(value.answers) };
+  const times =
+    value.times === undefined ? {} : { times: readTimes(value.times, moves, playerColor) };
   const game: GameRecord = {
     ...base,
     mode: mode as PlayMode,
@@ -150,6 +160,7 @@ function readGame(value: unknown): GameRecord {
     outcome,
     ...training,
     ...answers,
+    ...times,
   };
   checkPlayed(game);
   return game;

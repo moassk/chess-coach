@@ -39,6 +39,22 @@ export const startingTest = (
   firstBy(placements, ({ result }) => result?.finishedAt, firstRatedAt(games)) ?? null;
 
 /**
+ * نقاطك لما بدأت مباراة: من المصنفات والاختبارات التي قبلها وحدها. null: ما كان لك رقم وقتها.
+ */
+export function pointsAt(
+  { startedAt, mode }: Pick<GameRecord, 'startedAt' | 'mode'>,
+  games: readonly GameRecord[],
+  placements: readonly PlacementRecord[],
+): number | null {
+  const played = games.filter((game) => game.mode === 'rated' && game.outcome && game.startedAt < startedAt);
+  const tests = placements.filter((test) => test.startedAt < startedAt).map((test) =>
+    (test.result?.finishedAt ?? '') > startedAt ? { ...test, result: null } : test,
+  );
+  const hasPoints = mode === 'rated' || played.length > 0 || tests.some(({ result }) => result !== null);
+  return hasPoints ? playerRating(played, tests).points : null;
+}
+
+/**
  * نقاط اللاعب من سجلاته. المصدر الوحيد لها في التطبيق.
  * من اختار رقمه وترك الاختبار ناقصًا يبدأ من اختياره.
  */

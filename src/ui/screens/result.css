@@ -89,6 +89,11 @@
   background: var(--move-best);
 }
 
+.result-strength {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 .result-row--accuracy,
 .result-row--performance {
   font-weight: 700;

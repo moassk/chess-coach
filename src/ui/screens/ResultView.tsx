@@ -21,6 +21,8 @@ interface ResultViewProps {
   unsettled?: string | null | undefined;
   pgn: string;
   coach: Coach;
+  /** قوة الخصم في المباراة. مباراة المثال بلا قوة */
+  strength?: number;
   player: Side;
   /** null إلى أن يكتمل التحليل، ومكان الجدول يعرض waiting */
   review: GameReview | null;
@@ -35,7 +37,7 @@ interface ResultViewProps {
 
 /** شاشة النهاية كما في الصورتين 04 و13، للمباراة الحقيقية ومباراة المثال. */
 export function ResultView(props: ResultViewProps) {
-  const { title, note, points, unsettled, pgn, coach, player, review, waiting, board, reviewPath, onNewGame } = props;
+  const { title, note, points, unsettled, pgn, coach, strength, player, review, waiting, board, reviewPath, onNewGame } = props;
   const { onExit = () => navigate('/') } = props;
   const { copy, text } = useCopyGame(pgn);
   return (
@@ -57,6 +59,7 @@ export function ResultView(props: ResultViewProps) {
             mine={review.summary[player]}
             theirs={review.summary[otherColor(player)]}
             opponent={coach}
+            strength={strength}
           />
         ) : (
           waiting

@@ -7,6 +7,9 @@ export interface PgnGame {
   date: Date | null;
   white: string;
   black: string;
+  /** القوة المعروضة، أو نقاط اللاعب وقتها. الغائب لا يُكتب */
+  whiteElo?: number | null;
+  blackElo?: number | null;
   outcome: Outcome;
   /** سبب النهاية مكتوب */
   ending: string;
@@ -26,7 +29,8 @@ const pgnDate = (date: Date | null) => {
 const tagText = (value: string) => value.replace(/["\\]/g, "'");
 
 /** نص المباراة بصيغة PGN، بالترويسة القياسية، والسطر لا يتجاوز 80 حرفًا. */
-export function toPgn({ event, date, white, black, outcome, ending, sans }: PgnGame): string {
+export function toPgn(game: PgnGame): string {
+  const { event, date, white, black, whiteElo, blackElo, outcome, ending, sans } = game;
   const result = outcome.winner ? RESULTS[outcome.winner] : '1/2-1/2';
   const tags = [
     ['Event', event],
@@ -36,6 +40,8 @@ export function toPgn({ event, date, white, black, outcome, ending, sans }: PgnG
     ['White', white],
     ['Black', black],
     ['Result', result],
+    ...(whiteElo ? [['WhiteElo', String(whiteElo)]] : []),
+    ...(blackElo ? [['BlackElo', String(blackElo)]] : []),
     ['Termination', ending],
   ].map(([name, value]) => `[${name} "${tagText(value ?? '')}"]`);
 

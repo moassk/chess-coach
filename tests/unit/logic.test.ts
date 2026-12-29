@@ -82,6 +82,19 @@ describe('قائمة النقلات وPGN', () => {
     expect(chess.isCheckmate()).toBe(true);
   });
 
+  it('PGN: القوة والنقاط في WhiteElo وBlackElo، والغائب لا يُكتب', () => {
+    const base = { event: 'لعب حر', date: null, white: 'أ', black: 'ب', ending: '', sans: ['e4'] };
+    const outcome = { winner: null, reason: 'stalemate' } as const;
+    const both = toPgn({ ...base, outcome, whiteElo: 742, blackElo: 700 });
+    expect(both).toContain('[WhiteElo "742"]\n[BlackElo "700"]');
+    const one = toPgn({ ...base, outcome, whiteElo: null, blackElo: 700 });
+    expect(one).not.toContain('WhiteElo');
+    expect(one).toContain('[BlackElo "700"]');
+    const chess = new Chess();
+    chess.loadPgn(both);
+    expect(chess.getHeaders()).toMatchObject({ WhiteElo: '742', BlackElo: '700' });
+  });
+
   it('PGN للخسارة والتعادل', () => {
     const base = { event: 'لعب حر', date: null, white: 'أ', black: 'ب', ending: '', sans: ['e4'] };
     const lost = toPgn({ ...base, outcome: { winner: 'b', reason: 'resignation' } });

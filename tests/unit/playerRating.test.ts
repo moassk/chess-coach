@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { startingPoints } from '../../src/coach/rating';
-import { playerRating, startingTest } from '../../src/data/playerRating';
+import { playerRating, pointsAt, startingTest } from '../../src/data/playerRating';
 import type { GameRecord } from '../../src/data/records';
 import { manyGames } from '../games';
 import { measured, placement } from '../placement';
@@ -14,6 +14,33 @@ const rated = (number: number, change: Partial<GameRecord> = {}): GameRecord => 
   ...change,
 });
 const pointsOf = (...input: Parameters<typeof playerRating>) => playerRating(...input).points;
+
+describe('نقاطك وقت مباراة قديمة', () => {
+  const free = (number: number) => rated(number, { mode: 'free', id: `f${number}` });
+
+  it('من المصنفات التي قبلها وحدها، وفي المصنفة نفسها رقمك قبلها', () => {
+    const games = [free(1), rated(2), rated(3, { strength: 900 }), free(4), rated(5)];
+    const { steps, points } = playerRating(games, []);
+    expect(pointsAt(free(4), games, [])).toBe(steps.get('r3')?.after);
+    expect(pointsAt(rated(3), games, [])).toBe(steps.get('r3')?.before);
+    expect(pointsAt(rated(5), games, [])).toBe(steps.get('r5')?.before);
+    expect(pointsAt(free(6), games, [])).toBe(points);
+  });
+
+  it('قبل أي مصنفة أو اختبار: لا رقم. وأول مصنفة رقم البداية', () => {
+    const games = [free(1), rated(2)];
+    expect(pointsAt(free(1), games, [])).toBeNull();
+    expect(pointsAt(rated(2), games, [])).toBe(700);
+    // ناقصة لا تُحسب
+    expect(pointsAt(free(3), [rated(2, { outcome: null })], [])).toBeNull();
+  });
+
+  it('الاختبار يُحسب إذا انتهى قبلها', () => {
+    const test = measured('t', day(3), 1000);
+    expect(pointsAt(free(2), [], [test])).toBeNull();
+    expect(pointsAt(free(4), [], [test])).toBe(startingPoints(900, test.result));
+  });
+});
 
 describe('من أين تبدأ نقاطك', () => {
   const test = measured('t', day(3), 1000);

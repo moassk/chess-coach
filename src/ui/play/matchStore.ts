@@ -5,6 +5,7 @@ import type { Analyses } from '../../data/analyses';
 import type { LocalData } from '../../data/localData';
 import type { GameRecord, PlayMode } from '../../data/records';
 import { Match, type Opponent } from '../../engine/match';
+import { MoveClock } from '../../engine/moveClock';
 
 export interface MatchSession {
   id: string;
@@ -39,6 +40,8 @@ export class MatchStore {
   readonly #analyses: Analyses;
   readonly #onChange: (session: MatchSession | null) => void;
   #current: MatchSession | null = null;
+  /** يوقف ساعة المباراة المفتوحة عن متابعة إخفاء الصفحة */
+  #stopClock: () => void = () => undefined;
 
   constructor(
     data: LocalData,
@@ -82,6 +85,7 @@ export class MatchStore {
     if (!this.#current) return;
     this.#current.match.abandon();
     this.#current.trainer?.close();
+    this.#stopClock();
     this.#analyses.leave(this.#current.id);
     this.#set(null);
   }
@@ -97,6 +101,23 @@ export class MatchStore {
       opponent: this.#opponent,
       ...(trainer ? { referee: trainer.judge } : {}),
     });
+
+    const clock = this.#startClock();
+    // زمن كل نقلة لي بموقفها. ما لُعب قبل أن نقيس null
+    const own = (ply: number) => ply % 2 === (playerColor === 'w' ? 0 : 1);
+    const times = new Map<number, number | null>();
+    for (const [i, time] of (game.times ?? []).entries()) times.set(i * 2 + (playerColor === 'w' ? 0 : 1), time);
+    const timesOf = (played: readonly string[]) =>
+      [...played.keys()].filter(own).map((ply) => times.get(ply) ?? null);
+    const tick = () => {
+      const { position, moves: played, outcome } = match.view;
+      const isMine = !outcome && !position.outcome && position.turn === playerColor;
+      const last = played.length - 1;
+      clock.turn(isMine ? played.length : null);
+      if (!isMine && own(last)) times.set(last, clock.spent(last) ?? times.get(last) ?? null);
+    };
+    match.subscribe(tick);
+    tick();
 
     let saved = { moves, outcome: match.view.outcome, log: trainer?.log };
     let analyzed = moves;
@@ -117,7 +138,7 @@ export class MatchStore {
       const savedAt = new Date().toISOString();
       const base = { id, startedAt, savedAt, mode, coachId, strength, playerColor };
       const training = log ? { training: log } : {};
-      this.#data.saveGame({ ...base, moves: kept, outcome, ...training });
+      this.#data.saveGame({ ...base, moves: kept, outcome, ...training, times: timesOf(kept) });
     };
     match.subscribe(save);
     // مباراة محفوظة ناقصة: نلحق ما فات من تحليلها
@@ -130,6 +151,16 @@ export class MatchStore {
     }
     this.#set({ id, mode, match, coachId, trainer });
     match.start();
+  }
+
+  /** ساعة لا تحسب وقت إخفاء الصفحة: الخروج للتطبيقات، أو لسان ثانٍ. */
+  #startClock(): MoveClock {
+    const clock = new MoveClock();
+    const watch = () => clock.hidden(document.visibilityState === 'hidden');
+    watch();
+    document.addEventListener('visibilitychange', watch);
+    this.#stopClock = () => document.removeEventListener('visibilitychange', watch);
+    return clock;
   }
 
   #trainerFor({ playerColor, training }: GameStart): Trainer {

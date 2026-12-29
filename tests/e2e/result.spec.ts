@@ -3,6 +3,7 @@ import type { Outcome } from '../../src/engine/game';
 import { reviewGame } from '../../src/coach/gameReview';
 import { LABEL_ORDER, MOVE_LABELS } from '../../src/coach/moves';
 import { PHASE_ORDER, PHASES } from '../../src/coach/summary';
+import { playerRating } from '../../src/data/playerRating';
 import { analysesOf, DRAWN, linesOf, LOST, UNFINISHED, WON } from '../games';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
@@ -36,7 +37,11 @@ for (const [name, game, title, count, coach, corner] of [
       const theirs = review.summary[game.playerColor === 'w' ? 'b' : 'w'];
       const shown = await rows(page);
       const percent = (value: number | null) => (value === null ? '-' : `${value}%`);
-      expect(shown[0]?.slice(1)).toEqual([expect.stringMatching(/أنت$/), expect.stringMatching(`${coach}$`)]);
+      // قوة الخصم جنب اسمه
+      expect(shown[0]?.slice(1)).toEqual([
+        expect.stringMatching(/أنت$/),
+        expect.stringMatching(`${coach} ${game.strength}$`),
+      ]);
       expect(shown[1]).toEqual(['الدقة', percent(mine.accuracy), percent(theirs.accuracy)]);
       const level = (value: number | null) => String(value ?? '-');
       expect(shown[2]).toEqual([
@@ -104,6 +109,30 @@ test.describe('الأزرار', () => {
     expect(pgn).toContain('[Date "2026.12.01"]');
     expect(pgn).toContain('[Result "1-0"]');
     expect(pgn).toContain('39. Re8# 1-0');
+    // ما كان له رقم وقتها: قوة الخصم وحدها
+    expect(pgn).toContain('[BlackElo "900"]');
+    expect(pgn).not.toContain('WhiteElo');
+  });
+
+  test.describe('نسخ مصنفة بالأسود', () => {
+    const first = { ...LOST, id: 'first', mode: 'rated' as const, startedAt: '2026-12-01T08:00:00.000Z' };
+    const second = { ...LOST, id: 'second', mode: 'rated' as const, startedAt: '2026-12-01T09:00:00.000Z' };
+    test.use({ storageState: savedState({ welcomed: true }, [first, second], analysesOf([second])) });
+    test('نقاطي وقتها، لا نقاطي الآن', async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined });
+        document.addEventListener('copy', () => {
+          document.title = (document.activeElement as HTMLTextAreaElement).value;
+        });
+      });
+      const { steps } = playerRating([first, second], []);
+      await openScreen(page, '/result?game=second');
+      await button(page, 'نسخ المباراة').click();
+      await expect(button(page, 'تم النسخ')).toBeVisible();
+      const pgn = await page.title();
+      expect(pgn).toContain(`[WhiteElo "${LOST.strength}"]`);
+      expect(pgn).toContain(`[BlackElo "${steps.get('second')?.before}"]`);
+    });
   });
 
   test('لعبة جديدة: تبدأ بعكس اللون، والنتيجة تبقى بالرابط', async ({ page }) => {

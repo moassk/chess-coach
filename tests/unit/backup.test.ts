@@ -148,6 +148,22 @@ describe('ملف النسخة', () => {
     expect(readBackup(fileOf([TRAINED]))).toEqual({ games: [TRAINED], placements: [], choices });
   });
 
+  it('أزمنة النقلات مع مباراتها، وبدونها كما هي، والعدد أو القيمة الغلط تُرفض', () => {
+    const [game] = manyGames(1) as [GameRecord];
+    const trip = (record: GameRecord) =>
+      readBackup(writeBackup({ games: [record], placements: [], choices: DEFAULT_CHOICES }, new Date())).games[0];
+    for (const [playerColor, own] of [['w', Math.ceil(game.moves.length / 2)], ['b', Math.floor(game.moves.length / 2)]] as const) {
+      const base = { ...game, playerColor, outcome: game.outcome && { ...game.outcome } };
+      const times = Array.from({ length: own }, (_, i) => (i === 0 ? null : 1000 + i));
+      expect(trip({ ...base, times })).toEqual({ ...base, times });
+      expect(trip(base)).toEqual(base);
+      expect(trip(base)).not.toHaveProperty('times');
+      for (const bad of [times.slice(1), [...times, 5], times.map(() => -1), times.map(() => 1.5), 'x']) {
+        expect(() => trip({ ...base, times: bad as number[] })).toThrow();
+      }
+    }
+  });
+
   it('أجوبة المراجعة مع مباراتها، وجواب غير معروف يُرفض', () => {
     const answered: GameRecord = { ...WON, answers: [{ n: 20, intent: 'missed-threat' }] };
     expect(readBackup(fileOf([answered]))).toEqual({ games: [answered], placements: [], choices });

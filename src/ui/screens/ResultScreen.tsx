@@ -3,6 +3,7 @@ import { COACHES, TRAINING_COACH } from '../../coach/coaches';
 import { moveCountText, outcomeText } from '../../coach/outcome';
 import { pointsChangeText, unsettledText } from '../../coach/rating';
 import { MODES } from '../../data/modes';
+import { pointsAt } from '../../data/playerRating';
 import type { GameRecord } from '../../data/records';
 import { Game } from '../../engine/game';
 import { toPgn } from '../../engine/pgn';
@@ -33,7 +34,7 @@ interface FinishedGameProps {
 function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
   const { store } = useMatchStore();
   const { coachId, strengthOf } = useAppState();
-  const { rating } = useSavedData();
+  const { rating, games, placements } = useSavedData();
   const step = rating.steps.get(game.id);
   const { state, review, retry } = useGameAnalysis(game);
   const { moves, playerColor, outcome } = game;
@@ -42,6 +43,7 @@ function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
   const title = outcome ? outcomeText(outcome, playerColor) : '';
   const mode = MODES[game.mode].name;
   const names = playerColor === 'w' ? ['أنت', coach.name] : [coach.name, 'أنت'];
+  const yourPoints = useMemo(() => pointsAt(game, games, placements), [game, games, placements]);
   const [lastStep] = position.lastSteps;
 
   return (
@@ -55,11 +57,14 @@ function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
         date: new Date(game.startedAt),
         white: names[0] ?? '',
         black: names[1] ?? '',
+        whiteElo: playerColor === 'w' ? yourPoints : game.strength,
+        blackElo: playerColor === 'w' ? game.strength : yourPoints,
         outcome: outcome ?? { winner: null, reason: 'resignation' },
         ending: title,
         sans: position.sans,
       })}
       coach={coach}
+      strength={game.strength}
       player={playerColor}
       review={review}
       waiting={<AnalysisStatus state={state} retry={retry} />}
