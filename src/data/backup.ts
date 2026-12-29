@@ -16,9 +16,9 @@ import {
 const APP = 'chess-coach';
 /**
  * يزيد فقط إذا تغيّر شكل الملف بما لا تفهمه النسخ القديمة.
- * 2: مباريات التدريب وسجل توقفاتها. الإصدار 1 يُقرأ كما هو.
+ * 2: مباريات التدريب وسجل توقفاتها. 3: المصنفات. الأقدم يُقرأ كما هو.
  */
-const VERSION = 2;
+const VERSION = 3;
 
 export interface Backup {
   games: GameRecord[];

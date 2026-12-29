@@ -104,10 +104,10 @@ export function PlaySlot(props: PlaySlotProps) {
   return idle;
 }
 
-/** اللعب الحر: تنبيه الحفظ، أو الجملة العادية. */
-export function QuietSlot() {
+/** الحر والمصنفة: تنبيه الحفظ، أو جملة الوضع. */
+export function QuietSlot({ mode }: { mode: 'free' | 'rated' }) {
   const { saveFailed } = useSavedData();
-  if (!saveFailed) return <p className="page-end quiet-note">{MODES.free.note}</p>;
+  if (!saveFailed) return <p className="page-end quiet-note">{MODES[mode].note}</p>;
   return (
     <div className="page-end play-slot">
       <SaveWarning />

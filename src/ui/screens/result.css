@@ -34,6 +34,16 @@
   color: var(--text-muted);
 }
 
+/* سطر النقاط يأخذ ارتفاعه من الصفوف العشرة */
+.result--rated {
+  --result-rest: 528px;
+}
+
+.result-header .result-points {
+  font-weight: 600;
+  color: var(--text);
+}
+
 .result-copy {
   min-width: calc(103 * var(--u));
 }
@@ -89,7 +99,8 @@
   background: var(--move-best);
 }
 
-.result-row--accuracy {
+.result-row--accuracy,
+.result-row--performance {
   font-weight: 700;
 }
 
@@ -107,14 +118,6 @@
 .result-row--accuracy [role='rowheader'] + [role='cell'] strong {
   background: var(--text);
   color: var(--text-on-light);
-}
-
-.result-row--performance {
-  font-weight: 700;
-}
-
-.result-row--performance strong {
-  font-size: calc(19 * var(--u));
 }
 
 .result-note {
@@ -135,6 +138,7 @@
   height: var(--result-row);
 }
 
+.result-row--performance strong,
 .result-row--count strong {
   font-size: calc(19 * var(--u));
 }
@@ -148,17 +152,14 @@
   color: var(--text);
 }
 
-.result-row--phase.is-weakest [role='rowheader'] + [role='cell'] strong {
+.result-row--phase.is-weakest [role='rowheader'] + [role='cell'] strong,
+.result-lesson strong {
   color: var(--accent);
 }
 
 .result-lesson {
   font-size: calc(16 * var(--u));
   line-height: 1.5;
-}
-
-.result-lesson strong {
-  color: var(--accent);
 }
 
 .result-actions {

@@ -5,33 +5,34 @@ import { SmallButton } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { CloseButton } from '../components/TopBar';
 import { useSavedData } from '../data';
-import { useMatchStore } from '../play/MatchProvider';
-import type { MatchSession } from '../play/matchStore';
-import { PlaySlot, QuietSlot } from '../play/PlaySlot';
-import { QuietLayout } from '../play/QuietLayout';
-import { usePlayerMove } from '../play/usePlayerMove';
-import { SURE_TEXT, useTwoStep } from '../play/useTwoStep';
 import { navigate } from '../router';
 import { useAppState } from '../state';
+import { useMatchStore } from './MatchProvider';
+import type { MatchSession } from './matchStore';
+import { PlaySlot, QuietSlot } from './PlaySlot';
+import { QuietLayout } from './QuietLayout';
+import { usePlayerMove } from './usePlayerMove';
+import { SURE_TEXT, useTwoStep } from './useTwoStep';
 
 /**
- * مباراة كاملة ضد Maia. المدرب ساكت، ولا يظهر أي أثر للتحليل.
+ * مباراة كاملة ضد Maia، حرة أو مصنفة. المدرب ساكت، ولا يظهر أي أثر للتحليل.
  * بعد النهاية تبقى الرقعة على الموقف الأخير، واللاعب يفتح النتيجة بنفسه.
  */
-export function FreePlayScreen() {
+export function QuietMatch({ mode }: { mode: 'free' | 'rated' }) {
   const { session, store } = useMatchStore();
   const { coachId, strengthOf } = useAppState();
   const strength = strengthOf(coachId).value;
 
   // عند فتح الشاشة فقط: يكمل المباراة الموجودة أو يبدأ وحدة
   useEffect(() => {
-    store.open({ mode: 'free', coachId, strength });
+    store.open({ mode, coachId, strength });
   }, []);
 
-  if (session?.mode !== 'free') return null;
+  if (session?.mode !== mode) return null;
   return (
     <LiveMatch
       key={session.id}
+      mode={mode}
       session={session}
       onExit={() => {
         navigate('/');
@@ -42,11 +43,12 @@ export function FreePlayScreen() {
 }
 
 interface LiveMatchProps {
+  mode: 'free' | 'rated';
   session: MatchSession;
   onExit: () => void;
 }
 
-function LiveMatch({ session: { match, coachId }, onExit }: LiveMatchProps) {
+function LiveMatch({ mode, session: { match, coachId }, onExit }: LiveMatchProps) {
   const view = useSyncExternalStore(match.subscribe, () => match.view);
   const { settings } = useAppState();
   const move = usePlayerMove(match, view, settings.confirmMove);
@@ -60,7 +62,7 @@ function LiveMatch({ session: { match, coachId }, onExit }: LiveMatchProps) {
 
   return (
     <QuietLayout
-      title={MODES.free.name}
+      title={MODES[mode].name}
       start={<CloseButton label="خروج" onClick={exit.press} armed={exit.armed} />}
       end={
         outcome ? undefined : (
@@ -81,13 +83,13 @@ function LiveMatch({ session: { match, coachId }, onExit }: LiveMatchProps) {
       moves={position.sans}
       slot={
         <PlaySlot
-          mode="free"
+          mode={mode}
           view={view}
           move={move}
           playerColor={match.playerColor}
           onRetry={() => match.retry()}
           onSeeResult={() => navigate('/result')}
-          idle={<QuietSlot />}
+          idle={<QuietSlot mode={mode} />}
         />
       }
     />

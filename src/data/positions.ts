@@ -1,18 +1,6 @@
-import { sampleGame } from './sampleGame';
-
 type LastMove = readonly [from: string, to: string];
 
-/** مواقف ثابتة للخطوة 1. المصنفة: أول 8 نقلات من المباراة التجريبية. */
-const quietMoves = sampleGame.moves.filter((move) => move.n <= 8);
-const quietLast = quietMoves[quietMoves.length - 1];
-if (!quietLast) throw new Error('المباراة التجريبية فارغة');
-
-export const QUIET_GAME = {
-  fen: quietLast.fenAfter,
-  last: [quietLast.uci.slice(0, 2), quietLast.uci.slice(2, 4)] as LastMove,
-  moves: quietMoves.map((move) => move.san),
-};
-
+/** موقف ثابت لشاشة الاختبار، إلى جزئها في الخطوة 7. */
 export const PLACEMENT_QUESTION = {
   number: 3,
   total: 8,

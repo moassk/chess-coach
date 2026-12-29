@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { player } from '../../src/data/player';
+import { UNKNOWN_POINTS } from '../../src/coach/rating';
 import { Game } from '../../src/engine/game';
 import type { MaiaSession } from '../../src/engine/maia/session';
 import { opponentElos, pickMove, seededRandom } from '../../src/engine/pick';
@@ -27,7 +27,7 @@ describe('مباراة البلاغ: النقلات النادرة لا تتكر
   ])(`%s لا تُختار في ${DRAWS} سحب`, async (_, game, strength, played, uci, choices) => {
     expect(game[played]).toBe(uci);
     const { fen } = new Game(game.slice(0, played)).position;
-    const { moves } = await maia.evaluate({ fen, ...opponentElos(strength, player.points) });
+    const { moves } = await maia.evaluate({ fen, ...opponentElos(strength, UNKNOWN_POINTS) });
     // النقلة قانونية وموجودة في القائمة، فغيابها من السحب بسبب الحد لا بسبب الترميز
     const probability = moves.find((move) => move.uci === uci)?.probability ?? 0;
     expect(probability).toBeGreaterThan(0);

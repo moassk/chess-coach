@@ -60,7 +60,8 @@ describe('أول تشغيل والقراءة', () => {
     expect(data.snapshot).toEqual({
       choices: DEFAULT_CHOICES,
       games: [],
-      unfinished: { free: null, training: null },
+      unfinished: { free: null, training: null, rated: null },
+      rating: { points: 700, ratedGames: 0, steps: new Map() },
       lastFinished: null,
       saveFailed: false,
     });
@@ -87,6 +88,28 @@ describe('أول تشغيل والقراءة', () => {
     expect([data.nextColor('free'), data.nextColor('training')]).toEqual(['b', 'w']);
     data.saveGame(game('3', { mode: 'training', playerColor: 'b', outcome: lost }));
     expect(data.snapshot.unfinished.free?.id).toBe('1');
+  });
+
+  it('نقاطك من المصنفات المنتهية وحدها، وترجع نفسها بعد القراءة', async () => {
+    const { data, database } = await open();
+    const won = { winner: 'w', reason: 'checkmate' } as const;
+    data.saveGame(game('1', { outcome: won }));
+    data.saveGame(game('2', { mode: 'training', outcome: lost }));
+    data.saveGame(game('3', { mode: 'rated' }));
+    expect(data.snapshot.rating).toMatchObject({ points: 700, ratedGames: 0 });
+    expect(data.snapshot.unfinished.rated?.id).toBe('3');
+    data.saveGame(game('3', { mode: 'rated', outcome: won }));
+    const { points, steps } = data.snapshot.rating;
+    expect(points).toBeGreaterThan(700);
+    expect(steps.get('3')).toEqual({ before: 700, after: points, n: 1 });
+    // بالأسود: نتيجة «b» فوز لك، والاستسلام خسارة
+    data.saveGame(game('4', { mode: 'rated', playerColor: 'b', outcome: lost }));
+    expect(data.snapshot.rating.points).toBeGreaterThan(points);
+    await data.settled();
+    const again = await open(database);
+    expect(again.data.snapshot.rating).toEqual(data.snapshot.rating);
+    data.clear();
+    expect(data.snapshot.rating).toMatchObject({ points: 700, ratedGames: 0 });
   });
 
   it('سجل خربان لا يوقف التطبيق ولا يُحذف', async () => {

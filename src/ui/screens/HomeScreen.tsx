@@ -1,8 +1,7 @@
 import { COACHES } from '../../coach/coaches';
 import { moveCountText } from '../../coach/outcome';
-import { pointsText, ratedGamesLeft } from '../../coach/rating';
+import { pointsText, settleText } from '../../coach/rating';
 import { MODES } from '../../data/modes';
-import { player } from '../../data/player';
 import type { GameRecord } from '../../data/records';
 import { Avatar } from '../components/Avatar';
 import { ChoiceButton, SmallButton } from '../components/Button';
@@ -19,13 +18,11 @@ const unfinishedNote = ({ coachId, moves }: GameRecord) =>
   `ضد ${COACHES[coachId].name}، ${moveCountText(moves.length)}`;
 
 export function HomeScreen() {
-  const { unfinished } = useSavedData();
+  const { unfinished, rating } = useSavedData();
   const { coachId } = useAppState();
   const coach = COACHES[coachId];
   const modes = Object.values(MODES);
-  // الزر الأساسي هو أول وضع جاهز
-  const main = modes.find((mode) => mode.ready);
-  const gamesLeft = ratedGamesLeft(player.ratedGames);
+  const settle = settleText(rating.ratedGames);
   return (
     <main className="page home">
       <div className="home-top">
@@ -35,9 +32,9 @@ export function HomeScreen() {
       <header className="home-header">
         <div>
           <h1>نقاطك</h1>
-          <div className="home-points">{pointsText(player.points, player.ratedGames)}</div>
+          <div className="home-points">{pointsText(rating.points, rating.ratedGames)}</div>
         </div>
-        {gamesLeft > 0 && <p>باقي {gamesLeft} مباريات مصنفة ويثبت رقمك</p>}
+        {settle && <p>{settle}</p>}
       </header>
       <section className="home-coach">
         <div className="coach-line">
@@ -55,13 +52,13 @@ export function HomeScreen() {
       <SaveWarning />
       <div className="page-end home-modes">
         {modes.map((mode) => {
-          const game = 'resume' in mode ? unfinished[mode.id] : null;
+          const game = unfinished[mode.id];
           return (
             <ChoiceButton
               key={mode.path}
-              primary={mode === main}
-              disabled={!mode.ready}
-              title={game && 'resume' in mode ? mode.resume : mode.name}
+              // الأول هو الأساسي
+              primary={mode === modes[0]}
+              title={game ? mode.resume : mode.name}
               note={game ? unfinishedNote(game) : mode.homeLine}
               onClick={() => navigate(mode.path)}
             />

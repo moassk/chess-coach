@@ -10,6 +10,7 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
       ['الرئيسية', '/'],
       ['تدريب', '/play/training'],
       ['لعب حر', '/play/free'],
+      ['مصنفة', '/play/rated'],
       ['نهاية آخر مباراة', '/result'],
       ['مناقشة آخر مباراة', '/review'],
       ['مبارياتي', '/games'],
@@ -23,7 +24,6 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
     items: [
       ['نهاية مباراة المثال', '/dev/result'],
       ['اختبار المستوى', '/test'],
-      ['مصنفة', '/play/rated'],
     ],
   },
   {

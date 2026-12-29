@@ -61,12 +61,12 @@ test.describe('أول دخول', () => {
   });
 });
 
-/** إلى أن تُبنى: المزامنة خطوة 5، والمهارات والهدف 7 و8. */
+/** إلى أن تُبنى: المزامنة خطوة 5، والمهارات آخر الخطوة 7، والهدف 8. */
 test('الشاشات ما توعد بشي لم يُبنَ', async ({ page }) => {
   for (const path of ['/', '/play/free', '/settings']) {
     await openScreen(page, path);
     await expect(page.getByText(/المزامنة|هدفك|رؤية التهديد/)).toHaveCount(0);
   }
   await openScreen(page, '/');
-  await expect(page.getByText('باقي 10 مباريات مصنفة ويثبت رقمك')).toBeVisible();
+  await expect(page.getByText('باقي 10 مباريات ويثبت رقمك')).toBeVisible();
 });

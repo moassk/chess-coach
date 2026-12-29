@@ -42,6 +42,12 @@ const emptyDatabase = {
   write: async () => undefined,
 };
 
+const loaded = async (games: GameRecord[]) => {
+  const data = new LocalData({ ...emptyDatabase, readAll: async () => ({ games, choices: null }) });
+  await data.load();
+  return data;
+};
+
 describe('ملف النسخة', () => {
   it('50 مباراة وناقصة ذهابًا وإيابًا: نفسها بالضبط', () => {
     const games = [...manyGames(50), UNFINISHED];
@@ -79,7 +85,7 @@ describe('ملف النسخة', () => {
   });
 
   it('ملف من نسخة أحدث له رسالته', () => {
-    expect(problemOf(tamper((file) => (file.version = 3)))).toBe('newer');
+    expect(problemOf(tamper((file) => (file.version = 4)))).toBe('newer');
   });
 
   it('نسخة الإصدار 1 تُقرأ: مباريات حرة، بلا إعداد «كلام المدرب»', () => {
@@ -88,6 +94,23 @@ describe('ملف النسخة', () => {
       delete file.choices.settings.coachStyle;
     });
     expect(readBackup(old)).toEqual({ games: [WON, UNFINISHED], choices });
+  });
+
+  it('نسخة الإصدار 2 تُقرأ كما هي: حرة وتدريب', () => {
+    const old = tamper((file) => (file.version = 2), [WON, TRAINED]);
+    expect(readBackup(old)).toEqual({ games: [WON, TRAINED], choices });
+  });
+
+  it('المصنفة: نفسها ذهابًا وإيابًا، وترجع معها النقاط نفسها', async () => {
+    const rated = manyGames(12).map((game): GameRecord => ({ ...game, mode: 'rated' }));
+    const from = await loaded(rated);
+    const file = readBackup(writeBackup({ games: rated, choices }, NOW));
+    expect(file).toEqual({ games: rated, choices });
+    const to = await loaded([]);
+    to.restore(file);
+    expect(from.snapshot.rating.ratedGames).toBe(12);
+    expect(from.snapshot.rating.points).not.toBe(700);
+    expect(to.snapshot.rating).toEqual(from.snapshot.rating);
   });
 
   it('مباراة التدريب بتوقفاتها وأسئلتها: نفسها ذهابًا وإيابًا', () => {
@@ -106,7 +129,7 @@ describe('ملف النسخة', () => {
     ['نوع توقف غير معروف', (game: any) => (game.training.stops[0].kind = 'x')],
     ['رقم نقلة غلط', (game: any) => (game.training.stops[0].n = -1)],
     ['سؤال بلا جواب', (game: any) => delete game.training.questions[0].right],
-    ['وضع غير معروف', (game: any) => (game.mode = 'rated')],
+    ['وضع غير معروف', (game: any) => (game.mode = 'blitz')],
   ])('يرفض سجل تدريب خربان: %s', (_, change) => {
     expect(problemOf(tamper((file) => change(file.games[0]), [TRAINED]))).toBe('damaged');
   });

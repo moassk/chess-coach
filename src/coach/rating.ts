@@ -40,6 +40,8 @@ export interface MeasuredLevel {
 export interface RatingStep {
   before: number;
   after: number;
+  /** ترتيبها بين المصنفات، من 1 */
+  n: number;
 }
 
 export interface Rating {
@@ -89,7 +91,8 @@ export function ratingOf(start: GlickoRating, games: readonly RatedResult[]): Ra
   let rating = start;
   for (const game of [...games].sort(byStart)) {
     const next = afterGame(rating, game);
-    steps.set(game.id, { before: Math.round(rating.points), after: Math.round(next.points) });
+    const [before, after] = [Math.round(rating.points), Math.round(next.points)];
+    steps.set(game.id, { before, after, n: steps.size + 1 });
     rating = next;
   }
   return { points: Math.round(rating.points), ratedGames: games.length, steps };
@@ -101,6 +104,13 @@ export function ratedGamesLeft(ratedGames: number): number {
 
 export function pointsText(points: number, ratedGames: number): string {
   return ratedGamesLeft(ratedGames) > 0 ? `${points}؟` : String(points);
+}
+
+/** سطر النقاط في نهاية المصنفة: «نقاطك 742، زادت 18». لمباراة قديمة: «نقاطك بعدها 742». */
+export function pointsChangeText({ before, after, n }: RatingStep, isLast: boolean): string {
+  const change = after - before;
+  const verb = change > 0 ? `زادت ${change}` : change < 0 ? `نقصت ${-change}` : 'ما تغيّرت';
+  return `نقاطك ${isLast ? '' : 'بعدها '}${pointsText(after, n)}، ${verb}`;
 }
 
 /** «باقي 3 مباريات ويثبت رقمك». null إذا ثبت. */

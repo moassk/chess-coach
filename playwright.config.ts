@@ -28,6 +28,7 @@ const EVERYWHERE = [
   'coach-words.spec.ts',
   'training.spec.ts',
   'games.spec.ts',
+  'rated.spec.ts',
 ];
 
 export default defineConfig({

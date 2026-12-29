@@ -13,7 +13,7 @@ test('كل شاشة لعب لها عنوانها، و«خروج» يرجع لل�
   for (const [path, title, site] of [
     ['/play/free', 'لعب حر', SITE],
     ['/play/training', 'تدريب: حماية القطع', SITE],
-    ['/play/rated', 'مصنفة', DEV_SITE],
+    ['/play/rated', 'مصنفة', SITE],
     ['/test', 'اختبار المستوى', DEV_SITE],
   ] as const) {
     await openScreen(page, path, site);
@@ -25,19 +25,21 @@ test('كل شاشة لعب لها عنوانها، و«خروج» يرجع لل�
   }
 });
 
-test('الرئيسية: التدريب هو الأساسي والمصنفة معطّلة، والمدربين والإعدادات', async ({
+test('الرئيسية: التدريب هو الأساسي، والأوضاع الثلاثة تعمل، والمدربين والإعدادات', async ({
   page,
 }) => {
   await openScreen(page, '/');
   const training = page.getByRole('button', { name: /^تدريب/ });
   await expect(training).toHaveClass(/choice--primary/);
   await expect(page.locator('.choice--primary')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: /^مصنفة/ })).toBeDisabled();
   await training.click();
   await expectPath(page, '/play/training');
   await press(page, 'خروج');
   await press(page, /^لعب حر/);
   await expectPath(page, '/play/free');
+  await press(page, 'خروج');
+  await press(page, /^مصنفة/);
+  await expectPath(page, '/play/rated');
   await press(page, 'خروج');
   await press(page, 'غيّر');
   await expectPath(page, '/coaches');
@@ -49,7 +51,7 @@ test('الرئيسية: التدريب هو الأساسي والمصنفة مع
 });
 
 test('المصنفة لها جملتها الخاصة', async ({ page }) => {
-  await openScreen(page, '/play/rated', DEV_SITE);
+  await openScreen(page, '/play/rated');
   await expect(
     page.getByText('المدرب ساكت، والنتيجة تغيّر نقاطك.'),
   ).toBeVisible();

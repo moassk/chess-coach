@@ -4,10 +4,10 @@ import type { DataSnapshot, LocalData } from '../data/localData';
 import { AnalysesProvider } from './analyses';
 import { DataProvider, useSavedData } from './data';
 import { MatchProvider } from './play/MatchProvider';
+import { QuietMatch } from './play/QuietMatch';
 import { replacePath, usePath } from './router';
 import type { Route } from './routes';
 import { CoachesScreen } from './screens/CoachesScreen';
-import { FreePlayScreen } from './screens/FreePlayScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { ResultScreen } from './screens/ResultScreen';
@@ -22,7 +22,8 @@ import './styles/stages.css';
 const SCREENS: Record<Route, ReactNode> = {
   '/': <HomeScreen />,
   '/welcome': <WelcomeScreen />,
-  '/play/free': <FreePlayScreen />,
+  '/play/free': <QuietMatch key="free" mode="free" />,
+  '/play/rated': <QuietMatch key="rated" mode="rated" />,
   '/play/training': <TrainingScreen />,
   '/result': <ResultScreen />,
   '/review': <ReviewScreen />,

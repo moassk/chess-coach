@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { COACHES, TRAINING_COACH } from '../../coach/coaches';
 import { moveCountText, outcomeText } from '../../coach/outcome';
+import { pointsChangeText } from '../../coach/rating';
 import { MODES } from '../../data/modes';
 import type { GameRecord } from '../../data/records';
 import { Game } from '../../engine/game';
@@ -9,6 +10,7 @@ import { useGameAnalysis } from '../analyses';
 import { AnalysisStatus } from '../components/AnalysisStatus';
 import { GameBoard } from '../components/GameBoard';
 import { useFinishedGame } from '../finished';
+import { useSavedData } from '../data';
 import { useMatchStore } from '../play/MatchProvider';
 import { navigate } from '../router';
 import { useAppState } from '../state';
@@ -31,6 +33,8 @@ interface FinishedGameProps {
 function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
   const { store } = useMatchStore();
   const { coachId, strengthOf } = useAppState();
+  const { rating } = useSavedData();
+  const step = rating.steps.get(game.id);
   const { state, review, retry } = useGameAnalysis(game);
   const { moves, playerColor, outcome } = game;
   const coach = COACHES[game.coachId];
@@ -44,6 +48,7 @@ function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
     <ResultView
       title={title}
       note={`${moveCountText(moves.length)}، ${mode}`}
+      points={step && pointsChangeText(step, step.n === rating.ratedGames)}
       pgn={toPgn({
         event: mode,
         date: new Date(game.startedAt),

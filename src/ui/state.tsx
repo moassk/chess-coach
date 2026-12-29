@@ -1,15 +1,14 @@
 import type { CoachId } from '../coach/coaches';
 import { autoStrength } from '../coach/strength';
-import { player } from '../data/player';
 import type { Settings } from '../data/records';
 import { useLocalData, useSavedData } from './data';
 
 /** اختيارات اللاعب. كل تغيير ينحفظ على الجهاز مباشرة. */
 export function useAppState() {
   const data = useLocalData();
-  const { choices } = useSavedData();
+  const { choices, rating } = useSavedData();
   const { coachId, strengths, settings } = choices;
-  const auto = autoStrength(player.points);
+  const auto = autoStrength(rating.points);
 
   return {
     coachId,

@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
-import { pointsText, ratedGamesLeft } from '../../src/coach/rating';
+import { pointsChangeText, pointsText, ratedGamesLeft } from '../../src/coach/rating';
 import { closestMove, tableWindow } from '../../src/coach/review';
 import { autoStrength, strengthText } from '../../src/coach/strength';
 import { sampleGame } from '../../src/data/sampleGame';
@@ -29,6 +29,12 @@ describe('النقاط المؤقتة', () => {
     expect(ratedGamesLeft(4)).toBe(6);
     expect(pointsText(700, 4)).toBe('700؟');
     expect(pointsText(700, 10)).toBe('700');
+  });
+
+  it('سطر النقاط في نهاية المصنفة', () => {
+    expect(pointsChangeText({ before: 700, after: 742, n: 3 }, true)).toBe('نقاطك 742؟، زادت 42');
+    expect(pointsChangeText({ before: 742, after: 724, n: 12 }, true)).toBe('نقاطك 724، نقصت 18');
+    expect(pointsChangeText({ before: 700, after: 700, n: 11 }, false)).toBe('نقاطك بعدها 700، ما تغيّرت');
   });
 });
 

@@ -94,7 +94,9 @@ test.describe('جهاز فيه مباريات', () => {
     }
     await page.screenshot({ path: `screenshots/${info.project.name}/backup-damaged.png` });
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
-    await choose(page, good.replace('"version":2', '"version":3'));
+    const newer = good.replace(/"version":\d+/, '"version":999');
+    expect(newer).not.toBe(good);
+    await choose(page, newer);
     await expect(page.getByText('الملف من نسخة أحدث. حدّث التطبيق ثم جرّب.')).toBeVisible();
     await choose(page, good);
     await expect(page.getByText('رجعت ولا مباراة، ومباراتين موجودة من قبل')).toBeVisible();
@@ -126,7 +128,7 @@ test('على الجوال: ورقة المشاركة بالملف كاملًا،
   await button(page, 'تنزيل').click();
   await expect(page.getByText('طلعت نسخة فيها ولا مباراة')).toBeVisible();
   const [shared] = await page.evaluate(() => (window as unknown as { shared: string[] }).shared);
-  expect(shared).toMatch(/^chess-coach-[\d-]+\.json\|\{"app":"chess-coach","version":2/);
+  expect(shared).toMatch(/^chess-coach-[\d-]+\.json\|\{"app":"chess-coach","version":3,/);
 });
 
 test('زر «اختيار» يفتح منتقي الملفات', async ({ page }) => {

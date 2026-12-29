@@ -1,8 +1,8 @@
 import type { CoachId } from '../../coach/coaches';
+import { autoStrength } from '../../coach/strength';
 import { EMPTY_LOG, Trainer } from '../../coach/trainer';
 import type { Analyses } from '../../data/analyses';
 import type { LocalData } from '../../data/localData';
-import { player } from '../../data/player';
 import type { GameRecord, PlayMode } from '../../data/records';
 import { MaiaOpponent } from '../../engine/maia/opponent';
 import { Match, type Opponent } from '../../engine/match';
@@ -13,13 +13,14 @@ export interface MatchSession {
   mode: PlayMode;
   match: Match;
   coachId: CoachId;
-  /** في التدريب فقط. اللعب الحر بلا مدرب أصلًا، فلا يقدر يتكلم */
+  /** في التدريب فقط. الحر والمصنفة بلا مدرب أصلًا، فلا يقدر يتكلم */
   trainer: Trainer | null;
 }
 
 interface NewMatch {
   mode: PlayMode;
   coachId: CoachId;
+  /** قوة المدرب المختارة. المصنفة لا تأخذها: خصمها أقرب 100 لنقاطك دائمًا */
   strength: number;
 }
 
@@ -61,14 +62,17 @@ export class MatchStore {
     else this.startNew(options);
   }
 
+  /** مصنفة ناقصة تُكمل أولًا، فلا يهرب أحد من خسارة بمباراة جديدة. */
   startNew({ mode, coachId, strength }: NewMatch): void {
     this.leave();
+    const { unfinished, rating } = this.#data.snapshot;
+    if (mode === 'rated' && unfinished.rated) return this.#start(unfinished.rated);
     this.#start({
       id: newId(),
       startedAt: new Date().toISOString(),
       mode,
       coachId,
-      strength,
+      strength: mode === 'rated' ? autoStrength(rating.points) : strength,
       playerColor: this.#data.nextColor(mode),
       moves: [],
     });
@@ -90,7 +94,7 @@ export class MatchStore {
       playerColor,
       strength,
       moves,
-      playerPoints: player.points,
+      playerPoints: this.#data.snapshot.rating.points,
       opponent: this.#opponent,
       ...(trainer ? { referee: trainer.judge } : {}),
     });

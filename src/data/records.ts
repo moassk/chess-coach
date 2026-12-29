@@ -6,9 +6,8 @@ import type { TrainingLog } from '../coach/trainer';
 import type { Color, Outcome } from '../engine/game';
 import type { PositionLines } from '../engine/stockfish/lines';
 
-/** الأوضاع التي تُلعب الآن. المصنفة في الخطوة 7. */
-export type PlayMode = 'free' | 'training';
-export const PLAY_MODES: readonly PlayMode[] = ['free', 'training'];
+export type PlayMode = 'free' | 'training' | 'rated';
+export const PLAY_MODES: readonly PlayMode[] = ['free', 'training', 'rated'];
 
 /** سجل مباراة واحدة. كل ما بعده (النقاط والخطة والتحليل) يُحسب من هذه السجلات. */
 export interface GameRecord {

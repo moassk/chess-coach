@@ -1,7 +1,9 @@
 import type { ReviewAnswer } from '../coach/talk/question';
+import type { Rating } from '../coach/rating';
 import { Game, otherColor, type Color } from '../engine/game';
 import { continues, withAnswers, type Backup } from './backup';
 import type { Database, SavedData } from './database';
+import { playerRating } from './playerRating';
 import { DEFAULT_CHOICES, type Choices, type GameRecord, type PlayMode } from './records';
 
 export interface DataSnapshot {
@@ -10,6 +12,8 @@ export interface DataSnapshot {
   games: readonly GameRecord[];
   /** المباراة التي لم تكتمل في كل وضع، ويكملها زر الوضع في الرئيسية */
   unfinished: Readonly<Record<PlayMode, GameRecord | null>>;
+  /** نقاطك، محسوبة من المصنفات المنتهية */
+  rating: Rating;
   /** آخر مباراة اكتملت، وتعرضها شاشة النهاية */
   lastFinished: GameRecord | null;
   /** فيه شي ما انحفظ على الجهاز */
@@ -239,7 +243,12 @@ export class LocalData {
     return {
       choices: this.#choices,
       games,
-      unfinished: { free: unfinishedIn('free'), training: unfinishedIn('training') },
+      unfinished: {
+        free: unfinishedIn('free'),
+        training: unfinishedIn('training'),
+        rated: unfinishedIn('rated'),
+      },
+      rating: playerRating(games),
       lastFinished: games.findLast(({ outcome }) => outcome !== null) ?? null,
       saveFailed: this.#saveFailed,
     };
