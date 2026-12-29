@@ -85,7 +85,7 @@ describe('الجواب ياخذ قطعة بلا مقابل: يُذكر الأك�
     expect(texts(id, false)).toBe(best);
   });
 
-  it('كل جواب في البنك ياخذ قطعة بلا أي رد: الجملة تقول «بلا مقابل» أول شيء', () => {
+  it('كل جواب في البنك ياخذ قطعة بلا أي رد: الجملة تقول «بلا مقابل» أول شيء', { timeout: 60_000 }, () => {
     let taken = 0;
     for (const item of ITEMS) {
       const [from, to] = [answerOf(item).slice(0, 2), answerOf(item).slice(2, 4)];

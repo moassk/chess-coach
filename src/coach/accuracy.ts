@@ -15,8 +15,13 @@ const WEIGHT = { min: 0.5, max: 12 };
 /** المتوسط التوافقي ينهار عند الصفر، فأي دقة أقل من هذا تُحسب به. */
 const LEAST_ACCURACY = 1;
 
-/** نقلات فرصتها قبلها خارج هذا المدى لا تُحسب في المراحل: المباراة محسومة، وأي نقلة تطلع 100%. */
+/** خارج هذا المدى الموقف محسوم: لا يُحسب في «مستوى الأداء»، والمدرب يعلّق على المهم فقط. */
 const DECIDED = { below: 3, above: 97 };
+/**
+ * نقلات فرصتها قبلها خارج هذا المدى لا تُحسب في المراحل، لأن أي نقلة فيها تطلع قريبة من 100%.
+ * أدناه 10 لا 3: لاعب خسران يسلّم قطعه ولا تنزل فرصته، فترتفع مرحلته بلا سبب.
+ */
+const PHASE_OPEN = { below: 10, above: 97 };
 /** الموقف ليس محسومًا لأحد. المكان الوحيد لهذا الحد. */
 export const isOpen = (chance: number): boolean =>
   chance >= DECIDED.below && chance <= DECIDED.above;
@@ -90,4 +95,9 @@ export const gameAccuracy = (moves: readonly AnalyzedMove[], side: Side): number
 
 /** دقة مرحلة: الحساب نفسه على نقلاتها، بدون النقلات التي كانت فيها المباراة محسومة. */
 export const phaseAccuracy = (moves: readonly AnalyzedMove[], side: Side): number | null =>
-  accuracyOf(moves, side, isUndecided, LEAST_MOVES);
+  accuracyOf(
+    moves,
+    side,
+    ({ chanceBefore }) => chanceBefore >= PHASE_OPEN.below && chanceBefore <= PHASE_OPEN.above,
+    LEAST_MOVES,
+  );

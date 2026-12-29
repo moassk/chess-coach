@@ -1,5 +1,5 @@
 import type { PositionLines } from '../engine/stockfish/lines';
-import { classifyGame, hasMateInOne, LIMITS } from './classify';
+import { classifyGame, givesAway, hasMateInOne, LIMITS } from './classify';
 import { timesText } from './countText';
 import { explainMistake, isReason, type Explanation, type ReasonKind } from './explain';
 import type { AnalyzedMove, LabeledMove, Side } from './moves';
@@ -15,6 +15,8 @@ export interface ReviewedMove extends LabeledMove {
   alsoGood: string | null;
   /** بعدها عند خصمك كش مات، والأفضل ما يسمح به. ولو لم ينقص فرصتك */
   allowsMate: boolean;
+  /** من classify.ts: givesAway */
+  gaveAway: boolean;
 }
 
 export interface GameReview {
@@ -137,6 +139,16 @@ export function lessonOf(mine: readonly ReviewedMove[]): string | null {
   return found && [found.lesson, found.habit].filter(Boolean).join(' ');
 }
 
+/** ثاني أفضل نقلة، إذا كانت لا تسلّم قطعة ولا تسمح بمات. ردّ الخصم عليها من خطها نفسه. */
+function closeSecond(fenBefore: string, before: PositionLines): string | null {
+  const [, second] = before;
+  const [uci, ...pv] = second?.pv ?? [];
+  if (!second || !uci) return null;
+  const { score } = second;
+  const his = 'mate' in score ? { mate: -score.mate } : { cp: -score.cp };
+  return givesAway({ fenBefore, uci, before, after: [{ score: his, pv }] }) === null ? uci : null;
+}
+
 /** كل ما تعرضه شاشتا النهاية والتحليل عن مباراة حقيقية. strength قوة الخصم، لـ«مستوى الأداء». */
 export function reviewGame(
   uciMoves: readonly string[],
@@ -163,7 +175,7 @@ export function reviewGame(
         ...move,
         fenBefore,
         explanation,
-        alsoGood: second && gap !== null && gap < LIMITS.weak ? (second.pv[0] ?? null) : null,
+        alsoGood: gap !== null && gap < LIMITS.weak ? closeSecond(fenBefore, before) : null,
         allowsMate: isMating(after) && !isMated(before),
       },
     ];

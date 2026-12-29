@@ -33,13 +33,19 @@ const THREATS = new Set<ReasonKind>([
 /** وسط المباراة في هدف «خطة الوسط» */
 const MIDDLE = { from: 10, to: 25 } as const;
 
+/**
+ * الأخطاء التي قيس عليها المتوقع (skillBaseline.ts)، والمحفوظة مع المباريات القديمة: بحجم الخسارة من الفرصة.
+ * ما صار خطأ لأنه سلّم قطعة في موقف خسران لا يُحسب هنا، فتبقى المقارنة صحيحة.
+ */
+const isMeasured = (move: ReviewedMove) => isMistake(move) && !move.gaveAway;
+
 export function gameSkills(mine: readonly ReviewedMove[]): GameSkills {
   const count = (kinds: ReadonlySet<ReasonKind>) =>
     mine.filter(
-      (move) => isMistake(move) && isReason(move.explanation) && kinds.has(move.explanation.kind),
+      (move) => isMeasured(move) && isReason(move.explanation) && kinds.has(move.explanation.kind),
     ).length;
   const middle = mine.filter(({ n }) => n >= MIDDLE.from && n <= MIDDLE.to);
-  const good = middle.filter((move) => move.loss < LIMITS.weak && !isMistake(move)).length;
+  const good = middle.filter((move) => move.loss < LIMITS.weak && !isMeasured(move)).length;
   return { protect: count(PROTECT), threats: count(THREATS), plan: { good, total: middle.length } };
 }
 

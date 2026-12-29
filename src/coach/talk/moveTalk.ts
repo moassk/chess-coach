@@ -88,8 +88,9 @@ function bestMove(game: TalkGame, ply: number, variant: number): Say {
 }
 
 /** فرصتك قبل النقلة وبعدها. المات الذي فاتك قد لا يغيّرها. */
-function chances({ chanceBefore, chanceAfter }: AnalyzedMove, variant: number): Say {
+function chances({ chanceBefore, chanceAfter, gaveAway }: AnalyzedMove, variant: number): Say {
   const [before, after] = [percent(chanceBefore), percent(chanceAfter)];
+  if (before === after && gaveAway) return say(`فرصتك كانت ${before} أصلًا، فما نزلت.`);
   if (before === after) return say(`فرصتك بقيت ${after}، لكن المباراة كانت تنتهي هنا.`);
   return say(
     rotate([`فرصتك كانت ${before}، وصارت ${after}.`, `نزلت فرصتك من ${before} إلى ${after}.`], variant),

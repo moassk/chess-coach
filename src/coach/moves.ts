@@ -36,6 +36,8 @@ export interface AnalyzedMove extends LabeledMove {
   /** فرصة فوز صاحب النقلة قبلها وبعدها، من 0 إلى 100 */
   chanceBefore: number;
   chanceAfter: number;
+  /** صار «خطأ» أو «خطأ كبير» لأنه سلّم قطعة أو سمح بكش مات، وفرصتك ما نزلت: كانت قريبة من صفر */
+  gaveAway: boolean;
 }
 
 const PIECE_NAMES: Record<string, string> = {

@@ -36,6 +36,7 @@ const mine = sampleGame.moves.flatMap((move, ply): ReviewedMove[] => {
         : null,
       alsoGood: null,
       allowsMate: false,
+      gaveAway: false,
     },
   ];
 });

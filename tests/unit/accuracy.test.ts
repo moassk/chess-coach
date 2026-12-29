@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gameAccuracy, moveAccuracy, phaseAccuracy } from '../../src/coach/accuracy';
+import { gameAccuracy, isOpen, moveAccuracy, phaseAccuracy } from '../../src/coach/accuracy';
 import { classifyGame } from '../../src/coach/classify';
 import type { AnalyzedMove, Side } from '../../src/coach/moves';
 import { PHASES } from '../../src/coach/summary';
@@ -64,10 +64,10 @@ describe('دقة المباراة بطريقة Lichess', () => {
     expect(phases[0]?.[0]).toBeCloseTo(84.4412, 2);
     expect(phases[0]?.[1]).toBeCloseTo(84.3767, 2);
     expect(phases[1]?.[0]).toBeCloseTo(64.8972, 2);
-    expect(phases[1]?.[1]).toBeCloseTo(50.4831, 2);
-    // الأبيض كاسب بأكثر من 97% في النهاية كلها، فنسبتها لا تعني شيئًا
+    expect(phases[1]?.[1]).toBeCloseTo(46.8207, 2);
+    // الأبيض كاسب بأكثر من 97% في النهاية كلها، والأسود تحت 10%، فنسبتاها لا تعنيان شيئًا
     expect(phases[2]?.[0]).toBeNull();
-    expect(phases[2]?.[1]).toBeCloseTo(94.2672, 2);
+    expect(phases[2]?.[1]).toBeNull();
   });
 
   it('مباراة 10 نقلات كلها أخطاء', () => {
@@ -99,12 +99,14 @@ describe('المراحل', () => {
     expect(phaseAccuracy(lost, 'b')).toBeNull();
   });
 
-  it('حدّا 3% و97%: على الحد تُحسب، وخارجه لا', () => {
+  it('حدّا 10% و97%: على الحد تُحسب، وخارجه لا', () => {
     const at = (chanceBefore: number, loss = 0) =>
       ({ side: 'w', loss, chanceBefore, chanceAfter: chanceBefore - loss }) as AnalyzedMove;
-    expect(phaseAccuracy([at(3), at(97), at(50)], 'w')).not.toBeNull();
-    expect(phaseAccuracy([at(2.99), at(97), at(50)], 'w')).toBeNull();
-    expect(phaseAccuracy([at(3), at(97.01), at(50)], 'w')).toBeNull();
+    expect(phaseAccuracy([at(10), at(97), at(50)], 'w')).not.toBeNull();
+    expect(phaseAccuracy([at(9.99), at(97), at(50)], 'w')).toBeNull();
+    expect(phaseAccuracy([at(10), at(97.01), at(50)], 'w')).toBeNull();
+    // «مستوى الأداء» وتعليق المدرب بحدّهما القديم
+    expect([2.99, 3, 9.99, 97, 97.01].map(isOpen)).toEqual([false, true, true, true, false]);
     // نقلة خارج الحد لا تغيّر النسبة، حتى لو كانت خطأ
     const kept = [at(50, 5), at(50, 5), at(50, 5)];
     const value = phaseAccuracy(kept, 'w') as number;

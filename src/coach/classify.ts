@@ -1,8 +1,8 @@
 import { Game } from '../engine/game';
 import { replay, sanOf, type ReplayedMove } from '../engine/replay';
 import { Scene, valueOf } from '../engine/scene';
-import type { PositionLines } from '../engine/stockfish/lines';
-import type { MoveLines } from './facts';
+import type { PositionLines, Score } from '../engine/stockfish/lines';
+import { factsOf, type MoveLines } from './facts';
 import type { AnalyzedMove, MoveLabel } from './moves';
 import { winChance } from './winChance';
 
@@ -16,6 +16,8 @@ export const LIMITS = {
   great: { gap: 10, below: 97 },
   /** «فرصة ضائعة»: خسارة خصمك قبلها، وخسارتك، وما بقي لك بعدها */
   miss: { theirLoss: 10, myLoss: 10, left: 40 },
+  /** «سلّمت»: خسارتك بالبيادق وفرقها عن الأفضل، ونزول التقييم بمئة جزء من البيدق. والخطأ الكبير */
+  gaveAway: { lost: 3, worse: 3, drop: 250, blunder: 5 },
 } as const;
 
 export interface MoveFacts {
@@ -53,6 +55,31 @@ export function labelOf(facts: MoveFacts): MoveLabel {
   if (loss < LIMITS.weak) return 'good';
   if (loss < LIMITS.mistake) return 'weak';
   return loss < LIMITS.blunder ? 'mistake' : 'blunder';
+}
+
+/** كش المات أكبر من أي تقييم. */
+const MATE_CP = 100_000;
+const cpOf = (score: Score) => ('mate' in score ? Math.sign(score.mate) * MATE_CP : score.cp);
+
+/**
+ * نقلة تسلّم المباراة أو قطعة وفرصتك ما تنزل، لأنها كانت قريبة من صفر أصلًا. null: ليست منها.
+ * - سمحت بكش مات في نقلة، والمات لم يكن قادمًا مهما لعبت.
+ * - راحت قطعة بعد أن يهدأ خط المحرك، والأفضل يحفظها، والتقييم نزل بيدقين ونصف أو أكثر. الشرطان معًا:
+ *   فرق القطع وحده يظلم نقلات سليمة، مثل تضحية لها مقابل.
+ */
+export function givesAway(input: MoveLines): 'mistake' | 'blunder' | null {
+  const [best] = input.before;
+  const [reply] = input.after;
+  if (!best || !reply) return null;
+  const isMatedAnyway = 'mate' in best.score && best.score.mate < 0;
+  const allowsMate = 'mate' in reply.score && reply.score.mate === 1;
+  if (allowsMate && !isMatedAnyway) return 'blunder';
+  const { lost, worse, drop, blunder } = LIMITS.gaveAway;
+  if (cpOf(best.score) + cpOf(reply.score) < drop) return null;
+  const { bestGain = null, playedGain = null } = factsOf(input) ?? {};
+  if (bestGain === null || playedGain === null) return null;
+  if (playedGain > -lost || bestGain - playedGain < worse) return null;
+  return playedGain <= -blunder ? 'blunder' : 'mistake';
 }
 
 /**
@@ -117,10 +144,12 @@ export function judgeMove(
   const chanceAfter = after.length === 0 ? 50 : 100 - chanceOf(after);
   const loss = isBest ? 0 : Math.max(0, chanceOf(before) - chanceAfter);
   const missedMate = !played.isCheckmate && hasMateInOne(fenBefore, before);
+  const isBad = loss >= LIMITS.mistake || missedMate;
+  const gave = !isBest && !isBad && givesAway({ fenBefore, uci, before, after }) !== null;
   return {
     loss,
-    good: loss < LIMITS.weak && !missedMate,
-    bad: loss >= LIMITS.mistake || missedMate,
+    good: loss < LIMITS.weak && !missedMate && !gave,
+    bad: isBad || gave,
   };
 }
 
@@ -146,7 +175,7 @@ export function classifyGame(
     const chanceAfter = 100 - (chance[i + 1] as number);
     const isBest = move.uci === bestUci;
     const loss = isBest ? 0 : Math.max(0, chanceBefore - chanceAfter);
-    const label = labelOf({
+    const byChance = labelOf({
       isBest,
       givesMate: move.san.endsWith('#'),
       loss,
@@ -158,13 +187,18 @@ export function classifyGame(
       escapesCheck: isCheckEscape(move),
       missedMate: hasMateInOne(move.fenBefore, lines[i] as PositionLines) && !move.san.endsWith('#'),
     });
+    const mayHide = byChance === 'good' || byChance === 'weak';
+    const { fenBefore, uci } = move;
+    const [before, after] = [lines[i] ?? [], lines[i + 1] ?? []];
+    const gave = mayHide ? givesAway({ fenBefore, uci, before, after }) : null;
     theirLoss = loss;
     return {
       n: Math.floor(i / 2) + 1,
       side: move.color,
       san: move.san,
       uci: move.uci,
-      label,
+      label: gave ?? byChance,
+      gaveAway: gave !== null,
       loss,
       bestSan: isBest ? move.san : sanOf(move.fenBefore, bestUci),
       bestUci,

@@ -147,8 +147,9 @@ describe('درسك', () => {
     ];
     const last = (best: PositionLines[number]['score']) =>
       reviewGame(moves, linesWith(best), 'w').mine.at(-1);
-    expect(last({ cp: -1500 })).toMatchObject({ label: 'good', allowsMate: true });
-    expect(last({ mate: -3 })).toMatchObject({ allowsMate: false });
+    expect(last({ cp: -1500 })).toMatchObject({ label: 'blunder', allowsMate: true });
+    expect(last({ cp: -1500 })?.loss).toBeCloseTo(0, 6);
+    expect(last({ mate: -3 })).toMatchObject({ label: 'good', allowsMate: false });
   });
 
   it('لا خطأ كبير ولا سبب مثبت: لا درس', () => {

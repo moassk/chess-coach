@@ -6,7 +6,7 @@
 
 فرقان مقصودان عن Lichess، كلاهما طلب صريح:
   دقة النقلة الواحدة بدون «uncertainty bonus» (نقطة واحدة)، وأفضل نقلة خسارتها صفر.
-  المراحل: نقلات فرصتها قبلها خارج 3 إلى 97 لا تُحسب، وأقل من 3 نقلات بلا نسبة. وحدود المراحل بالأرقام 9 و25.
+  المراحل: نقلات فرصتها قبلها خارج 10 إلى 97 لا تُحسب، وأقل من 3 نقلات بلا نسبة. وحدود المراحل بالأرقام 9 و25.
 """
 
 import json
@@ -98,7 +98,7 @@ def report(name, lines, moves, final):
             rows[phase] = (None, None)
             continue
         rows[phase] = game_accuracy(
-            white[start : end + 1], True, best[start:end], lambda c: 3 <= c <= 97, 3
+            white[start : end + 1], True, best[start:end], lambda c: 10 <= c <= 97, 3
         )
     for key, values in rows.items():
         print(name, key, *("-" if v is None else f"{v:.4f}" for v in values))
