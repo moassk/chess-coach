@@ -11,6 +11,26 @@ export async function copyText(text: string): Promise<boolean> {
       // نجرّب الطريقة القديمة
     }
   }
+  return copyOldWay(text);
+}
+
+/**
+ * ينسخ نصًا يحتاج لحظة ليجهز. Safari يقبل النسخ داخل الضغطة فقط، فيأخذ الوعد نفسه لا نتيجته.
+ */
+export async function copyLater(text: Promise<string>): Promise<boolean> {
+  if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+    try {
+      const blob = text.then((ready) => new Blob([ready], { type: 'text/plain' }));
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+      return true;
+    } catch {
+      // نجرّب الطريقة العادية
+    }
+  }
+  return text.then(copyText, () => false);
+}
+
+function copyOldWay(text: string): boolean {
   const area = document.createElement('textarea');
   area.value = text;
   area.readOnly = true;

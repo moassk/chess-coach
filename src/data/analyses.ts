@@ -98,14 +98,15 @@ export class Analyses {
     return reading;
   }
 
-  /** موقف واحد حول مباراة منتهية: محاولتك في «جرّبها بنفسك». null إذا تعطل المحرك. */
+  /** موقف واحد حول مباراة منتهية: محاولتك في «جرّبها بنفسك» وتجاربك. لا يُحفظ. null إذا تعطل المحرك. */
   study(
     { id, moves }: Finished,
     lines: readonly PositionLines[],
     fen: string,
+    limit?: SearchLimit,
   ): Promise<PositionLines | null> {
     this.#analyzer.restore(id, moves, lines);
-    return this.#analyzer.probe(fen);
+    return this.#analyzer.probe(fen, limit);
   }
 
   /** دقة اللاعب إذا كان تحليل المباراة محفوظًا. undefined: لم تُحلل بعد. */

@@ -36,7 +36,7 @@ function FinishedReview({ game, onExit, onDone }: FinishedReviewProps) {
       <TalkView
         game={talk}
         record={game}
-        probe={(fen) => analyses.study(game, talk.lines, fen)}
+        probe={(fen, limit) => analyses.study(game, talk.lines, fen, limit)}
         onAnswer={(answer) => data.saveAnswer(game.id, answer)}
         onExit={onExit}
         onDone={onDone}

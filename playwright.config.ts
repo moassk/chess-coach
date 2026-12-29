@@ -34,6 +34,7 @@ const EVERYWHERE = [
   'table.spec.ts',
   'times.spec.ts',
   'trial.spec.ts',
+  'facts.spec.ts',
 ];
 
 export default defineConfig({

@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { MOVE_LABELS } from '../../../coach/moves';
 import { isMistake } from '../../../coach/gameReview';
 import { closingTalk, openingTalk } from '../../../coach/talk/gameTalk';
@@ -17,6 +18,7 @@ import { GameBoard } from '../../components/GameBoard';
 import { MoveBadge } from '../../components/MoveBadge';
 import { MoveButtons, type Moves } from '../../components/MoveButtons';
 import { counter } from '../../format';
+import { CopyFacts } from './CopyFacts';
 import { TalkHead } from './TalkHead';
 import { Chance, EvalBar, ShowSteps, TalkCards, TalkSides } from './TalkParts';
 import { TalkText, useTalkPages } from './TalkText';
@@ -36,6 +38,8 @@ interface StopViewProps extends TalkViewProps {
   moves: Moves;
   /** الرسم وشريط اللحظات والجدول */
   map: ReactNode;
+  /** مكان «نسخ بطاقة الحقائق» في سطر العنوان. null: الشاشة ليست واسعة */
+  headerSlot: HTMLElement | null;
 }
 
 /**
@@ -46,7 +50,7 @@ type Phase = 'ask' | 'reply' | 'try' | 'explain';
 
 /** مكان واحد في المراجعة. الرقعة والأسهم والكلام من حالة واحدة، فلا يبقى كلام نقلة فوق رقعة ثانية. */
 export function StopView(props: StopViewProps) {
-  const { game, record, stop, variant, asks, moves, onAnswer, onDone, probe, map } = props;
+  const { game, record, stop, variant, asks, moves, onAnswer, onDone, probe, map, headerSlot } = props;
   const answers = record.answers ?? [];
   const move = typeof stop === 'number' ? moveAt(game, stop) : null;
   const known = move && answers.find(({ n }) => n === move.n);
@@ -259,6 +263,12 @@ export function StopView(props: StopViewProps) {
         )
       )}
       {buttons()}
+      {headerSlot &&
+        (move || tested) &&
+        createPortal(
+          <CopyFacts game={game} ply={shownPly(game, stop)} tested={tested} probe={probe} isLocked={phase === 'ask'} />,
+          headerSlot,
+        )}
     </>
   );
 }

@@ -111,7 +111,14 @@ export const SCREENS: ScreenCase[] = [
     disabled: ['السابق'],
     disabledOnDesktop: ['أول المباراة', 'النقلة السابقة'],
   },
-  { ...TALK, name: '05-talk-ask', path: '/review?view=key&at=16', shows: '.talk-answers' },
+  {
+    ...TALK,
+    name: '05-talk-ask',
+    path: '/review?view=key&at=16',
+    shows: '.talk-answers',
+    // قبل جوابك: البطاقة تكشفه
+    disabledOnDesktop: ['نسخ بطاقة الحقائق'],
+  },
   { ...TALK, name: '05-talk-explain', path: '/review?view=all&at=16' },
   {
     ...TALK,

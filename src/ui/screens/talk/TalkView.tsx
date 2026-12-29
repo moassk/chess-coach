@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { COACHES } from '../../../coach/coaches';
 import { momentsText, type ReviewView } from '../../../coach/review';
 import { chancesOf } from '../../../coach/talk/gameTalk';
@@ -6,7 +6,7 @@ import type { TalkGame } from '../../../coach/talk/game';
 import type { ReviewAnswer } from '../../../coach/talk/question';
 import { moveAt } from '../../../coach/talk/moveTalk';
 import type { GameRecord } from '../../../data/records';
-import type { PositionLines } from '../../../engine/stockfish/lines';
+import type { PositionLines, SearchLimit } from '../../../engine/stockfish/lines';
 import { moveNames } from '../../components/MovesTable';
 import { ReviewFrame } from '../ReviewFrame';
 import { ReviewTable } from '../ReviewTable';
@@ -14,13 +14,15 @@ import { ChanceChart } from './ChanceChart';
 import { StopView } from './StopView';
 import { TalkStrip } from './TalkStrip';
 import { shownPly, useTalk } from './useTalk';
+import { useWide } from '../../useWide';
 import './talk.css';
 import './talk-tools.css';
 
 export interface TalkViewProps {
   game: TalkGame;
   record: GameRecord;
-  probe: (fen: string) => Promise<PositionLines | null>;
+  /** بلا limit: حد التحليل نفسه */
+  probe: (fen: string, limit?: SearchLimit) => Promise<PositionLines | null>;
   onAnswer: (answer: ReviewAnswer) => void;
   /** «خروج» */
   onExit: () => void;
@@ -38,6 +40,9 @@ export function TalkView(props: TalkViewProps) {
     ['key', momentsText(review.moments.length)],
     ['all', `كل النقلات ${Math.ceil(review.moves.length / 2)}`],
   ];
+  // «نسخ بطاقة الحقائق» في سطر العنوان، وحالته من المكان المعروض. تحت العرض الواسع لا مكان له أصلًا
+  const isWide = useWide();
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const tabs = (
     <div className="segments" role="group" aria-label="أي نقلات تشوف">
       {views
@@ -103,7 +108,15 @@ export function TalkView(props: TalkViewProps) {
     </>
   );
   return (
-    <ReviewFrame tabs={tabs} onExit={onExit}>
+    <ReviewFrame
+      tabs={
+        <>
+          {isWide && <span ref={setHeaderSlot} />}
+          {tabs}
+        </>
+      }
+      onExit={onExit}
+    >
       {/* مكان جديد يبدأ من أوله: السؤال أو أول جملة */}
       <StopView
         key={`${record.id}-${view}-${stop}`}
@@ -113,6 +126,7 @@ export function TalkView(props: TalkViewProps) {
         asks={view === 'key' && typeof stop === 'number' && talk.isMistakeOfMine(stop)}
         moves={moves}
         map={map}
+        headerSlot={headerSlot}
       />
     </ReviewFrame>
   );
