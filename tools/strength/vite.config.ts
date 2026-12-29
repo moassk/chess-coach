@@ -11,6 +11,7 @@ export default defineConfig({
         'tools/strength/curve.ts',
         'tools/placement/makeBank.ts',
         'tools/placement/measureLevel.ts',
+        'tools/placement/measureSkills.ts',
       ],
     },
     outDir: 'node_modules/.strength',

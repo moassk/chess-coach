@@ -1,5 +1,6 @@
 import type { CoachId } from '../coach/coaches';
 import type { Chattiness } from '../coach/comment';
+import type { GameSkills } from '../coach/skills';
 import type { Passes } from '../coach/talk/game';
 import type { ReviewAnswer } from '../coach/talk/question';
 import type { TrainingLog } from '../coach/trainer';
@@ -76,6 +77,8 @@ export interface AnalysisRecord {
   passes?: Passes;
   /** دقة اللاعب، لقائمة «مبارياتي». null: لا نقلات تكفي */
   accuracy?: number | null;
+  /** ما قالته المباراة عن مهاراتك، للرئيسية */
+  skills?: GameSkills;
 }
 
 export interface Settings {

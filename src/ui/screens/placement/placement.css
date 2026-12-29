@@ -151,23 +151,10 @@
 }
 
 .placement-skills {
-  display: grid;
-  gap: 14px;
   margin: 0 var(--page-x);
   padding: 18px;
   border-radius: 18px;
   background: var(--surface);
-  font-size: 15px;
-  list-style: none;
-}
-
-.placement-skills li {
-  display: flex;
-  justify-content: space-between;
-}
-
-.placement-skills li > :last-child {
-  color: var(--text-muted);
 }
 
 .placement-result-actions {

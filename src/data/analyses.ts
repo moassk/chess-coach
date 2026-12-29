@@ -1,4 +1,6 @@
 import { classifyGame } from '../coach/classify';
+import { reviewGame } from '../coach/gameReview';
+import { gameSkills, type GameSkills } from '../coach/skills';
 import { summarizeSide } from '../coach/summary';
 import { passNeededAfter, type Passes } from '../coach/talk/game';
 import type { GameAnalyzer } from '../engine/analyzer';
@@ -115,6 +117,16 @@ export class Analyses {
     const { accuracy } = summarizeSide(moves, game.playerColor);
     await this.#extend(game.id, { accuracy });
     return accuracy;
+  }
+
+  /** ما قالته المباراة عن مهاراتك. undefined: لم تُحلل بعد. يُحسب مرة ويُحفظ مع التحليل. */
+  async skills(game: Reviewed): Promise<GameSkills | undefined> {
+    const saved = await this.#database.readAnalysis(game.id).catch(() => null);
+    if (!belongsTo(saved, game)) return undefined;
+    if (saved.skills) return saved.skills;
+    const skills = gameSkills(reviewGame(game.moves, saved.lines, game.playerColor).mine);
+    await this.#extend(game.id, { skills });
+    return skills;
   }
 
   /** شاشة تعرض مباراة منتهية: تقرأ المحفوظ، وإذا لا يوجد تحلله. */

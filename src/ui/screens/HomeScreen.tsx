@@ -5,6 +5,7 @@ import { MODES } from '../../data/modes';
 import type { GameRecord } from '../../data/records';
 import { Avatar } from '../components/Avatar';
 import { ChoiceButton, SmallButton } from '../components/Button';
+import { Skills } from '../components/Skills';
 import { StrengthSlider } from '../components/StrengthSlider';
 import { SettingsButton } from '../components/TopBar';
 import { SaveWarning } from '../components/SaveWarning';
@@ -37,6 +38,7 @@ export function HomeScreen() {
         </div>
         {settle && <p>{settle}</p>}
       </header>
+      <Skills />
       <TestRow />
       <section className="home-coach">
         <div className="coach-line">

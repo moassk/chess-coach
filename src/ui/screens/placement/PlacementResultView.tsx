@@ -1,10 +1,10 @@
-import { SKILL_NAMES } from '../../../coach/placement/explain';
-import { answerOf, SKILLS, type PlacementItem, type Skill } from '../../../coach/placement/item';
+import { answerOf, type PlacementItem, type Skill } from '../../../coach/placement/item';
 import { pointsText, settleText } from '../../../coach/rating';
 import { MODES } from '../../../data/modes';
 import { startingTest } from '../../../data/playerRating';
 import type { PlacementRecord } from '../../../data/records';
 import { Button } from '../../components/Button';
+import { Skills } from '../../components/Skills';
 import { SaveWarning } from '../../components/SaveWarning';
 import { CloseButton, TopBar } from '../../components/TopBar';
 import { useSavedData } from '../../data';
@@ -25,11 +25,11 @@ function solvedBySkill(record: PlacementRecord, bank: readonly PlacementItem[]) 
   };
 }
 
-/** ثلاثة مواقف لا تكفي للحكم، فنذكر ما حليته فقط. */
+/** ما حليته حقيقة، والحكم ينتظر مبارياتك: ثلاثة مواقف لا تكفي. */
 function SolvedNote({ right, total }: { right: number; total: number }) {
   return (
     <>
-      حليت {counter(right, total)}
+      حليت {counter(right, total)}، ونشوفها في مبارياتك
     </>
   );
 }
@@ -71,14 +71,9 @@ export function PlacementResultView({ record }: { record: PlacementRecord }) {
           </>
         )}
       </section>
-      <ul className="placement-skills">
-        {SKILLS.map((skill) => (
-          <li key={skill}>
-            <span>{SKILL_NAMES[skill]}</span>
-            <span>{solved && <SolvedNote {...solved(skill)} />}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="placement-skills">
+        <Skills note={(skill) => solved && <SolvedNote {...solved(skill)} />} />
+      </div>
       <SaveWarning />
       <div className="page-end placement-result-actions">
         <Button look="primary" onClick={() => navigate(MODES.rated.path)}>
