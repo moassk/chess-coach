@@ -20,6 +20,9 @@ import {
 import { loadStockfish } from '../engine/stockfish';
 import { WON } from '../games';
 import { trainingGame } from '../training';
+import { readReview } from './review';
+import { browseWhileThinking, drawAndBrowse } from './table';
+import { wrongWords } from './words';
 
 /** مباراة تدريب كاملة على الشاشة، ضد Maia الحقيقي ومعه Stockfish الحقيقي مدربًا. */
 const QUICK = {
@@ -32,6 +35,9 @@ const LIMIT = QUICK.settings.coachStops;
 /** لاعب يخطئ: أفضل نقلة أغلب الوقت، وعشوائية في الباقي. */
 const RANDOM_MOVES = 0.25;
 
+/** كم مرة رد الخصم. */
+const turnsOf = ({ moves, playerColor }: GameRecord) => Math.floor((moves.length + (playerColor === 'b' ? 1 : 0)) / 2);
+
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const square = (page: Page, name: string) => page.locator(`[data-square="${name}"]`);
 const fenOf = async (page: Page) => (await page.locator('.board').getAttribute('data-fen')) ?? '';
@@ -43,20 +49,6 @@ const whyWorks = (page: Page): Promise<boolean | null> =>
     const why = [...document.querySelectorAll('button')].find((one) => one.textContent === 'ليش؟');
     return why ? !why.disabled : null;
   });
-
-const KINDS: Record<string, string> = { وزير: 'q', قلعة: 'r', قلعت: 'r', فيل: 'b', حصان: 'n', بيدق: 'p' };
-
-/** «فيلك على c4» و«بيدقي على b5»: القطعة بلونها في مكانها على الرقعة المعروضة. */
-function wrongPieces(text: string, fen: string, player: Side): string[] {
-  const board = new Map(parseFen(fen).map(({ name, piece }) => [name, piece]));
-  const mentions = text.matchAll(/(وزير|قلعت|فيل|حصان|بيدق)(ي|ك) على ([a-h][1-8])/g);
-  return [...mentions].flatMap(([mention, name, owner, at]) => {
-    const piece = board.get(at as string);
-    const isPlayers = piece?.white === (player === 'w');
-    const right = piece?.kind === KINDS[name as string] && isPlayers === (owner === 'ك');
-    return right ? [] : [`${mention} في ${fen}`];
-  });
-}
 
 /** دور اللاعب، أو انتهت المباراة. أثناء عرض العقاب «ليش؟» معطّل. */
 async function settle(page: Page, player: Side): Promise<'turn' | 'over'> {
@@ -122,8 +114,8 @@ class Player {
     if (isPlan || isBack) return text;
     const played = replay((await this.#current())?.moves ?? []);
     const fens = [await fenOf(this.#page), ...played.slice(-2).map(({ fenBefore }) => fenBefore)];
-    const mistakes = fens.map((fen) => wrongPieces(text, fen, this.#side));
-    if (mistakes.every((found) => found.length > 0)) this.wrong.push(`${text} | ${fens[0]}`);
+    const wrong = wrongWords(text, fens, this.#side);
+    if (wrong) this.wrong.push(wrong);
     return text;
   }
 
@@ -215,12 +207,12 @@ for (const [name, player, before] of [
   test.describe(`مباراة تدريب كاملة ${name}`, () => {
     test.use({ storageState: savedState(QUICK, [...before]) });
 
-    test('كل الأزرار والتوقفات والإغلاق، إلى آخر المباراة', async ({ page }, info) => {
-      test.setTimeout(300_000);
+    test('كل الأزرار والتوقفات والإغلاق والرسم والتفرج، إلى آخر المباراة، ثم مراجعتها كاملة', async ({ page }, info) => {
+      test.setTimeout(480_000);
       const errors = watchErrors(page);
       const engine = await loadStockfish();
       const isPhone = info.project.name === 'webkit';
-      const seed = (player === 'w' ? 21 : 22) + (isPhone ? 10 : 0) + info.repeatEachIndex * 100;
+      const seed = (player === 'w' ? 24 : 22) + (isPhone ? 10 : 0) + info.repeatEachIndex * 100;
       const current = async () =>
         (await readDatabase(page)).find(({ id }) => id !== before[0]?.id) as GameRecord;
       const bot = new Player(page, player, seed, current);
@@ -269,6 +261,14 @@ for (const [name, player, before] of [
           bot.did.push('خروج ورجوع');
         }
         if (await bot.isAsked()) await bot.answerThreat();
+        // يرسم ويتفرج، ولا شيء من هذا يصل للمباراة
+        // في «وش أسوي؟» على الجوال الخطوات مكان الزر
+        if (turn % 3 === 1 && !returned && (await button(page, 'أسهم').isVisible())) {
+          const { moves } = await current();
+          if (await drawAndBrowse(page, moves, player, turn, bot.isAsked)) bot.did.push('رسم وتفرج');
+          expect((await current()).moves).toEqual(moves);
+          if (await bot.isAsked()) await bot.answerThreat();
+        }
 
         const fen = await fenOf(page);
         const best = (await engine.probe(fen))?.[0]?.pv[0];
@@ -291,6 +291,14 @@ for (const [name, player, before] of [
         }
         const asked = Date.now();
         await page.locator(`.board:not([data-fen="${fen}"])`).waitFor();
+        if (turn % 4 === 3) {
+          const played = turnsOf(await current());
+          const isAnswered = async () => {
+            const now = await current();
+            return now.outcome !== null || turnsOf(now) > played;
+          };
+          if (await browseWhileThinking(page, isAnswered)) bot.did.push('رد وهو يتفرج');
+        }
         const isShowing = async () => (await whyWorks(page)) === false;
         await expect(async () => {
           const isBack = (await fenOf(page)).split(' ')[1] === player;
@@ -340,6 +348,11 @@ for (const [name, player, before] of [
       await ended(page).click();
       await expect(page.getByRole('table', { name: /مقارنة/ })).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('.result-title')).toContainText('تدريب');
+
+      // ثم مراجعتها كاملة: أهم اللحظات، ثم كل نقلة بجهتيها و«ورّني وش يصير»
+      const read = await readReview(page, await current());
+      console.log(info.project.name, name, 'المراجعة:', JSON.stringify(read.seen));
+      expect(read.wrong).toEqual([]);
       expect(errors).toEqual([]);
     });
   });

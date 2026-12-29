@@ -4,8 +4,9 @@ import { isMistake } from '../../src/coach/gameReview';
 import { MOVE_LABELS } from '../../src/coach/moves';
 import { closingTalk, openingTalk } from '../../src/coach/talk/gameTalk';
 import type { Say, TalkGame } from '../../src/coach/talk/game';
-import { talkAbout } from '../../src/coach/talk/moveTalk';
+import { bestTalk, playedTalk, talkAbout } from '../../src/coach/talk/moveTalk';
 import { askAbout, INTENT_TEXT, INTENTS, reply } from '../../src/coach/talk/question';
+import { showSteps, type TalkSide } from '../../src/coach/talk/showMe';
 import type { GameRecord } from '../../src/data/records';
 import { talkGameOf } from '../coach/talkGame';
 import { loadStockfish } from '../engine/stockfish';
@@ -18,12 +19,21 @@ function moments(game: TalkGame): string[] {
   return review.moments.flatMap((moment, i) => {
     const ply = review.moves.findIndex(({ n, side }) => n === moment.n && side === player);
     const head = `### نقلة ${moment.n}: \`${moment.san}\`، ${MOVE_LABELS[moment.label]}`;
-    const talk = `- **الشرح:** ${join(talkAbout(game, ply, i + 1))}`;
-    if (!isMistake(moment)) return [head, '', talk, ''];
+    const show = (side: TalkSide) => {
+      const steps = showSteps(game, ply, side);
+      return steps.length === 0 ? [] : [`  - «ورّني وش يصير»: ${join(steps.map(({ text }) => ({ text, focus: [] })))}`];
+    };
+    const best = bestTalk(game, ply, i + 1);
+    const talk = [
+      `- **«لعبت»:** ${join(playedTalk(game, ply, i + 1))}`,
+      ...show('played'),
+      ...(best.length === 0 ? [] : [`- **«الأفضل»:** ${join(best)}`, ...show('best')]),
+    ];
+    if (!isMistake(moment)) return [head, '', ...talk, ''];
     const answers = INTENTS.filter((intent) => intent !== 'skip').map(
       (intent) => `- **«${INTENT_TEXT[intent]}»:** ${join(reply(game, ply, intent, i + 1))}`,
     );
-    return [head, '', `- **يسأل:** ${askAbout(game, i + 1).text}`, ...answers, talk, ''];
+    return [head, '', `- **يسأل:** ${askAbout(game, i + 1).text}`, ...answers, ...talk, ''];
   });
 }
 
@@ -74,7 +84,7 @@ it('يكتب نص المناقشة لمباريات المستخدم الثلا�
     '# نص المناقشة لمبارياتك الثلاث',
     '',
     'مكتوب آليًا من الكود نفسه بالمحرك الحقيقي: `npx vitest run -c vitest.fixtures.config.ts`. لا يُعدَّل باليد.',
-    '«←» تعني ضغطة على «اشرح». المدرب أبو صالح هو خصمك، فيقول «بيدقي» و«حصانك». وقوته في الثلاث مفترضة 700.',
+    '«←» بين كل جملة والتي بعدها. المدرب أبو صالح هو خصمك، فيقول «بيدقي» و«حصانك». وقوته في الثلاث مفترضة 700.',
     '',
   ];
   writeFileSync('docs/review-samples.md', `${[...head, ...parts].join('\n').trimEnd()}\n`);
