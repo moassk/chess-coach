@@ -12,6 +12,7 @@ import { ownMoves, PLACEMENT_MOVES, type PlacementSession } from '../../play/pla
 import { PlaySlot } from '../../play/PlaySlot';
 import { QuietLayout } from '../../play/QuietLayout';
 import { usePlayerMove } from '../../play/usePlayerMove';
+import { useTable } from '../../play/useTable';
 import { SURE_TEXT, useTwoStep } from '../../play/useTwoStep';
 import { navigate } from '../../router';
 import { useAppState } from '../../state';
@@ -36,6 +37,7 @@ function ShortGame({ record, session }: { record: PlacementRecord; session: Plac
   const { settings } = useAppState();
   const { saveFailed } = useSavedData();
   const move = usePlayerMove(match, view, settings.confirmMove);
+  const { table, boardOver } = useTable({ moves: view.moves, playerColor: match.playerColor, move });
   const resign = useTwoStep(() => match.resign());
   const { position, outcome, thinking, failed } = view;
   const over = measuring !== null;
@@ -70,7 +72,8 @@ function ShortGame({ record, session }: { record: PlacementRecord; session: Plac
       coach={COACHES[record.game.coachId]}
       strength={match.strength}
       opponentNote={thinking && !over ? 'يفكّر' : undefined}
-      board={<GameBoard {...move.board} flipped={match.playerColor === 'b'} />}
+      board={<GameBoard {...boardOver(move.board)} />}
+      table={table}
       playerNote={myTurn ? 'دورك' : undefined}
       moves={position.sans}
       playerColor={match.playerColor}

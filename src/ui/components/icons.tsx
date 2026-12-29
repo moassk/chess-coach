@@ -45,6 +45,8 @@ export const PreviousIcon = lineIcon('M7.500 4l6 6-6 6');
 export const NextIcon = lineIcon('M12.500 4l-6 6 6 6');
 export const LastIcon = lineIcon('M15 4l-6 6 6 6M5 4v12');
 export const PlayIcon = lineIcon('M14 4L6 10l8 6z');
+/** سهم مائل، لزر «أسهم» */
+export const ArrowIcon = lineIcon('M4 16L15 5M7.500 5H15v7.500');
 
 export function StarIcon() {
   return (

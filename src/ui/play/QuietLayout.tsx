@@ -7,6 +7,7 @@ import { RecentMoves } from '../components/RecentMoves';
 import { TopBar } from '../components/TopBar';
 import { CoachName, PlayerRow } from '../screens/PlayParts';
 import '../screens/play.css';
+import { PlayNotice, PlayTools, type Table } from './PlayTools';
 
 interface QuietLayoutProps {
   title: string;
@@ -21,13 +22,15 @@ interface QuietLayoutProps {
   playerNote?: string | undefined;
   moves: readonly string[];
   playerColor: Color;
+  /** الرسم */
+  table: Table;
   /** المكان تحت الرقعة */
   slot: ReactNode;
 }
 
 /** شكل اللعب الحر والمصنفة: المدرب ساكت. */
 export function QuietLayout(props: QuietLayoutProps) {
-  const { title, start, end, coach, strength, opponentNote, board, playerNote, moves, playerColor } = props;
+  const { title, start, end, coach, strength, opponentNote, board, playerNote, moves, playerColor, table } = props;
   return (
     <main className="fit">
       <div className="fit-body play play--quiet">
@@ -38,8 +41,12 @@ export function QuietLayout(props: QuietLayoutProps) {
           {opponentNote && <span className="opponent-note">{opponentNote}</span>}
         </section>
         {board}
-        <PlayerRow note={playerNote} />
-        <RecentMoves moves={moves} />
+        <PlayerRow note={playerNote} tools={<PlayTools {...table} />} />
+        {table.drawing.isOn ? (
+          <PlayNotice {...table} />
+        ) : (
+          <RecentMoves moves={moves} />
+        )}
         <MovesTable moves={moves} {...moveNames(playerColor, coach.name)} />
         {props.slot}
       </div>

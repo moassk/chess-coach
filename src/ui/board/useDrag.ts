@@ -11,6 +11,17 @@ export interface BoardInput {
   onDrop: (from: string, to: string | null) => void;
 }
 
+/** حركات المؤشر على الرقعة كلها. */
+export interface BoardHandlers {
+  onPointerDown?: (event: PointerEvent<HTMLElement>) => void;
+  onPointerMove?: (event: PointerEvent<HTMLElement>) => void;
+  onPointerUp?: (event: PointerEvent<HTMLElement>) => void;
+  onPointerCancel?: () => void;
+  onClickCapture?: (event: MouseEvent) => void;
+  onClick?: (event: MouseEvent<HTMLElement>) => void;
+  onContextMenu?: (event: MouseEvent) => void;
+}
+
 /** أقل من هذا تُعتبر ضغطة، لأن الإصبع يتحرك قليلًا حتى وهو يضغط. */
 const DRAG_START_PX = 8;
 
@@ -23,7 +34,7 @@ interface Drag {
 }
 
 /** السحب باللمس والماوس. القطعة تتبع الإصبع مباشرة بدون إعادة رسم الرقعة. */
-export function useDrag(input: BoardInput | undefined) {
+export function useDrag(input: BoardInput | undefined): BoardHandlers {
   const drag = useRef<Drag | null>(null);
   const skipClick = useRef(false);
   if (!input) return {};

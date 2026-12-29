@@ -34,6 +34,15 @@
   --arrow-played: #f0a15e;
   --arrow-best: #7fd1ae;
   --arrow-his: #e5484d;
+  /* أسهم اللاعب أثناء اللعب، ومعها كل أزرق: زر «أسهم»، والتفرج على نقلة قديمة */
+  --arrow-mine: #4fa3f7;
+  --arrow-empty: #ffe066;
+  --count-mine: #8cc5ff;
+  --count-his: #ff9a9d;
+  --board-mark: #8aa7e0;
+  --blue-surface: #173a5c;
+  --blue-muted: #bbd6ee;
+  --text-on-blue: #0b1b2b;
 
   /* تصنيف النقلات */
   --move-great: #7cc4f2;

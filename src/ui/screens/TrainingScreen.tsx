@@ -14,7 +14,9 @@ import { useSavedData } from '../data';
 import { useMatchStore } from '../play/MatchProvider';
 import type { MatchSession } from '../play/matchStore';
 import { PlaySlot } from '../play/PlaySlot';
+import { PlayNotice, PlayTools } from '../play/PlayTools';
 import { usePlayerMove } from '../play/usePlayerMove';
+import { useTable } from '../play/useTable';
 import { navigate } from '../router';
 import { useAppState } from '../state';
 import { CoachName, PlayerRow } from './PlayParts';
@@ -82,6 +84,14 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
   const { speech, asking, showing, think } = coach;
   const more = speech.more ?? (saveFailed ? SAVE_FAILED_NOTE : undefined);
 
+  const { table, boardOver } = useTable({
+    moves: view.moves,
+    playerColor: match.playerColor,
+    move,
+    // كل سؤال جديد، والعقاب، و«وش أسوي؟»: على الجوال خطواته مكان زر «أسهم» نفسه
+    needsYou: asking || think ? `سؤال ${think?.current ?? ''}` : showing ? 'عقاب' : null,
+  });
+
   // سؤال المدرب يصل بعد رده بلحظة، وقد تكون اخترت قطعة. الضغطة صارت جوابًا، لا نقلة
   useEffect(() => {
     if (asking) move.reset();
@@ -140,14 +150,16 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
             <p className="speech-more">{more ?? NO_TEXT}</p>
           </div>
         </section>
-        <GameBoard {...boardOf(move.board, coach, trainer)} flipped={match.playerColor === 'b'} />
+        <GameBoard {...boardOver(boardOf(move.board, coach, trainer))} />
         {think && <ThinkingSteps steps={think.steps} current={think.current} />}
-        <PlayerRow note={more} />
+        <PlayerRow note={more} tools={<PlayTools {...table} />} />
+        {table.drawing.isOn ? (
+          <PlayNotice {...table} />
+        ) : (
+          !think && <RecentMoves moves={position.sans} />
+        )}
         {!think && (
-          <>
-            <RecentMoves moves={position.sans} />
-            <MovesTable moves={position.sans} {...moveNames(match.playerColor, COACHES[coachId].name)} />
-          </>
+          <MovesTable moves={position.sans} {...moveNames(match.playerColor, COACHES[coachId].name)} />
         )}
         {question || (
           <PlaySlot

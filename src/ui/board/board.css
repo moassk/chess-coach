@@ -42,6 +42,11 @@
   color: var(--board-ink-on-dark);
 }
 
+.square--marked {
+  background: var(--board-mark);
+  color: var(--piece-black);
+}
+
 /* نقطة للمربع القانوني، وحلقة للأكل. تحت القطعة لا فوقها */
 .square--target::before,
 .square--capture::before {
@@ -163,10 +168,11 @@
   stroke: var(--piece-black-line);
 }
 
-/* فوق القطعة التي انزلقت للتو */
+/* فوق القطعة التي انزلقت للتو، والضغط يمر منها للمربعات */
 .board-arrows {
   position: absolute;
   z-index: 2;
+  pointer-events: none;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -193,6 +199,49 @@
 
 .arrow--his {
   fill: var(--arrow-his);
+}
+
+.arrow--mine {
+  fill: var(--arrow-mine);
+}
+
+.arrow--empty {
+  fill: var(--arrow-empty);
+}
+
+.arrow--draft {
+  opacity: 0.6;
+}
+
+/* «1 : 2» في مربع فاضي جنب المربع المقصود، أصغر منه فلا يغطي غيره */
+.arrow-count {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--corner-x) - 12.5%);
+  top: var(--corner-y);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(4 * var(--u));
+  width: 11.5%;
+  height: 7%;
+  margin: 2.75% 0.5%;
+  border: calc(2 * var(--u)) solid var(--board-ink-on-dark);
+  border-radius: calc(9 * var(--u));
+  background: var(--bg);
+  color: var(--board-ink-on-dark);
+  font-size: calc(15 * var(--u));
+  line-height: 1;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.arrow-count .is-mine {
+  color: var(--count-mine);
+}
+
+.arrow-count .is-his {
+  color: var(--count-his);
 }
 
 /* على زاوية المربع، ولا تخرج عن الرقعة في الصف الأعلى ولا العمود الأخير */

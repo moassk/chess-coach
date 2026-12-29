@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Coach } from '../../coach/coaches';
 import { pointsText } from '../../coach/rating';
 import { useSavedData } from '../data';
@@ -12,8 +13,14 @@ export function CoachName({ coach, strength }: { coach: Coach; strength: number 
   );
 }
 
-/** سطر «أنت» تحت الرقعة، وعلى يساره دورك أو تلميح. */
-export function PlayerRow({ note }: { note?: string | undefined }) {
+interface PlayerRowProps {
+  note?: string | undefined;
+  /** «أسهم» */
+  tools?: ReactNode;
+}
+
+/** سطر «أنت» تحت الرقعة: دورك أو تلميح، وأزرار الرقعة على يساره. */
+export function PlayerRow({ note, tools }: PlayerRowProps) {
   const { rating } = useSavedData();
   return (
     <div className="player-row">
@@ -22,6 +29,7 @@ export function PlayerRow({ note }: { note?: string | undefined }) {
         <span className="play-name-points">{pointsText(rating.points, rating.ratedGames)}</span>
       </div>
       {note && <span className="player-row-note">{note}</span>}
+      {tools}
     </div>
   );
 }

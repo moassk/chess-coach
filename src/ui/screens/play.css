@@ -18,11 +18,12 @@
   color: var(--text-muted);
 }
 
+/* ارتفاعه من أزراره 44 */
 .player-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: calc(14 * var(--u)) var(--page-x);
+  gap: calc(8 * var(--u));
+  padding: calc(10 * var(--u)) var(--page-x);
 }
 
 .player-row-note {
@@ -60,10 +61,6 @@
   font-size: calc(15 * var(--u));
 }
 
-.play--quiet .player-row {
-  padding: calc(16 * var(--u));
-}
-
 .play--quiet .player-row .play-name {
   gap: calc(4 * var(--u));
 }
@@ -86,6 +83,7 @@
     grid-template:
       'top top' auto
       'board coach' auto
+      'board notice' auto
       'board middle' 1fr
       'board you' auto
       'board actions' auto / var(--desktop-board) minmax(0, 1fr);

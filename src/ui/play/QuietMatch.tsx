@@ -12,6 +12,7 @@ import type { MatchSession } from './matchStore';
 import { PlaySlot, QuietSlot } from './PlaySlot';
 import { QuietLayout } from './QuietLayout';
 import { usePlayerMove } from './usePlayerMove';
+import { useTable } from './useTable';
 import { SURE_TEXT, useTwoStep } from './useTwoStep';
 
 /**
@@ -52,6 +53,7 @@ function LiveMatch({ mode, session: { match, coachId }, onExit }: LiveMatchProps
   const view = useSyncExternalStore(match.subscribe, () => match.view);
   const { settings } = useAppState();
   const move = usePlayerMove(match, view, settings.confirmMove);
+  const { table, boardOver } = useTable({ moves: view.moves, playerColor: match.playerColor, move });
   const { position, outcome, thinking, failed } = view;
 
   // المباراة محفوظة ويكملها زر الرئيسية. نسأل فقط إذا الحفظ لا يعمل والخروج قد يضيّعها
@@ -78,7 +80,8 @@ function LiveMatch({ mode, session: { match, coachId }, onExit }: LiveMatchProps
       coach={COACHES[coachId]}
       strength={match.strength}
       opponentNote={thinking ? 'يفكّر' : undefined}
-      board={<GameBoard {...move.board} flipped={match.playerColor === 'b'} />}
+      board={<GameBoard {...boardOver(move.board)} />}
+      table={table}
       playerNote={myTurn ? 'دورك' : undefined}
       moves={position.sans}
       playerColor={match.playerColor}

@@ -24,7 +24,7 @@
   }
 
   .play .player-row {
-    padding-block: 10px;
+    padding-block: 8px;
   }
 
   .recent-moves {
@@ -63,7 +63,7 @@
   }
 
   .play .player-row {
-    padding-block: 5px;
+    padding-block: 4px;
   }
 
   .play--training .recent-moves,

@@ -6,14 +6,21 @@ import { MoveBadge } from '../components/MoveBadge';
 import { arrowPoints } from './arrow';
 import { Piece } from './Piece';
 import { PIECE_NAMES } from './pieceNames';
+import type { ArrowCount } from './arrowCounts';
 import { useDrag, type BoardInput } from './useDrag';
+import { useDraw, type BoardDraw } from './useDraw';
 import './board.css';
 
 export interface BoardArrow {
   from: string;
   to: string;
-  /** المراجعة: ما لُعب، والأفضل ونقلاتك بعده، ونقلات المدرب */
-  kind: 'played' | 'best' | 'his';
+  /**
+   * المراجعة: played ما لُعب، وbest الأفضل ونقلاتك بعده، وhis نقلات المدرب.
+   * رسم اللاعب: mine من قطعته، وhis من قطعة خصمه، وempty من مربع فاضي.
+   */
+  kind: 'played' | 'best' | 'his' | 'mine' | 'empty';
+  /** يُرسم الآن */
+  isDraft?: boolean;
 }
 
 /** شارة التصنيف على زاوية مربع الوصول. */
@@ -48,6 +55,12 @@ export interface BoardProps {
   slide?: { key: string; steps: readonly Step[] } | null;
   /** إذا موجود تصير الرقعة تفاعلية */
   input?: BoardInput | undefined;
+  /** رسم الأسهم. بدونه لا رسم على هذه الرقعة */
+  draw?: BoardDraw | undefined;
+  /** «1 : 2» جنب مربع وصله أكثر من سهم */
+  counts?: readonly ArrowCount[];
+  /** مربعات ظللها اللاعب */
+  marks?: readonly string[];
 }
 
 function squareLabel({ name, piece }: BoardSquare): string {
@@ -84,8 +97,13 @@ export function Board({
   targets = [],
   slide = null,
   input,
+  draw,
+  counts = [],
+  marks = [],
 }: BoardProps) {
-  const drag = useDrag(input);
+  const { draft, handlers } = useDraw(draw, useDrag(input));
+  const drawn: readonly BoardArrow[] =
+    draft && draw ? [...arrows, { ...draft, kind: draw.kindOf(draft.from), isDraft: true }] : arrows;
   const squares = parseFen(fen);
   if (flipped) squares.reverse();
 
@@ -99,6 +117,7 @@ export function Board({
       last?.includes(name) && 'square--last',
       name === selected && 'square--selected',
       name === check && 'square--check',
+      marks.includes(name) && 'square--marked',
       focus.includes(name) && 'square--focus',
       target && (target.capture ? 'square--capture' : 'square--target'),
       step && 'square--sliding',
@@ -127,25 +146,37 @@ export function Board({
 
   return (
     <div
-      className={`board ${input ? 'board--live' : ''}`}
+      className={`board ${input || draw ? 'board--live' : ''}`}
       dir="ltr"
       role={input ? 'group' : 'img'}
       aria-label="رقعة الشطرنج"
       data-fen={fen}
-      {...drag}
+      {...handlers}
     >
       {squares.map(renderSquare)}
-      {arrows.length > 0 && (
+      {drawn.length > 0 && (
         <svg className={`board-arrows ${flipped ? 'is-flipped' : ''}`} viewBox="0 0 8 8">
-          {arrows.map(({ from, to, kind }) => (
+          {drawn.map(({ from, to, kind, isDraft }) => (
             <polygon
-              key={`${from}${to}${kind}`}
-              className={`arrow arrow--${kind}`}
+              key={`${from}${to}${kind}${isDraft ? '-draft' : ''}`}
+              className={`arrow arrow--${kind} ${isDraft ? 'arrow--draft' : ''}`}
               points={arrowPoints(from, to)}
             />
           ))}
         </svg>
       )}
+      {counts.map(({ square, mine, his, at }) => (
+        <span
+          key={square}
+          className="arrow-count"
+          data-count={square}
+          data-at={at}
+          style={cornerOf(at, flipped)}
+          aria-label={`على ${square}: لك ${mine}، وله ${his}`}
+        >
+          <b className="is-mine">{mine}</b>:<b className="is-his">{his}</b>
+        </span>
+      ))}
       {badge && (
         <span className="board-badge" data-badge={badge.square} style={cornerOf(badge.square, flipped)}>
           <MoveBadge label={badge.label} size="board" />

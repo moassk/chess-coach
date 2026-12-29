@@ -31,6 +31,7 @@ const EVERYWHERE = [
   'rated.spec.ts',
   'placement.spec.ts',
   'skills.spec.ts',
+  'table.spec.ts',
 ];
 
 export default defineConfig({
