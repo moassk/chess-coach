@@ -3,11 +3,11 @@ import { MOVE_LABELS } from '../../src/coach/moves';
 import type { Say } from '../../src/coach/talk/game';
 import { closingTalk, openingTalk, turningPoint } from '../../src/coach/talk/gameTalk';
 import { bestTalk, moveAt, playedTalk, secondBest, talkAbout } from '../../src/coach/talk/moveTalk';
-import { askAbout, INTENT_TEXT, INTENTS, reply } from '../../src/coach/talk/question';
+import { askAbout, INTENT_TEXT, INTENTS, mainPoint, reply } from '../../src/coach/talk/question';
 import { showSteps, type TalkSide } from '../../src/coach/talk/showMe';
 import type { GameRecord } from '../../src/data/records';
 import { Game } from '../../src/engine/game';
-import { analysesOf, linesOf, LONG_BLACK, LONG_WHITE, LOST, TRADED, USER_A, WON } from '../games';
+import { analysesOf, linesOf, LONG_BLACK, LONG_WHITE, LOST, TRADED, USER_A, USER_B, WON } from '../games';
 import { noteSpeeches } from '../coach/notes';
 import { talkGameWithout } from '../coach/talkGame';
 import { readDatabase } from './database';
@@ -227,6 +227,37 @@ for (const [name, game, corner] of [
           await expect(says(page)).toHaveText(steps[0]?.text ?? '');
           await button(page, 'ارجع للشرح').click();
           await expectSide(page, game, ply, side);
+        }
+      }
+    });
+  });
+}
+
+for (const [name, game] of [
+  ['بالأبيض', USER_B],
+  ['بالأسود', USER_A],
+] as const) {
+  test.describe(`بعد الجواب، ${name}`, () => {
+    test.use({ storageState: saved(game) });
+
+    test('الأهم أول جملة ظاهرة، و«ما لقيت تهديد» لا تبقى وحدها قبل «المزيد»', async ({ page }) => {
+      test.slow();
+      const talk = talkOf(game);
+      const NONE = /^ما لقيت تهديد أكيد عليك قبلها\./;
+      const turn = page.locator('.talk-turn');
+      for (const [i, ply] of momentPlies(game).entries()) {
+        const intent = i % 2 === 0 ? 'missed-threat' : 'protect';
+        await openScreen(page, `/review?view=key&at=${ply + 1}`);
+        // «رائع» بلا سؤال
+        if (!(await page.locator('.talk-answers').isVisible())) continue;
+        await button(page, INTENT_TEXT[intent]).click();
+        await expect.poll(() => shownText(page)).toContain(mainPoint(talk, ply, i + 1).text);
+        expect((await shownText(page)).startsWith(mainPoint(talk, ply, i + 1).text)).toBe(true);
+        for (;;) {
+          const more = (await turn.count()) > 0 ? await turn.getAttribute('aria-label') : null;
+          if (more === 'المزيد') expect(await shownText(page)).not.toMatch(NONE);
+          if (more !== 'المزيد') break;
+          await turn.click();
         }
       }
     });

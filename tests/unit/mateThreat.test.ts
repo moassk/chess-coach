@@ -329,10 +329,10 @@ describe('المحرك الحقيقي', () => {
     it('جوابك عليه', async () => {
       const game = await talkOf(IGNORED);
       expect(answer(game, 6, 'missed-threat').slice(0, 2)).toEqual([
-        'تصير. كنت أهدد بكش مات: الوزير إلى f2.',
-        'وبعد نقلتك ما زال كش المات عندي.',
+        'كنت أهدد بكش مات في نقلة، وما وقفته: الوزير إلى f2.',
+        'هذا هو التهديد اللي ما شفته.',
       ]);
-      expect(answer(game, 6, 'protect')[0]).toBe(
+      expect(answer(game, 6, 'protect')[1]).toBe(
         'اللي احتاج حماية هو ملكك، ونقلتك ما حمته: كنت أهدد بكش مات.',
       );
       const after = await engine.probe(play(MATE_FEN, 'b2b3'));
@@ -346,7 +346,7 @@ describe('المحرك الحقيقي', () => {
     it('وقفته: يمدحها، ولا يقول «تركت»', async () => {
       const game = await talkOf(STOPPED);
       expect(texts(game, 6)[0]).toBe('وقفت كش المات اللي كنت أهدد فيه.');
-      expect(answer(game, 6, 'protect')[0]).toBe('فعلًا، حميت ملكك: كنت أهدد بكش مات، ووقفته.');
+      expect(answer(game, 6, 'protect')[1]).toBe('فعلًا، حميت ملكك: كنت أهدد بكش مات، ووقفته.');
     });
 
     it('خطأ أوقف المات وفيه خسارة ثانية: «وقبلها كنت أهدد بكش مات»', async () => {
@@ -367,7 +367,7 @@ describe('المحرك الحقيقي', () => {
 
     it('نقلتك تهدد بكش مات: «أهاجم» صحيح، ولا يقول «ما هددت شي»', async () => {
       const game = await talkOf('e2e4 e7e5 f1c4 b8c6 d1h5 d8e7');
-      expect(answer(game, 4, 'attack')[0]).toBe('فعلًا، نقلتك تهدد بكش مات في نقلة.');
+      expect(answer(game, 4, 'attack')[1]).toBe('فعلًا، نقلتك تهدد بكش مات في نقلة.');
     });
   });
 });

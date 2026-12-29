@@ -3,7 +3,7 @@ import type { PositionLines } from '../../engine/stockfish/lines';
 import { abuSalehSays } from '../abuSaleh';
 import { judgeMove } from '../classify';
 import { findMistake } from '../explain';
-import type { Finding, MistakeReason } from '../findings';
+import type { MistakeReason } from '../findings';
 import { describeMove } from '../moves';
 import { noteWords } from '../noteWords';
 import { isLoss } from '../yourMove';
@@ -11,8 +11,8 @@ import { by, mine, yourName, yours } from '../pieceText';
 import { mateThreats, threatenedPieces, type Threatened } from '../threats';
 import { moveBenefits } from './benefit';
 import { say, type Say, type TalkGame } from './game';
-import { findingAt, mateBefore, moveAt, threatsBefore } from './moveTalk';
-import { benefitPhrase, missedHint, rotate, VOICES } from './words';
+import { findingAt, mateBefore, moveAt, threatOfReply, threatsBefore } from './moveTalk';
+import { benefitPhrase, missedHint, rotate, strongestText, VOICES } from './words';
 
 /** جوابك على «وش كان في بالك؟». skip: تخطّيت السؤال. */
 export type Intent = 'protect' | 'attack' | 'missed-threat' | 'unsure' | 'skip';
@@ -84,6 +84,9 @@ function attackedBy(before: Scene, after: Scene, uci: string): Say | null {
   return say(`فعلًا، ${yours(mover)} ${by(mover, 'يهاجم', 'تهاجم')} ${mine(target)}.`, [target.square]);
 }
 
+/** نفي التهديد. ليس أول الكلام أبدًا، ولا يبقى بعده شيء: راجع reply. */
+const NO_THREAT = 'ما لقيت تهديد أكيد عليك قبلها.';
+
 const IN_CHECK = 'ملكك كان في كش، وهذا أول شي ترد عليه.';
 
 /** رد المدرب على جوابك، من الموقف وحده. لا يوافق على شيء غير صحيح. */
@@ -146,10 +149,9 @@ function reaction(game: TalkGame, ply: number, intent: Intent, variant: number):
       }
       if (attacked) return attackedSay(attacked, false);
       const finding = findingAt(game, ply);
-      const none = 'ما لقيت تهديد أكيد عليك قبلها.';
-      if (finding && isLoss(finding)) return say(`${none} المشكلة طلعت بعد نقلتك.`);
-      if (finding && finding.kind !== 'reply') return say(`${none} اللي فاتك فرصة لك.`);
-      return say(none);
+      if (finding && isLoss(finding)) return say(`${NO_THREAT} المشكلة طلعت بعد نقلتك.`);
+      if (finding && finding.kind !== 'reply') return say(`${NO_THREAT} اللي فاتك فرصة لك.`);
+      return say(NO_THREAT);
     }
     case 'unsure':
     case 'skip':
@@ -157,13 +159,17 @@ function reaction(game: TalkGame, ply: number, intent: Intent, variant: number):
   }
 }
 
-/** ما فاتك: السبب كما هو إذا كان خسارة، وتلميح بلا مربع إذا كان فرصة. */
-export function whatYouMissed(finding: Finding | null, variant: number): Say {
-  if (finding?.kind === 'reply' && finding.note) {
-    return say(`فيه أحسن منها. ${noteWords(finding.note)}`, finding.focus);
-  }
-  if (!finding || finding.kind === 'reply') {
-    return say('فيه أحسن منها، وما لقيت سبب واحد أكيد.');
+/**
+ * الأهم في الخطأ، وهو أول ما يقوله بعد جوابك: السبب المثبت كما هو إذا كان خسارة، وتلميح بلا مربع إذا كان
+ * فرصة. بلا سبب مثبت: أقوى رد عندي وما ياخذه.
+ */
+export function mainPoint(game: TalkGame, ply: number, variant: number): Say {
+  const finding = findingAt(game, ply);
+  if (!finding) return say('فيه أحسن منها، وما لقيت سبب واحد أكيد.');
+  if (finding.kind === 'reply') {
+    const threat = threatOfReply(game, ply);
+    const target = finding.capture?.lost ?? (threat && threat.target !== 'mate' ? threat.target : null);
+    return say(`أقوى رد عندي: ${strongestText(finding, threat)}.`, target ? [target.square] : []);
   }
   const reason = finding as MistakeReason;
   const hint = missedHint(reason);
@@ -178,24 +184,26 @@ export const askAbout = (game: TalkGame, variant: number): Say =>
 export const tryPrompt = (game: TalkGame, variant: number): Say =>
   say(rotate(VOICES[game.coachId].tryIt, variant));
 
-/** بعد جوابك: رده، ثم ما فاتك، ثم «ورّني وش تلعب بدالها». */
+/** الأهم سمّى التهديد الذي ما شفته، فلا نعيده. */
+const THAT_ONE = 'هذا هو التهديد اللي ما شفته.';
+
+/** بعد جوابك: الأهم أولًا، ثم رده على جوابك، ثم «ورّني وش تلعب بدالها». */
 export function reply(game: TalkGame, ply: number, intent: Intent, variant: number): Say[] {
   const finding = findingAt(game, ply);
+  const main = mainPoint(game, ply, variant);
   const [threat] = intent === 'missed-threat' ? threatsBefore(game, ply) : [];
-  // رده سمّى التهديد نفسه، فلا نعيده
   const isSaid =
-    finding?.kind === 'ignored-threat' && finding.lost.square === threat?.piece.square;
-  if (intent === 'missed-threat' && finding?.kind === 'ignored-mate') {
-    const still = say('وبعد نقلتك ما زال كش المات عندي.', finding.focus);
-    return [reaction(game, ply, intent, variant), still, tryPrompt(game, variant)];
-  }
-  return [
-    reaction(game, ply, intent, variant),
-    isSaid
-      ? say(`وبعد نقلتك ${by(finding.lost, 'ما زال مهدد', 'ما زالت مهددة')}.`, finding.focus)
-      : whatYouMissed(finding, variant),
-    tryPrompt(game, variant),
-  ];
+    intent === 'missed-threat' &&
+    (finding?.kind === 'ignored-mate' ||
+      (finding?.kind === 'ignored-threat' && finding.lost.square === threat?.piece.square));
+  const answer = isSaid ? say(THAT_ONE, main.focus) : reaction(game, ply, intent, variant);
+  const note =
+    finding?.kind !== 'reply'
+      ? []
+      : [say(finding.note ? noteWords(finding.note) : 'وما لقيت سبب واحد أكيد.', finding.focus)];
+  // النفي وحده لا يفيد: بعد كل المفيد، ولا شيء بعده يخفيه «المزيد»
+  if (answer.text.startsWith(NO_THREAT)) return [main, ...note, answer];
+  return [main, answer, ...note, tryPrompt(game, variant)];
 }
 
 export type TryVerdict = 'best' | 'close' | 'wrong';

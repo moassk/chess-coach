@@ -2,10 +2,11 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { closingTalk, chancesOf, openingTalk, turningPoint } from '../../src/coach/talk/gameTalk';
 import { moveBenefits } from '../../src/coach/talk/benefit';
 import type { TalkGame } from '../../src/coach/talk/game';
-import { bestTalk, playedTalk, secondBest, talkAbout, topBenefit } from '../../src/coach/talk/moveTalk';
+import { bestTalk, findingAt, playedTalk, secondBest, talkAbout, topBenefit } from '../../src/coach/talk/moveTalk';
 import {
   askAbout,
   commentOnTry,
+  mainPoint,
   protectedBy,
   reply,
   type Intent,
@@ -15,7 +16,7 @@ import type { GameRecord } from '../../src/data/records';
 import { winChance } from '../../src/coach/winChance';
 import { Scene } from '../../src/engine/scene';
 import type { UciEngine } from '../../src/engine/stockfish/uci';
-import { closeSecond } from '../../src/coach/gameReview';
+import { closeSecond, isMistake } from '../../src/coach/gameReview';
 import { talkGameOf } from '../coach/talkGame';
 import { cp, linesOf as written, play } from '../coach/lines';
 import { loadStockfish } from '../engine/stockfish';
@@ -178,13 +179,13 @@ describe('مباريات المستخدم الثلاث', () => {
   });
 
   it('«أحمي قطعة»: يعترف بما حمته نقلتك فعلًا، ولا يوافق على غيره', () => {
-    expect(replyTo(USER_B, 7, 'protect')[0]).toBe('فعلًا، فيلك كان مهدد من بيدقي على h6، والحين آمن.');
-    expect(replyTo(USER_A, 8, 'protect')[0]).toBe(
+    expect(replyTo(USER_B, 7, 'protect')[1]).toBe('فعلًا، فيلك كان مهدد من بيدقي على h6، والحين آمن.');
+    expect(replyTo(USER_A, 8, 'protect')[1]).toBe(
       'القطعة اللي احتاجت حماية هي حصانك على f6، ونقلتك ما حمته.',
     );
-    expect(replyTo(USER_A, 16, 'protect')[0]).toBe('أفهمك، لكن ما لقيت قطعة لك احتاجت حماية هنا.');
+    expect(replyTo(USER_A, 16, 'protect')[1]).toBe('أفهمك، لكن ما لقيت قطعة لك احتاجت حماية هنا.');
     // صار لها حامٍ، وما زالت تنوكل
-    expect(replyTo(USER_B, 24, 'protect')[0]).toBe('وزيرك على b3 صار يحمي قلعتك على d1، بس هذا ما يكفي.');
+    expect(replyTo(USER_B, 24, 'protect')[1]).toBe('وزيرك على b3 صار يحمي قلعتك على d1، بس هذا ما يكفي.');
   });
 
   it('«أحمي قطعة»: ما انكشف لأن حصانك تحرك لا يُحسب حماية من حصانك', () => {
@@ -198,21 +199,53 @@ describe('مباريات المستخدم الثلاث', () => {
   });
 
   it('«أهاجم»: يسمي ما هاجمته، أو يقول بلطف إنها لم تهاجم', () => {
-    expect(replyTo(USER_B, 11, 'attack')[0]).toBe('فعلًا، حصانك على e4 يهاجم حصاني على f6.');
-    expect(replyTo(USER_B, 21, 'attack')[0]).toBe('فعلًا، أخذت حصاني على g3.');
-    expect(replyTo(USER_A, 16, 'attack')[0]).toBe('الهجوم زين، بس هالنقلة ما هاجمت ولا قطعة لي.');
+    expect(replyTo(USER_B, 11, 'attack')[1]).toBe('فعلًا، حصانك على e4 يهاجم حصاني على f6.');
+    expect(replyTo(USER_B, 21, 'attack')[1]).toBe('فعلًا، أخذت حصاني على g3.');
+    expect(replyTo(USER_A, 16, 'attack')[1]).toBe('الهجوم زين، بس هالنقلة ما هاجمت ولا قطعة لي.');
   });
 
   it('«ما شفت تهديده»: يسميه، أو يقول إن المشكلة بعد النقلة، أو إنها فرصة', () => {
-    expect(replyTo(USER_A, 8, 'missed-threat')[0]).toBe('تصير. بيدقي على e5 كان يهدد حصانك على f6.');
-    // سمّاه، فلا يعيده
-    expect(replyTo(USER_A, 8, 'missed-threat')[1]).toBe('وبعد نقلتك ما زال مهدد.');
-    expect(replyTo(USER_B, 11, 'missed-threat')[0]).toBe('ما لقيت تهديد أكيد عليك قبلها. المشكلة طلعت بعد نقلتك.');
+    // الأهم سمّاه، فلا يعيده
+    expect(replyTo(USER_A, 8, 'missed-threat').slice(0, 2)).toEqual([
+      'حصانك على f6 كان مهدد من بيدقي على e5، وما عالجته.',
+      'هذا هو التهديد اللي ما شفته.',
+    ]);
+    // السبب غيره: يسمي التهديد بعده
+    expect(replyTo(USER_A, 9, 'missed-threat')).toContain('تصير. بيدقي على e5 كان يهدد حصانك على f6.');
+    expect(replyTo(USER_B, 11, 'missed-threat')[1]).toBe('ما لقيت تهديد أكيد عليك قبلها. المشكلة طلعت بعد نقلتك.');
     // مهدد على الرقعة، والمحرك يرى أهم منه: لا ينفي
-    expect(replyTo(USER_B, 7, 'missed-threat')[0]).toBe(
+    expect(replyTo(USER_B, 7, 'missed-threat')[1]).toBe(
       'بيدقي على h6 كان يهاجم فيلك على g5. بس هذا ما كان أهم شي هنا.',
     );
   });
+
+  it('بعد أي جواب: الأهم أول جملة، ونفي التهديد آخر شيء', () => {
+    const NONE = 'ما لقيت تهديد أكيد عليك قبلها.';
+    let [proven, unproven, denied] = [0, 0, 0];
+    for (const [record, game] of games) {
+      for (const move of game.review.mine.filter(isMistake)) {
+        const ply = plyOf(record, move.n);
+        const finding = findingAt(game, ply);
+        const isProven = finding !== null && finding.kind !== 'reply';
+        for (const intent of ['protect', 'attack', 'missed-threat', 'unsure'] as const) {
+          const said = replyTo(record, move.n, intent);
+          expect(said[0]).toBe(mainPoint(game, ply, 0).text);
+          if (isProven) proven += 1;
+          else if (finding) {
+            unproven += 1;
+            expect(said[0]).toMatch(/^أقوى رد عندي: .+ إلى |^أقوى رد عندي: تبييت/);
+          }
+          const at = said.findIndex((text) => text.startsWith(NONE));
+          if (at < 0) continue;
+          denied += 1;
+          // أول الكلام لا يكون هو، ولا شيء بعده يخفيه «المزيد» فيبقى وحده
+          expect(at).toBeGreaterThan(0);
+          expect(at).toBe(said.length - 1);
+        }
+      }
+    }
+    for (const count of [proven, unproven, denied]) expect(count).toBeGreaterThan(3);
+  }, 60_000);
 
   it('قبل أن تجرّب لا ينكشف الأفضل: لا في السؤال ولا في الرد على أي جواب', () => {
     for (const [record, game] of games) {
@@ -221,9 +254,9 @@ describe('مباريات المستخدم الثلاث', () => {
         const target = move.bestUci.slice(2, 4);
         const said = [askAbout(game, 0).text];
         for (const intent of ['protect', 'attack', 'missed-threat', 'unsure'] as const) {
-          const [reaction, missed, invite] = replyTo(record, move.n, intent);
-          said.push(missed ?? '', invite ?? '');
-          expect(reaction).toBeTruthy();
+          const all = replyTo(record, move.n, intent);
+          expect(all.length).toBeGreaterThan(1);
+          said.push(...all);
         }
         // أكل على المربع نفسه يذكره السبب، وهو ما خسرته لا ما كان يُلعب
         const mentions = said.filter((text) => new RegExp(`إلى ${target}`).test(text));

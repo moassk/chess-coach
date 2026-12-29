@@ -16,8 +16,9 @@ export const LIMITS = {
   great: { gap: 10, below: 97 },
   /** «فرصة ضائعة»: خسارة خصمك قبلها، وخسارتك، وما بقي لك بعدها */
   miss: { theirLoss: 10, myLoss: 10, left: 40 },
-  /** «سلّمت»: خسارتك بالبيادق وفرقها عن الأفضل، ونزول التقييم بمئة جزء من البيدق. والخطأ الكبير */
-  gaveAway: { lost: 3, worse: 3, drop: 250, blunder: 5 },
+  /** «سلّمت»: خسارتك بالبيادق وفرقها عن الأفضل، ونزول التقييم بمئة جزء من البيدق. والخطأ الكبير.
+   *  winning: لا تُطبَّق إذا كانت فرصتك هذه أو أكثر قبل النقلة وبعدها */
+  gaveAway: { lost: 3, worse: 3, drop: 250, blunder: 5, winning: 90 },
 } as const;
 
 export interface MoveFacts {
@@ -66,6 +67,7 @@ const cpOf = (score: Score) => ('mate' in score ? Math.sign(score.mate) * MATE_C
  * - سمحت بكش مات في نقلة، والمات لم يكن قادمًا مهما لعبت.
  * - راحت قطعة بعد أن يهدأ خط المحرك، والأفضل يحفظها، والتقييم نزل بيدقين ونصف أو أكثر. الشرطان معًا:
  *   فرق القطع وحده يظلم نقلات سليمة، مثل تضحية لها مقابل.
+ * - ولا تُحسب القطعة وأنت فائز بوضوح وبقيت كذلك. بقرار المستخدم: أغلبها هناك لا يؤكده محرك أعمق.
  */
 export function givesAway(input: MoveLines): 'mistake' | 'blunder' | null {
   const [best] = input.before;
@@ -74,7 +76,8 @@ export function givesAway(input: MoveLines): 'mistake' | 'blunder' | null {
   const isMatedAnyway = 'mate' in best.score && best.score.mate < 0;
   const allowsMate = 'mate' in reply.score && reply.score.mate === 1;
   if (allowsMate && !isMatedAnyway) return 'blunder';
-  const { lost, worse, drop, blunder } = LIMITS.gaveAway;
+  const { lost, worse, drop, blunder, winning } = LIMITS.gaveAway;
+  if (winChance(best.score) >= winning && 100 - winChance(reply.score) >= winning) return null;
   if (cpOf(best.score) + cpOf(reply.score) < drop) return null;
   const { bestGain = null, playedGain = null } = factsOf(input) ?? {};
   if (bestGain === null || playedGain === null) return null;

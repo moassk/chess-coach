@@ -156,12 +156,8 @@ export interface ReplyThreat {
   target: ScenePiece | 'mate';
 }
 
-/** لا سبب مثبت للخطأ: أقوى رد معلومة، وليس سببًا. */
-export function noReason(
-  { san, check, capture }: StrongestReply,
-  threat: ReplyThreat | null,
-  variant: number,
-): string {
+/** «البيدق إلى f6، ياخذ حصانك»: أقوى رد عنده وماذا يفعل. */
+export function strongestText({ san, check, capture }: StrongestReply, threat: ReplyThreat | null): string {
   const notes = [
     check && { mate: 'كش مات', check: 'كش' }[check],
     capture && `${by(capture.taker, 'ياخذ', 'تاخذ')} ${yourName(capture.lost)}`,
@@ -169,7 +165,12 @@ export function noReason(
       threat &&
       `${by(threat.mover, 'ويهدد', 'وتهدد')} ${threat.target === 'mate' ? 'بكش مات' : yours(threat.target)}`,
   ].filter(Boolean);
-  const reply = [describeMove(san), ...notes].join('، ');
+  return [describeMove(san), ...notes].join('، ');
+}
+
+/** لا سبب مثبت للخطأ: أقوى رد معلومة، وليس سببًا. */
+export function noReason(finding: StrongestReply, threat: ReplyThreat | null, variant: number): string {
+  const reply = strongestText(finding, threat);
   return rotate(
     [
       `ما لقيت سبب واحد أكيد. أقوى رد عندي: ${reply}.`,

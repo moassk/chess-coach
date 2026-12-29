@@ -104,7 +104,7 @@ export function secondBest(game: TalkGame, ply: number): { san: string; uci: str
 }
 
 /** ما يهدده أقوى رد على نقلتك، مثبتة على الرقعة بعد الرد. */
-function threatOfReply(game: TalkGame, ply: number): ReplyThreat | null {
+export function threatOfReply(game: TalkGame, ply: number): ReplyThreat | null {
   const [line] = game.lines[ply + 1] ?? [];
   const uci = line?.pv[0];
   if (!line || !uci) return null;

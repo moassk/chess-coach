@@ -100,6 +100,31 @@ describe('نقلة تسلّم المباراة أو قطعة وفرصتك قري
   });
 });
 
+describe('فائز بوضوح: 90% قبلها وبعدها', () => {
+  // 91% عند 628 سنتي بيدق تقريبًا، و89% عند 568
+  const [over, under] = [628, 568];
+  const won = (before: number, after: number): Case => ({
+    ...ROOK,
+    best: [cp(before), ROOK.best[1]],
+    reply: [cp(-after), ROOK.reply[1]],
+  });
+
+  it.each([
+    ['قبلها وبعدها فوق 90%: لا تُطبَّق', won(over + 300, over), null],
+    ['بعدها نزلت عن 90%: تُطبَّق', won(over + 300, under), 'mistake'],
+    ['قبلها أقل من 90%: تُطبَّق', won(under, under - 300), 'mistake'],
+  ] as const)('%s، بالأبيض وبالأسود', (_, one, label) => {
+    expect(givesAway(inputOf(one))).toBe(label);
+    expect(givesAway(inputOf(flipped(one)))).toBe(label);
+  });
+
+  it('سماح بكش مات في نقلة يبقى خطأ كبيرًا مهما كنت فائزًا', () => {
+    const lost: Case = { ...MATE, best: [cp(2000), MATE.best[1]] };
+    expect(givesAway(inputOf(lost))).toBe('blunder');
+    expect(givesAway(inputOf(flipped(lost)))).toBe('blunder');
+  });
+});
+
 describe('في مباراة كاملة', () => {
   const moves = classifyGame(USER_C.moves, linesOf(USER_C));
   const at = (n: number, side: string) => moves.find((move) => move.n === n && move.side === side);
