@@ -3,7 +3,7 @@ import type { CoachId } from '../coaches';
 import { movesText } from '../countText';
 import type { MistakeReason, StrongestReply } from '../findings';
 import { describeMove } from '../moves';
-import { by, mine, mineName, pawnsText, yourName, yours } from '../pieceText';
+import { alsoWorse, by, mine, mineName, pawnsText, yourName, yours } from '../pieceText';
 import type { MoveBenefit } from './benefit';
 
 /**
@@ -231,11 +231,17 @@ export function ownMistake(finding: MistakeReason): string | null {
     case 'missed-capture':
       return `فاتني ${yours(finding.target)}، ${was(finding.target)} بلا حماية.`;
     case 'lost-pawn':
-      return finding.trade
-        ? 'غلطت: خسرت بيدق في التبادل.'
-        : `غلطت: خسرت ${pawnsText(finding.pawns, mine)}.`;
+      return alsoWorse(
+        `غلطت: خسرت ${finding.trade ? 'بيدق في التبادل' : pawnsText(finding.pawns, mine)}`,
+        finding.partial,
+        'موقفي',
+      );
     case 'missed-pawn':
-      return finding.trade ? 'فاتني بيدق في التبادل.' : `فاتني ${yours(finding.pawn)}.`;
+      return alsoWorse(
+        `فاتني ${finding.trade ? 'بيدق في التبادل' : yours(finding.pawn)}`,
+        finding.partial,
+        'موقفي',
+      );
     case 'stalemated':
       return 'ما بقى لك ولا نقلة بلا كش، فضاع علي الفوز.';
     default:

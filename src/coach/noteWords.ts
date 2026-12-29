@@ -28,8 +28,6 @@ export function noteWords(note: Note, speaker: Speaker = 'coach'): string {
     }
     case 'lonely-pawn':
       return `لاحظ: ${yours(note.pawn)} صار بلا بيدق جنبه يحميه.`;
-    case 'fewer-moves':
-      return `لاحظ: نقلات ${yours(note.piece)} قلّت من ${note.before} إلى ${note.after || 'صفر'}.`;
   }
 }
 
@@ -39,7 +37,6 @@ export function noteFocus(note: Note): string[] {
     case 'open-file':
       return [note.king];
     case 'same-piece':
-    case 'fewer-moves':
       return [note.piece.square];
     case 'early-queen':
       return [note.queen.square];

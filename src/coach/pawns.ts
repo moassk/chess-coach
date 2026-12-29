@@ -18,13 +18,25 @@ const takenHow = ({ takenOn, takenAt }: LineStory, { square }: ScenePiece) => {
   return on.charAt(0) === square.charAt(0) ? null : 'trade';
 };
 
-const hasMate = ({ best, reply }: Facts) =>
-  'mate' in best.score || reply === null || 'mate' in reply.score;
+/** نزل التقييم بهذا أو أكثر، بمئة جزء من البيدق: البيدق وحده لا يفسره. */
+const MORE_THAN_PAWN = 250;
+
+/**
+ * كم نزل تقييمي بمئة جزء من البيدق. best قبل نقلتي والدور لي، وreply بعدها والدور لخصمي.
+ * null: فيه كش مات في الحساب، فالبيدق ليس هو القصة.
+ */
+function scoreDrop({ best, reply }: Facts): number | null {
+  if (!reply || !('cp' in best.score) || !('cp' in reply.score)) return null;
+  return best.score.cp + reply.score.cp;
+}
+/** البيدق جزء من السبب: الموقف أيضًا صار أضعف. */
+export const isPartial = (drop: number): boolean => drop >= MORE_THAN_PAWN;
 
 /** خسرت بيدقًا كان الأفضل يحفظه. */
 export function lostPawn(facts: Facts): MistakeReason | null {
   const { uci, after, bestGain, playedGain, bestStory, playedStory } = facts;
-  if (bestGain === null || playedGain === null || hasMate(facts)) return null;
+  const drop = scoreDrop(facts);
+  if (bestGain === null || playedGain === null || drop === null) return null;
   if (bestGain <= playedGain || bestGain >= REAL_GAIN) return null;
   const { won, lost } = withoutTrades(playedStory);
   if (won.length > 0 || !arePawns(lost) || playedGain !== -lost.length) return null;
@@ -37,17 +49,20 @@ export function lostPawn(facts: Facts): MistakeReason | null {
   const how = (wanted: 'here' | 'trade') =>
     mine.filter((pawn) => takenHow(playedStory, pawn) === wanted);
   const [here, traded] = [how('here'), how('trade')];
+  const partial = isPartial(drop);
   if (here.length > 0) {
     const focus = here.map(({ square }) => square);
-    return { kind: 'lost-pawn', pawns: here, trade: false, focus };
+    return { kind: 'lost-pawn', pawns: here, trade: false, partial, focus };
   }
-  return traded.length > 0 ? { kind: 'lost-pawn', pawns: traded, trade: true, focus: [] } : null;
+  if (traded.length === 0) return null;
+  return { kind: 'lost-pawn', pawns: traded, trade: true, partial, focus: [] };
 }
 
 /** أفضل نقلة كانت تكسب بيدقًا، وما زال مكانه بعد نقلتك. */
 export function missedPawn(facts: Facts): MistakeReason | null {
   const { before, best, bestAfter, bestGain, playedGain, bestStory, playedStory } = facts;
-  if (bestGain === null || playedGain === null || hasMate(facts)) return null;
+  const drop = scoreDrop(facts);
+  if (bestGain === null || playedGain === null || drop === null) return null;
   if (bestGain <= playedGain || playedGain <= -REAL_GAIN) return null;
   const { won, lost } = withoutTrades(bestStory);
   if (lost.length > 0 || !arePawns(won) || bestGain !== won.length) return null;
@@ -58,9 +73,10 @@ export function missedPawn(facts: Facts): MistakeReason | null {
   const here = missed.find((one) => takenHow(bestStory, one) === 'here');
   const pawn = here ?? missed.find((one) => takenHow(bestStory, one) === 'trade');
   if (!pawn) return null;
-  if (!here) return { kind: 'missed-pawn', pawn, free: false, trade: true, focus: [] };
+  const partial = isPartial(drop);
+  if (!here) return { kind: 'missed-pawn', pawn, free: false, trade: true, partial, focus: [] };
   const move = best.pv[0] as string;
   const isTaken = before.captured(move)?.square === pawn.square;
   const free = isTaken && bestAfter.capturers(move.slice(2, 4)).length === 0;
-  return { kind: 'missed-pawn', pawn, free, trade: false, focus: [pawn.square] };
+  return { kind: 'missed-pawn', pawn, free, trade: false, partial, focus: [pawn.square] };
 }

@@ -6,6 +6,7 @@ import { provenMate } from './explain';
 import type { MoveLines } from './facts';
 import type { CoachFinding, HisMove, MistakeReason, YourMove } from './findings';
 import { readHisMove, type HisMoveInput } from './hisMove';
+import { isPartial } from './pawns';
 import { isThreat } from './stops';
 import { winChance } from './winChance';
 import { hasOpportunity, readYourMove, stillTrue } from './yourMove';
@@ -99,6 +100,12 @@ function isConfirmed({ kind }: CoachFinding, { yours, now }: Round): boolean {
   return kind !== 'better-exists' || drop >= LIMITS.mistake;
 }
 
+/** تقييمك الآن أقل مما كان قبل نقلتك بأكثر من بيدقين ونصف. */
+function isWorseNow({ yours, now }: Round): boolean {
+  const [before, after] = [yours?.before[0]?.score, now[0]?.score];
+  return !!before && !!after && 'cp' in before && 'cp' in after && isPartial(before.cp - after.cp);
+}
+
 /**
  * الفرصة الفائتة بعد رده. ما زالت موجودة: تلميح فقط، حتى لا نكشف الجواب.
  * وإذا كانت النقلة نفسها ما زالت ممكنة ولا نعرف هل تنفع، لا نذكرها. وإلا راحت فنشرحها.
@@ -119,7 +126,9 @@ function missedNow(finding: MistakeReason, round: Round, now: Scene): MistakeRea
   // القطع التي كانت الفرصة عليها ما زالت مكانها
   const targetsStay = finding.focus.every((square) => now.at(square)?.kind === before.at(square)?.kind);
   const possible = kind && targetsStay && finding.kind !== 'missed-mate' && now.canReach(kind, to);
-  return possible ? { kind: 'better-exists', focus: [] } : finding;
+  if (possible) return { kind: 'better-exists', focus: [] };
+  // «وموقفك صار أضعف كمان» بعد رده أيضًا، وإلا فالبيدق وحده
+  return finding.kind === 'missed-pawn' ? { ...finding, partial: isWorseNow(round) } : finding;
 }
 
 /** بيدق خسرته في الخط: إذا ما أخذه بعد ويقدر ياخذه الآن ينبّه عليه، وإلا «فيه أحسن منها» وحدها. */

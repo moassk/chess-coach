@@ -19,9 +19,6 @@ export const allNotes = (): Note[] => [
   { kind: 'early-queen', queen: piece('q', 'h5'), san: 'Nf6' },
   { kind: 'early-queen', queen: piece('q', 'h5'), san: 'Rd4+' },
   { kind: 'lonely-pawn', pawn: piece('p') },
-  ...(['q', 'r', 'b', 'n'] as const).map(
-    (kind): Note => ({ kind: 'fewer-moves', piece: piece(kind), before: 27, after: 13 }),
-  ),
 ];
 
 /** الملاحظة وحدها، وفي الرد على جوابك، وأسباب البيدق لما يغلط المدرب نفسه. */

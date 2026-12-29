@@ -5,6 +5,7 @@ import { describeMove } from './moves';
 import type { AskedThreat } from './stops';
 import type { Mate } from './threats';
 import {
+  alsoWorse,
   anyPiece,
   by,
   mine,
@@ -120,16 +121,24 @@ const COMMENTS: Wordings = {
   ],
   // بيدق، بعد كل الأسباب الأكبر
   'lost-pawn': [
-    ({ pawns, trade }) => (trade ? 'خسرت بيدق في التبادل.' : `خسرت ${pawnsText(pawns)}.`),
-    ({ pawns, trade }) => (trade ? 'التبادل كلّفك بيدق.' : `راح عليك ${pawnsText(pawns)}.`),
+    ({ pawns, trade, partial }) =>
+      alsoWorse(trade ? 'خسرت بيدق في التبادل' : `خسرت ${pawnsText(pawns)}`, partial),
+    ({ pawns, trade, partial }) =>
+      alsoWorse(trade ? 'التبادل كلّفك بيدق' : `راح عليك ${pawnsText(pawns)}`, partial),
   ],
   'missed-pawn': [
-    ({ pawn, free, trade }) =>
-      trade ? 'فاتك بيدق في التبادل.' : `فاتك بيدق${free ? ' مجاني' : ''} على ${pawn.square}.`,
-    ({ pawn, free, trade }) =>
-      trade
-        ? 'كنت تقدر تكسب بيدق في التبادل.'
-        : `كنت تقدر تكسب ${mine(pawn)}${free ? ' مجانًا' : ''}.`,
+    ({ pawn, free, trade, partial }) =>
+      alsoWorse(
+        trade ? 'فاتك بيدق في التبادل' : `فاتك بيدق${free ? ' مجاني' : ''} على ${pawn.square}`,
+        partial,
+      ),
+    ({ pawn, free, trade, partial }) =>
+      alsoWorse(
+        trade
+          ? 'كنت تقدر تكسب بيدق في التبادل'
+          : `كنت تقدر تكسب ${mine(pawn)}${free ? ' مجانًا' : ''}`,
+        partial,
+      ),
   ],
   'loose-pawn': [
     ({ pawn }) => `انتبه ل${yourName(pawn)} على ${pawn.square}. أقدر آخذه.`,

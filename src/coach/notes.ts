@@ -20,8 +20,6 @@ type Look = (change: Change) => Note | null;
 const OPENING = 10;
 /** قطعتان أو أكثر في مكانهما الأول: «غيرها ما طلع». */
 const WAITING = 2;
-/** أقل نقص في نقلات قطعة نذكره، ويكون نصف نقلاتها أو أكثر. */
-const FEWER = 3;
 
 const moveNumber = ({ fen }: Scene) => Number(fen.split(' ')[5]);
 const fileOf = (square: string) => square.charCodeAt(0);
@@ -73,6 +71,11 @@ const shield: Look = (change) => {
 const HOMES: Partial<Record<ScenePiece['kind'], string>> = { n: 'bg', b: 'cf', q: 'd' };
 const isHome = ({ kind, color, square }: ScenePiece) =>
   (HOMES[kind] ?? '').includes(square.charAt(0)) && square.charAt(1) === (color === 'w' ? '1' : '8');
+/** حصان أو فيل طلع من مكانه الأول، ومثله التبييت: نقلة طبيعية، فلا ملاحظة عليها حتى لا تعلّم غلط. */
+const isDevelopment = ({ before, uci }: Change) => {
+  const piece = before.at(from(uci));
+  return !!piece && (piece.kind === 'n' || piece.kind === 'b') && isHome(piece);
+};
 /** حصان أو فيل ما طلع. */
 const waitingOf = (scene: Scene, color: 'w' | 'b') =>
   scene.pieces(color).filter((piece) => (piece.kind === 'n' || piece.kind === 'b') && isHome(piece)).length;
@@ -128,46 +131,17 @@ const lonelyPawn: Look = (change) => {
   return pawn ? { kind: 'lonely-pawn', pawn } : null;
 };
 
-/** كم نقلة قانونية لكل قطعة لك قبل النقلة وبعدها، والدور لك في الحالتين. null في الكش: لا يُقاس. */
-function mobilityChange({ before, after, uci }: Change, piece: ScenePiece): [number, number] | null {
-  const idle = after.pass();
-  if (before.isCheck || !idle) return null;
-  const now = piece.square === from(uci) ? to(uci) : piece.square;
-  return [before.mobility(piece.square), idle.mobility(now)];
-}
-
-/** أكثر قطعة نقصت نقلاتها. أفضل نقلة لا تنقص القطعة نفسها كذلك. */
-function fewerMoves(played: Change, best: Change): Note | null {
-  if (isCastling(played) || isCastling(best)) return null;
-  const now = ({ square }: ScenePiece) => (square === from(played.uci) ? to(played.uci) : square);
-  const isFewer = (change: Change, piece: ScenePiece) => {
-    const moves = mobilityChange(change, piece);
-    return !moves || (moves[0] - moves[1] >= FEWER && moves[1] * 2 <= moves[0]);
-  };
-  const [worst] = played.before
-    .pieces(mineOf(played))
-    .filter(({ kind }) => kind !== 'k' && kind !== 'p')
-    .filter((piece) => !played.lost.includes(now(piece)))
-    .filter((piece) => isFewer(played, piece) && !isFewer(best, piece))
-    .flatMap((piece) => {
-      const moves = mobilityChange(played, piece);
-      return moves ? [{ piece, before: moves[0], after: moves[1] }] : [];
-    })
-    .sort((a, b) => b.before - b.after - (a.before - a.after));
-  if (!worst) return null;
-  return { kind: 'fewer-moves', ...worst, piece: { ...worst.piece, square: now(worst.piece) } };
-}
-
 const LOOKS: Look[] = [noCastling, openFile, shield, samePiece, earlyQueen, lonelyPawn];
 
 export function noteOf(facts: Facts): Note | null {
   if (!isPassive(facts)) return null;
   const { before, after, uci, best, bestAfter, playedStory } = facts;
   const played = { before, after, uci, lost: playedStory.lost.map(({ square }) => square) };
+  if (isCastling(played) || isDevelopment(played)) return null;
   const other = { before, after: bestAfter, uci: best.pv[0] as string, lost: [] };
   for (const look of LOOKS) {
     const note = look(played);
     if (note && !look(other)) return note;
   }
-  return fewerMoves(played, other);
+  return null;
 }

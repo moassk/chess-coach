@@ -58,3 +58,7 @@ export function pawnsText(pawns: readonly Placed[], name = yours): string {
   if (pawns.length > 2) return `${pawns.length} بيادق، أولها على ${first.square}`;
   return second ? `${name(first)} و${name(second)}` : name(first);
 }
+
+/** البيدق جزء من السبب لا كله: «خسرت بيدقك على e5، وموقفك صار أضعف كمان.» والنقطة منه. */
+export const alsoWorse = (text: string, partial: boolean, position = 'موقفك'): string =>
+  partial ? `${text}، و${position} صار أضعف كمان.` : `${text}.`;

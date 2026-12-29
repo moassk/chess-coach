@@ -38,11 +38,12 @@ export type MistakeReason = { focus: string[] } & (
   | ({ kind: 'missed-gain' } & MissedGain)
   /**
    * بيادق خسرتها في خط المحرك بعد أن يهدأ، ولا شيء غيرها. الأول راح أولًا.
-   * trade: البيدق أكل ثم أُكل على مربع ثانٍ، فلا نسمي مربعه
+   * trade: البيدق أكل ثم أُكل على مربع ثانٍ، فلا نسمي مربعه.
+   * partial: التقييم نزل أكثر من بيدقين ونصف، فالبيدق جزء من السبب لا كله
    */
-  | { kind: 'lost-pawn'; pawns: ScenePiece[]; trade: boolean }
+  | { kind: 'lost-pawn'; pawns: ScenePiece[]; trade: boolean; partial: boolean }
   /** free: أفضل نقلة تاخذه، وما فيه رد */
-  | { kind: 'missed-pawn'; pawn: ScenePiece; free: boolean; trade: boolean }
+  | { kind: 'missed-pawn'; pawn: ScenePiece; free: boolean; trade: boolean; partial: boolean }
 );
 
 /** free: بلا خسارة مقابلها. وإلا المكسب أكبر من الخسارة. */
@@ -78,8 +79,7 @@ export type Note =
   | { kind: 'same-piece'; piece: ScenePiece; waiting: number }
   /** نقلة عنده تهاجم وزيرك بقطعة أرخص */
   | { kind: 'early-queen'; queen: ScenePiece; san: string }
-  | { kind: 'lonely-pawn'; pawn: ScenePiece }
-  | { kind: 'fewer-moves'; piece: ScenePiece; before: number; after: number };
+  | { kind: 'lonely-pawn'; pawn: ScenePiece };
 
 export type ReasonKind = MistakeReason['kind'];
 

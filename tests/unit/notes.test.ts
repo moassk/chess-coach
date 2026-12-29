@@ -136,22 +136,23 @@ describe('بيدق بلا بيدق جنبه', () => {
   });
 });
 
-describe('قلّت نقلات قطعتك', () => {
-  const FRENCH = 'rnbqkbnr/pppp1ppp/4p3/8/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2';
-  it('بيدقك سد طريق فيلك', () => {
-    expect(said(FRENCH, 'd7d6', 'd7d5')).toBe('لاحظ: نقلات فيلك على f8 قلّت من 5 إلى 1.');
+describe('نقلة طبيعية: لا ملاحظة عليها أبدًا', () => {
+  // بيدقان له قدامك: الفيل أو الحصان ياخذ e2 من مكانه الأول فينفتح عمود ملكك، والأفضل ياخذ g3
+  const OPENS = 'rnbqkbnr/pppp1ppp/8/8/8/6p1/PPPPpPPP/RNBQKBNR w KQkq - 0 5';
+  it('الشيء نفسه بقطعة طلعت من قبل: ملاحظة', () => {
+    // الموقف نفسه والفيل على d3: أكله من e2 يفتح العمود
+    expect(kind(OPENS.replace('8/6p1', '8/3B2p1').replace('RNBQKBNR w', 'RNBQK1NR w'), 'd3e2', 'h2g3 a7a6')).toBe('open-file');
   });
-  it('القطعة التي لعبتها نفسها', () => {
-    expect(said('6k1/5ppp/8/8/3B4/8/P4PPP/6K1 w - - 0 20', 'd4a7', 'g2g3')).toMatch(
-      /^لاحظ: نقلات فيلك على a7 قلّت من \d+ إلى \d\.$/,
-    );
-  });
+
   it.each([
-    ['نقصت نقلتين فقط', '6k1/5ppp/8/8/3N4/8/P4PPP/6K1 w - - 0 20', 'd4c6', 'g2g3'],
-    ['الأفضل ينقص القطعة نفسها', FRENCH, 'd7d6', 'e8e7'],
-    ['كانت في كش: النقلات قليلة أصلًا', '4r1k1/5ppp/8/8/8/5B2/P4PPP/4K3 w - - 0 20', 'e1d1', 'e1f1'],
-  ])('لا: %s', (_, fen, uci, best) => {
-    expect(kind(fen, uci, best)).not.toBe('fewer-moves');
+    ['5.Nf3 تسد وزيرك', 'r1bqkbnr/ppp1pppp/2n5/8/3P4/2N5/PPP2PPP/R1BQKBNR w KQkq - 3 5', 'g1f3', 'd4d5', undefined],
+    ['بيدقك يسد فيلك', 'rnbqkbnr/pppp1ppp/4p3/8/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2', 'd7d6', 'd7d5', undefined],
+    ['فيل يطلع وياخذ من عمود ملكك', OPENS, 'f1e2', 'h2g3 a7a6', undefined],
+    ['حصان يطلع وياخذ من عمود ملكك', OPENS, 'g1e2', 'h2g3 a7a6', undefined],
+    ['تبييت قصير', ITALIAN, 'e1g1', 'c2c3', undefined],
+    ['تبييت طويل والعمود مفتوح', 'r3k2r/ppp2ppp/8/8/8/8/PP3PPP/R3K2R w KQkq - 0 15', 'e1c1', 'h1f1', undefined],
+  ])('%s', (_, fen, uci, best, line) => {
+    expect(noteAt(fen, uci, best, line)).toBeNull();
   });
 });
 

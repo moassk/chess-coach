@@ -4,12 +4,17 @@ import { commentOnRound } from '../../src/coach/comment';
 import { findMistake } from '../../src/coach/explain';
 import type { Finding, MistakeReason } from '../../src/coach/findings';
 import { findLesson, type ReviewedMove } from '../../src/coach/gameReview';
+import { reportWords } from '../../src/coach/reportWords';
 import { stopForLoss } from '../../src/coach/stops';
+import { ownMistake } from '../../src/coach/talk/words';
 import { readYourMove } from '../../src/coach/yourMove';
 import { cp, linesOf, play } from '../coach/lines';
 
-/** played: نقلتك ثم خط المحرك بعدها. best: خط الأفضل. كلها تُلعب على الرقعة، فلا خط خربان. */
-function find(fenBefore: string, best: string, played: string): Finding | null {
+/**
+ * played: نقلتك ثم خط المحرك بعدها. best: خط الأفضل. كلها تُلعب على الرقعة، فلا خط خربان.
+ * drop: كم نزل تقييمك، بمئة جزء من البيدق.
+ */
+function find(fenBefore: string, best: string, played: string, drop = 120): Finding | null {
   play(fenBefore, best);
   play(fenBefore, played);
   const [uci = '', ...line] = played.split(' ');
@@ -17,7 +22,7 @@ function find(fenBefore: string, best: string, played: string): Finding | null {
     fenBefore,
     uci,
     before: linesOf([cp(60), best]),
-    after: linesOf([cp(60), line.join(' ')]),
+    after: linesOf([cp(drop - 60), line.join(' ')]),
   });
 }
 const said = (found: Finding | null) => found && abuSalehSays(found as MistakeReason);
@@ -103,6 +108,59 @@ describe('فاتك بيدق', () => {
 
   it('حصان بلا حماية فاتك: سببه أكبر من البيدق', () => {
     expect(find(FREE.replace('3p4', '3n4'), 'd2d5 g7g6', 'g2g3 g7g6')?.kind).toBe('missed-capture');
+  });
+});
+
+describe('البيدق جزء من السبب: التقييم نزل بيدقين ونصف أو أكثر', () => {
+  const lost = (drop: number) => find(GUARD, 'b2b3 g7g6', 'b1d1 b8b2 g2g3', drop);
+  const missed = (drop: number) => find(FREE, 'd2d5 g7g6', 'g2g3 g7g6', drop);
+  const both = (found: Finding | null) =>
+    [0, 1].map((variant) => abuSalehSays(found as MistakeReason, variant));
+
+  it('أقل من الحد: البيدق وحده', () => {
+    expect(lost(249)).toMatchObject({ partial: false });
+    expect(both(lost(249))).toEqual(['خسرت بيدقك على b2.', 'راح عليك بيدقك على b2.']);
+    expect(both(missed(249))).toEqual(['فاتك بيدق مجاني على d5.', 'كنت تقدر تكسب بيدقي على d5 مجانًا.']);
+  });
+
+  it('عند الحد: «وموقفك صار أضعف كمان»', () => {
+    expect(lost(250)).toMatchObject({ partial: true });
+    expect(both(lost(250))).toEqual([
+      'خسرت بيدقك على b2، وموقفك صار أضعف كمان.',
+      'راح عليك بيدقك على b2، وموقفك صار أضعف كمان.',
+    ]);
+    expect(both(missed(250))).toEqual([
+      'فاتك بيدق مجاني على d5، وموقفك صار أضعف كمان.',
+      'كنت تقدر تكسب بيدقي على d5 مجانًا، وموقفك صار أضعف كمان.',
+    ]);
+    expect(reportWords(lost(250) as Finding)).toBe('خسرت بيدقك على b2، وموقفك صار أضعف كمان.');
+  });
+
+  it('وإذا غلط المدرب: موقفه هو', () => {
+    expect(ownMistake(lost(300) as MistakeReason)).toBe('غلطت: خسرت بيدقي على b2، وموقفي صار أضعف كمان.');
+    expect(ownMistake(missed(300) as MistakeReason)).toBe('فاتني بيدقك على d5، وموقفي صار أضعف كمان.');
+  });
+
+  it('في التدريب بعد رده: تُقال فقط إذا ما زال موقفك أضعف', () => {
+    // فاتك d5 وبعدها حرّكه، فراح. رده خفّف عنك أو لا
+    const comment = (now: number) =>
+      commentOnRound(
+        {
+          yours: {
+            fenBefore: FREE,
+            uci: 'g2g3',
+            before: linesOf([cp(260), 'd2d5 g7g6']),
+            after: linesOf([cp(0), 'd5d4 g1g2']),
+            previous: null,
+          },
+          his: { fenBefore: play(FREE, 'g2g3'), uci: 'd5d4' },
+          now: linesOf([cp(now), 'g1g2 g7g6']),
+          ifPass: null,
+        },
+        'chatty',
+      );
+    expect(comment(0)).toMatchObject({ kind: 'missed-pawn', partial: true });
+    expect(comment(100)).toMatchObject({ kind: 'missed-pawn', partial: false });
   });
 });
 
