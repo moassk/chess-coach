@@ -22,7 +22,7 @@ interface QuietLayoutProps {
   playerNote?: string | undefined;
   moves: readonly string[];
   playerColor: Color;
-  /** الرسم */
+  /** الرسم والتفرج */
   table: Table;
   /** المكان تحت الرقعة */
   slot: ReactNode;
@@ -42,12 +42,17 @@ export function QuietLayout(props: QuietLayoutProps) {
         </section>
         {board}
         <PlayerRow note={playerNote} tools={<PlayTools {...table} />} />
-        {table.drawing.isOn ? (
-          <PlayNotice {...table} />
+        {table.browse.shown || table.drawing.isOn ? (
+          <PlayNotice {...table} opponent={coach.name} />
         ) : (
           <RecentMoves moves={moves} />
         )}
-        <MovesTable moves={moves} {...moveNames(playerColor, coach.name)} />
+        <MovesTable
+          moves={moves}
+          {...moveNames(playerColor, coach.name)}
+          shown={table.browse.shown?.ply ?? null}
+          onPick={table.browse.goTo}
+        />
         {props.slot}
       </div>
     </main>

@@ -76,25 +76,10 @@
   padding-inline: calc(6 * var(--u));
 }
 
-.move-buttons,
+.talk-actions .move-buttons,
 .talk-cards,
 .eval-bar {
   display: none;
-}
-
-.square-button {
-  display: grid;
-  place-items: center;
-  width: calc(48 * var(--u));
-  height: calc(48 * var(--u));
-  border-radius: var(--radius-s);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.square-button svg {
-  width: calc(20 * var(--u));
-  height: calc(20 * var(--u));
 }
 
 /* متوسط: الفراغات فقط. منها الآيفون بعد حواف الساعة والشريط */
@@ -264,9 +249,8 @@
     gap: calc(8 * var(--u));
   }
 
-  .move-buttons {
+  .talk-actions .move-buttons {
     display: flex;
-    gap: calc(8 * var(--u));
   }
 
   .talk-actions:has(.move-buttons) .button {

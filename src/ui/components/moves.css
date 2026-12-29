@@ -80,15 +80,24 @@
   }
 
   /* الصف كله يُضغط */
-  .review-table-move:has(> button) {
+  .review-table-move:has(> button),
+  .moves-table-move {
     padding: 0;
   }
 
+  .moves-table-move > button,
   .review-table-move > button {
     width: 100%;
     height: calc(30 * var(--u));
     padding-inline: calc(8 * var(--u));
     border-radius: calc(8 * var(--u));
     background: transparent;
+    text-align: start;
+  }
+
+  /* النقلة التي يتفرج عليها */
+  .moves-table-move > button[aria-current] {
+    background: var(--blue-surface);
+    box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--arrow-mine);
   }
 }

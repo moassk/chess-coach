@@ -59,6 +59,13 @@ const TEST_DONE = testAt(8, {
   result: { finishedAt: '2026-12-01T08:10:00.000Z', level: 860, margin: 150 },
 });
 
+/** التفرج أثناء اللعب: على آخر نقلة لا شيء بعدها، وقبل أول نقلة لا شيء في الجهتين. */
+const LIVE = { disabled: ['النقلة التالية'], disabledOnDesktop: ['النقلة التالية', 'آخر المباراة'] };
+const FIRST = {
+  disabled: ['النقلة السابقة', 'النقلة التالية'],
+  disabledOnDesktop: ['أول المباراة', 'النقلة السابقة', 'النقلة التالية', 'آخر المباراة'],
+};
+
 const TALK = { games: [USER_A], disabled: [], fits: true };
 const TRAINING = {
   path: '/play/training',
@@ -68,21 +75,29 @@ const TRAINING = {
 };
 
 export const SCREENS: ScreenCase[] = [
-  { ...TRAINING, name: '01-training', disabled: [], prepare: askThreat },
-  { name: '01-training-start', path: '/play/training', disabled: ['تراجع'], fits: true },
+  { ...TRAINING, name: '01-training', ...LIVE, prepare: askThreat },
+  {
+    name: '01-training-start',
+    path: '/play/training',
+    disabled: [...FIRST.disabled, 'تراجع'],
+    disabledOnDesktop: [...FIRST.disabledOnDesktop, 'تراجع'],
+    fits: true,
+  },
   {
     ...TRAINING,
     name: '02-what-to-do',
     games: [trainingGame(QUIET_MOVES)],
     opponent: QUIET_SCRIPT,
+    ...LIVE,
+    // الخطوات مكان سطر «أنت»
     disabled: [],
     prepare: async (page) => {
       await page.getByRole('button', { name: 'وش أسوي؟' }).click();
       await page.locator('.step--current').waitFor();
     },
   },
-  { name: '03-free-play', path: '/play/free', disabled: [], fits: true },
-  { name: '03-rated', path: '/play/rated', disabled: [], fits: true },
+  { name: '03-free-play', path: '/play/free', ...FIRST, fits: true },
+  { name: '03-rated', path: '/play/rated', ...FIRST, fits: true },
   { name: '04-sample-result', path: '/dev/result', devOnly: true, disabled: [] },
   { name: '04-won', path: '/result', games: [WON], disabled: [] },
   { name: '04-rated', path: '/result', games: [{ ...WON, mode: 'rated' }], disabled: [] },
@@ -133,7 +148,7 @@ export const SCREENS: ScreenCase[] = [
   { name: '06-welcome', path: '/', disabled: [], firstVisit: true },
   { name: '07-placement', path: '/test', placements: [testAt(2)], disabled: [], fits: true, shows: '.board' },
   { name: '07-start', path: '/test', disabled: [] },
-  { name: '07-game', path: '/test', placements: [testAt(8)], disabled: [], fits: true, shows: '.board' },
+  { name: '07-game', path: '/test', placements: [testAt(8)], ...LIVE, fits: true, shows: '.board' },
   {
     name: '07-result',
     path: `/test?result=${TEST_DONE.id}`,
@@ -159,7 +174,7 @@ export const SCREENS: ScreenCase[] = [
   {
     ...TRAINING,
     name: '11-training-why',
-    disabled: [],
+    ...LIVE,
     prepare: async (page) => {
       await askThreat(page);
       await page.getByRole('button', { name: 'ليش؟' }).click();

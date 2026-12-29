@@ -1,7 +1,7 @@
 import type { ShowStep, TalkSide } from '../../../coach/talk/showMe';
 import { describeApart, describeMove } from '../../../coach/moves';
 import { Button } from '../../components/Button';
-import { FirstIcon, LastIcon, NextIcon, PlayIcon, PreviousIcon } from '../../components/icons';
+import { PlayIcon } from '../../components/icons';
 
 /** «90% ← 47%»: فرصتك قبل النقلة وبعدها، رقمًا لا جملة. after فاضي مع الأفضل: تبقى كما هي. */
 export function Chance({ before, after }: { before: number; after: number | null }) {
@@ -94,39 +94,6 @@ export function ShowSteps({ steps, at, onPick }: { steps: readonly ShowStep[]; a
       {steps.map(({ uci, short }, i) => (
         <button key={`${i}${uci}`} type="button" aria-current={i === at ? 'step' : undefined} onClick={() => onPick(i)}>
           {short}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export interface Moves {
-  first: (() => void) | null;
-  previous: (() => void) | null;
-  next: (() => void) | null;
-  last: (() => void) | null;
-}
-
-/** أزرار التنقل الأربعة على الكمبيوتر، بترتيبها من اليمين. null: لا شيء في هذا الاتجاه. */
-export function MoveButtons({ first, previous, next, last }: Moves) {
-  const all = [
-    ['أول المباراة', first, <FirstIcon key="first" />],
-    ['النقلة السابقة', previous, <PreviousIcon key="previous" />],
-    ['النقلة التالية', next, <NextIcon key="next" />],
-    ['آخر المباراة', last, <LastIcon key="last" />],
-  ] as const;
-  return (
-    <div className="move-buttons">
-      {all.map(([label, go, icon]) => (
-        <button
-          key={label}
-          type="button"
-          className="square-button"
-          aria-label={label}
-          disabled={!go}
-          onClick={() => go?.()}
-        >
-          {icon}
         </button>
       ))}
     </div>

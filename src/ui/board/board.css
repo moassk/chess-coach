@@ -244,6 +244,27 @@
   color: var(--count-his);
 }
 
+/* الأرقام والحروف داخل الإطار */
+.board--framed .square-rank {
+  top: calc(6 * var(--u));
+  left: calc(6 * var(--u));
+}
+
+.board--framed .square-file {
+  right: calc(6 * var(--u));
+  bottom: calc(6 * var(--u));
+}
+
+/* فوق حواف المربعات، فلا تتحرك الرقعة ولا تصغر */
+.board--framed::after {
+  content: '';
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  border: calc(4 * var(--u)) solid var(--arrow-mine);
+  pointer-events: none;
+}
+
 /* على زاوية المربع، ولا تخرج عن الرقعة في الصف الأعلى ولا العمود الأخير */
 .board-badge {
   position: absolute;

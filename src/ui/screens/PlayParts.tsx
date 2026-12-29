@@ -15,7 +15,7 @@ export function CoachName({ coach, strength }: { coach: Coach; strength: number 
 
 interface PlayerRowProps {
   note?: string | undefined;
-  /** «أسهم» */
+  /** السابقة والتالية و«أسهم» */
   tools?: ReactNode;
 }
 

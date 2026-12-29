@@ -61,6 +61,8 @@ export interface BoardProps {
   counts?: readonly ArrowCount[];
   /** مربعات ظللها اللاعب */
   marks?: readonly string[];
+  /** إطار أزرق: يتفرج على نقلة قديمة */
+  isFramed?: boolean;
 }
 
 function squareLabel({ name, piece }: BoardSquare): string {
@@ -100,6 +102,7 @@ export function Board({
   draw,
   counts = [],
   marks = [],
+  isFramed = false,
 }: BoardProps) {
   const { draft, handlers } = useDraw(draw, useDrag(input));
   const drawn: readonly BoardArrow[] =
@@ -146,7 +149,7 @@ export function Board({
 
   return (
     <div
-      className={`board ${input || draw ? 'board--live' : ''}`}
+      className={`board ${input || draw ? 'board--live' : ''} ${isFramed ? 'board--framed' : ''}`}
       dir="ltr"
       role={input ? 'group' : 'img'}
       aria-label="رقعة الشطرنج"

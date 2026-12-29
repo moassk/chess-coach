@@ -84,7 +84,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
   const { speech, asking, showing, think } = coach;
   const more = speech.more ?? (saveFailed ? SAVE_FAILED_NOTE : undefined);
 
-  const { table, boardOver } = useTable({
+  const { table, isBrowsing, boardOver } = useTable({
     moves: view.moves,
     playerColor: match.playerColor,
     move,
@@ -106,23 +106,25 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
       <Button onClick={() => match.resign()}>أنهيها</Button>
     </div>
   );
+  // وأنت تتفرج: كلامه عن الموقف الحالي، لا عن الذي على الرقعة
+  const isAway = showing || isBrowsing;
   const actions = (
     <div className="page-end play-actions">
       <Button
-        look={think ? 'surface' : 'primary'}
-        disabled={showing}
+        look={think || isBrowsing ? 'surface' : 'primary'}
+        disabled={isAway}
         onClick={() => void trainer.why()}
       >
         ليش؟
       </Button>
       <Button
         look={think ? 'primary' : 'surface'}
-        disabled={showing}
+        disabled={isAway}
         onClick={() => void trainer.think()}
       >
         وش أسوي؟
       </Button>
-      <Button disabled={showing || !match.canUndo} onClick={() => trainer.undo()}>
+      <Button disabled={isAway || !match.canUndo} onClick={() => trainer.undo()}>
         تراجع
       </Button>
     </div>
@@ -153,13 +155,18 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
         <GameBoard {...boardOver(boardOf(move.board, coach, trainer))} />
         {think && <ThinkingSteps steps={think.steps} current={think.current} />}
         <PlayerRow note={more} tools={<PlayTools {...table} />} />
-        {table.drawing.isOn ? (
-          <PlayNotice {...table} />
+        {table.browse.shown || table.drawing.isOn ? (
+          <PlayNotice {...table} opponent={COACHES[coachId].name} />
         ) : (
           !think && <RecentMoves moves={position.sans} />
         )}
         {!think && (
-          <MovesTable moves={position.sans} {...moveNames(match.playerColor, COACHES[coachId].name)} />
+          <MovesTable
+            moves={position.sans}
+            {...moveNames(match.playerColor, COACHES[coachId].name)}
+            shown={table.browse.shown?.ply ?? null}
+            onPick={table.browse.goTo}
+          />
         )}
         {question || (
           <PlaySlot

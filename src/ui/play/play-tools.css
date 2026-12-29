@@ -1,4 +1,4 @@
-/* سطر «أنت»: «أسهم»، كما في الصورة 16 */
+/* سطر «أنت»: السابقة والتالية و«أسهم»، كما في الصورتين 16 و17 */
 .play-tools {
   display: flex;
   gap: calc(8 * var(--u));
@@ -30,7 +30,7 @@
   color: var(--text-on-blue);
 }
 
-/* مكان آخر النقلات: عدد الأسهم */
+/* مكان آخر النقلات: عدد الأسهم، أو ما يتفرج عليه */
 .play-notice {
   display: flex;
   align-items: center;
@@ -67,6 +67,19 @@
   font-weight: 700;
 }
 
+.play-notice--browse {
+  background: var(--blue-surface);
+}
+
+.play-notice--browse small {
+  color: var(--blue-muted);
+}
+
+.play-notice--browse .small-button {
+  background: var(--arrow-mine);
+  color: var(--text-on-blue);
+}
+
 /* قصير (حوالي 664): السطر يأخذ مكان ما تحته، وهو معطّل أو جملة ثابتة */
 @container fit (height < calc(min(100vw, 480px) + 345px)) {
   .play-notice {
@@ -79,6 +92,7 @@
   }
 
   .play-notice ~ .quiet-note,
+  .play--training .play-notice--browse ~ .play-actions,
   .play--training .play-notice--draw ~ .play-actions {
     display: none;
   }

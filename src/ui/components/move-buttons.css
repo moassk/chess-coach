@@ -1,0 +1,35 @@
+/* أزرار التنقل بين النقلات: مربعات 44 على الجوال و48 على الكمبيوتر */
+.move-buttons {
+  display: flex;
+  gap: calc(8 * var(--u));
+}
+
+.square-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.square-button svg {
+  width: calc(20 * var(--u));
+  height: calc(20 * var(--u));
+}
+
+/* أول المباراة وآخرها: على الجوال لا مكان لهما */
+@media (max-width: 999.98px) {
+  .square-button--end {
+    display: none;
+  }
+}
+
+@media (min-width: 1000px) {
+  .square-button {
+    width: calc(48 * var(--u));
+    height: calc(48 * var(--u));
+  }
+}
