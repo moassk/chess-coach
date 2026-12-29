@@ -10,9 +10,9 @@ export interface ReplayedMove {
   fenAfter: string;
 }
 
-/** يعيد لعب مباراة ويرجع كل نقلة بموقفها قبلها وبعدها. */
-export function replay(moves: readonly string[]): ReplayedMove[] {
-  const game = new Game();
+/** يعيد لعب مباراة ويرجع كل نقلة بموقفها قبلها وبعدها. startFen: إذا لا تبدأ من أول المباراة. */
+export function replay(moves: readonly string[], startFen?: string): ReplayedMove[] {
+  const game = new Game([], startFen);
   return moves.map((uci) => {
     const { fen: fenBefore, turn: color } = game.position;
     game.play(uci);

@@ -24,10 +24,12 @@ interface TalkTryProps {
   /** الرسم والشريط والجدول، في مكانها نفسه */
   map: ReactNode;
   onDone: () => void;
+  /** «كمّل التجربة» بعد أن تصيب: من الموقف بعد نقلتك هذه */
+  onContinue: (uci: string) => void;
 }
 
 /** «ورّني وش تلعب بدالها»: موقفك قبل النقلة، والمدرب يعلّق على كل محاولة. لا يلمس المباراة المحفوظة. */
-export function TalkTry({ game, ply, variant, probe, map, onDone }: TalkTryProps) {
+export function TalkTry({ game, ply, variant, probe, map, onDone, onContinue }: TalkTryProps) {
   const { fenBefore } = moveAt(game, ply);
   const [played, setPlayed] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -87,7 +89,8 @@ export function TalkTry({ game, ply, variant, probe, map, onDone }: TalkTryProps
       {move.pending?.promotion ? (
         <PromotionChoices move={move} color={game.player} />
       ) : (
-        <div className="page-end talk-actions talk-actions--one">
+        <div className={`page-end talk-actions ${solved ? '' : 'talk-actions--one'}`}>
+          {solved && played && <Button onClick={() => onContinue(played)}>كمّل التجربة</Button>}
           <Button look={solved ? 'primary' : 'surface'} onClick={onDone}>
             {solved ? 'كمّل الشرح' : 'اشرحها لي'}
           </Button>

@@ -3,10 +3,13 @@ import { describeApart, describeMove } from '../../../coach/moves';
 import { Button } from '../../components/Button';
 import { PlayIcon } from '../../components/icons';
 
-/** «90% ← 47%»: فرصتك قبل النقلة وبعدها، رقمًا لا جملة. after فاضي مع الأفضل: تبقى كما هي. */
-export function Chance({ before, after }: { before: number; after: number | null }) {
+/**
+ * «90% ← 47%»: فرصتك قبل النقلة وبعدها، رقمًا لا جملة. after فاضي مع الأفضل: تبقى كما هي.
+ * wait: تُحسب الآن.
+ */
+export function Chance({ before, after }: { before: number; after: number | 'wait' | null }) {
   const from = `${Math.round(before)}%`;
-  const to = after === null ? null : `${Math.round(after)}%`;
+  const to = after === null ? null : after === 'wait' ? '…' : `${Math.round(after)}%`;
   return (
     <span className="talk-chance" aria-label={to ? `فرصتك كانت ${from} وصارت ${to}` : `فرصتك ${from}`}>
       <span className="talk-chance-name">فرصتك </span>

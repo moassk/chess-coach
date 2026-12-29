@@ -1,0 +1,26 @@
+/* وضع التجربة: من عناصر المراجعة نفسها ومقاساتها، ولونه بنفسجي */
+.talk .talk-title .trial-title {
+  font-size: calc(16 * var(--u));
+  color: var(--trial);
+}
+
+.talk-tools .trial-reply {
+  min-height: calc(48 * var(--u));
+  font-size: calc(15 * var(--u));
+}
+
+.talk-tools.trial-tools {
+  grid-template-columns: 1fr;
+}
+
+.review-wait-trial {
+  margin-top: calc(12 * var(--u));
+  text-align: center;
+  color: var(--text-muted);
+}
+
+@container fit (height < calc(min(100vw, 480px) + 345px)) {
+  .talk-tools .trial-reply {
+    min-height: 46px;
+  }
+}

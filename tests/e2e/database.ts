@@ -18,6 +18,12 @@ const readStore = (page: Page, name: string): Promise<unknown[]> =>
     return all;
   }, name);
 
+/** كل ما على الجهاز حرفيًا، بكل المخازن. */
+export const readEverything = async (page: Page): Promise<string> =>
+  JSON.stringify(
+    await Promise.all(['choices', 'games', 'analyses', 'placements'].map((name) => readStore(page, name))),
+  );
+
 export const readDatabase = async (page: Page) => (await readStore(page, 'games')) as GameRecord[];
 export const readPlacements = async (page: Page) =>
   (await readStore(page, 'placements')) as PlacementRecord[];

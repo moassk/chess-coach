@@ -37,7 +37,7 @@ export function useBrowse(moves: readonly string[], playerColor: 'w' | 'b'): Bro
       fen: position.fen,
       last: last && [last.from, last.to],
       check: position.checkedKing,
-      isFramed: true,
+      frame: 'browse',
     };
     const isWhite = now.ply % 2 === 1;
     return {

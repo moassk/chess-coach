@@ -23,8 +23,10 @@ import { TalkText, useTalkPages } from './TalkText';
 import { TalkTry } from './TalkTry';
 import type { TalkViewProps } from './TalkView';
 import { boardFor, chanceFor } from './talkBoard';
+import { TRIAL_TITLE, trialBoard, TrialActions, TrialTools } from './TrialParts';
 import { useShow } from './useShow';
 import { shownPly, type Stop } from './useTalk';
+import { useTrial } from './useTrial';
 
 interface StopViewProps extends TalkViewProps {
   stop: Stop;
@@ -58,14 +60,27 @@ export function StopView(props: StopViewProps) {
   const show = useShow(steps.length);
   const step = show.at === null ? null : (steps[show.at] ?? null);
 
+  // نقلات الموقف المعروض من أول المباراة: منه تبدأ التجربة
+  const shown = useMemo(() => {
+    const ply = shownPly(game, stop);
+    const real = game.review.moves.slice(0, ply + 1).map(({ uci }) => uci);
+    const { bestUci } = moveAt(game, ply);
+    const walked = show.at === null ? [] : steps.slice(0, show.at + 1).map(({ uci }) => uci);
+    if (side === 'played') return [...real, ...walked];
+    return [...real.slice(0, -1), ...(walked.length > 0 ? walked : [bestUci])];
+  }, [game, stop, side, steps, show.at]);
+  const trial = useTrial(game, shown, probe);
+  const tested = trial.state;
+
   const says = useMemo((): Say[] => {
+    if (tested) return tested.says;
     if (step) return [{ text: step.text, focus: [] }];
     if (stop === 'start') return record.outcome ? openingTalk(game, record.outcome) : [];
     if (stop === 'end') return closingTalk(game, answers);
     if (phase === 'ask') return [askAbout(game, variant)];
     if (phase === 'reply') return reply(game, stop, intent, variant);
     return side === 'best' ? bestTalk(game, stop, variant) : playedTalk(game, stop, variant);
-  }, [game, stop, phase, intent, side, step, variant, answers.length]);
+  }, [game, stop, phase, intent, side, step, variant, answers.length, tested]);
   const pages = useTalkPages(says, phase !== 'try');
 
   const explain = (next: TalkSide = 'played') => {
@@ -87,6 +102,10 @@ export function StopView(props: StopViewProps) {
         probe={probe}
         map={map}
         onDone={() => explain()}
+        onContinue={(uci) => {
+          explain();
+          trial.open([...shown.slice(0, stop), uci]);
+        }}
       />
     );
   }
@@ -94,7 +113,9 @@ export function StopView(props: StopViewProps) {
   const isMine = move?.side === game.player;
   const isBest = side === 'best' && phase === 'explain';
   const label = isBest ? 'best' : move?.label;
-  const title = move && label ? (
+  const title = tested ? (
+    TRIAL_TITLE
+  ) : move && label ? (
     <>
       <MoveBadge label={label} size="chip" />
       <span className={`label-text--${label}`}>{isBest ? 'الأفضل' : MOVE_LABELS[label]}</span>
@@ -108,7 +129,9 @@ export function StopView(props: StopViewProps) {
     'الختام'
   );
   const yourChance = (chance: number) => (isMine ? chance : 100 - chance);
-  const aside = step
+  const aside = tested
+    ? tested.before !== null && <Chance before={tested.before} after={tested.isBusy ? 'wait' : tested.now} />
+    : step
     ? counter((show.at ?? 0) + 1, steps.length)
     : move && (
         <Chance
@@ -119,15 +142,41 @@ export function StopView(props: StopViewProps) {
 
   const isOpen = phase === 'explain';
   const differs = move !== null && move.uci !== move.bestUci;
-  const board = boardFor(game, stop, {
+  const talked = pages.shown.flatMap(({ focus }) => focus);
+  const position = boardFor(game, stop, {
     side,
     step: step && { ...step, key: `show-${side}-${show.at}` },
     showBest: isOpen,
-    focus: phase === 'ask' ? [] : pages.shown.flatMap(({ focus }) => focus),
+    focus: phase === 'ask' ? [] : talked,
   });
+  const board = () => {
+    if (tested) return trialBoard(trial, tested, talked);
+    // قبل جوابك لا تتحرك القطع: أقوى رد يكشف الجواب
+    if (phase === 'ask') return position;
+    const { input, selected, targets } = trial.move.board;
+    if (trial.move.pending) return trial.move.board;
+    const pause = () => show.at !== null && show.pick(show.at);
+    return {
+      ...position,
+      selected,
+      targets,
+      input: input && {
+        ...input,
+        onTap: (square: string) => {
+          pause();
+          input.onTap(square);
+        },
+        onGrab: (square: string) => {
+          pause();
+          input.onGrab(square);
+        },
+      },
+    };
+  };
   const canTry = move !== null && isMine && differs && isMistake(move);
 
   const buttons = () => {
+    if (tested || trial.move.pending) return <TrialActions trial={trial} state={tested} />;
     if (phase === 'ask') {
       return (
         <div className="page-end talk-answers" role="group" aria-label="وش كان في بالك؟">
@@ -175,9 +224,12 @@ export function StopView(props: StopViewProps) {
       <TalkHead coachId={game.coachId} title={title} aside={aside}>
         <TalkText pages={pages} />
       </TalkHead>
-      <GameBoard {...board} flipped={game.player === 'b'} />
-      <EvalBar chance={chanceFor(game, shownPly(game, stop), side)} color={game.player} />
-      {move && (
+      <GameBoard {...board()} flipped={game.player === 'b'} />
+      <EvalBar
+        chance={tested ? (tested.now ?? tested.before ?? 50) : chanceFor(game, shownPly(game, stop), side)}
+        color={game.player}
+      />
+      {move && !tested && (
         <TalkCards
           played={move}
           best={isOpen && differs ? { san: move.bestSan, uci: move.bestUci } : null}
@@ -185,7 +237,9 @@ export function StopView(props: StopViewProps) {
         />
       )}
       {map}
-      {step ? (
+      {tested ? (
+        <TrialTools trial={trial} state={tested} player={game.player} />
+      ) : step ? (
         <ShowSteps steps={steps} at={show.at ?? 0} onPick={show.pick} />
       ) : (
         move &&

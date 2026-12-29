@@ -33,6 +33,7 @@ const EVERYWHERE = [
   'skills.spec.ts',
   'table.spec.ts',
   'times.spec.ts',
+  'trial.spec.ts',
 ];
 
 export default defineConfig({

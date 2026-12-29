@@ -14,6 +14,7 @@ import {
 import { placement } from '../placement';
 import { savedState, setOpponent, type FakeOpponent } from './fixtures';
 import { openScreen } from './inspect';
+import { fakeLines } from '../trial';
 import { DEV_SITE, SITE } from './urls';
 
 /** كل شاشة وحالة لها صورة. الاسم هو اسم ملف الصورة في screenshots/. */
@@ -125,6 +126,17 @@ export const SCREENS: ScreenCase[] = [
     prepare: async (page) => {
       await page.getByRole('button', { name: 'ورّني وش يصير' }).click();
       await page.locator('.talk-steps').waitFor();
+    },
+  },
+  {
+    ...TALK,
+    name: '05-talk-trial',
+    path: '/review?view=all&at=16',
+    opponent: { probes: fakeLines([[...USER_A.moves.slice(0, 16), 'b1c3']]) },
+    prepare: async (page) => {
+      await page.locator('[data-square="b1"]').click();
+      await page.locator('[data-square="c3"]').click();
+      await page.locator('.arrow').waitFor();
     },
   },
   { ...TALK, name: '05-talk-his-move', path: '/review?view=all&at=17' },

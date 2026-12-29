@@ -115,8 +115,8 @@ export const isCheckEscape = ({ fenBefore, fenAfter }: ReplayedMove): boolean =>
   new Scene(fenBefore).isCheck && !new Scene(fenAfter).isCheck;
 
 /** فرصة صاحب الدور بعد آخر نقلة. المات خسارة له، وأي نهاية ثانية على الرقعة تعادل. */
-function finalChance(moves: readonly string[], lines: PositionLines): number {
-  const { outcome } = new Game(moves).position;
+function finalChance(moves: readonly string[], lines: PositionLines, startFen?: string): number {
+  const { outcome } = new Game(moves, startFen).position;
   if (outcome) return outcome.winner === null ? 50 : 0;
   // استسلام: الموقف نفسه له تقييم
   return chanceOf(lines);
@@ -158,17 +158,18 @@ export function judgeMove(
 
 /**
  * يصنّف كل نقلات المباراة. lines[i] تحليل الموقف بعد i نقلة، فعددها أكثر من النقلات بواحد.
- * المصدر الوحيد لتصنيف النقلات وخسارتها.
+ * المصدر الوحيد لتصنيف النقلات وخسارتها. startFen: لنقلات تبدأ من موقف، مثل التجربة، ورقمها منه.
  */
 export function classifyGame(
   moves: readonly string[],
   lines: readonly PositionLines[],
+  startFen?: string,
 ): AnalyzedMove[] {
   if (lines.length !== moves.length + 1) throw new Error('التحليل لا يخص هذه المباراة');
-  const played = replay(moves);
+  const played = replay(moves, startFen);
   // chance[i] فرصة صاحب الدور في الموقف رقم i
   const chance = lines.map((position, i) =>
-    i === moves.length ? finalChance(moves, position) : chanceOf(position),
+    i === moves.length ? finalChance(moves, position, startFen) : chanceOf(position),
   );
   let theirLoss = 0;
   return played.map((move, i) => {

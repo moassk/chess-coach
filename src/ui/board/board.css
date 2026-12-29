@@ -265,6 +265,11 @@
   pointer-events: none;
 }
 
+/* التجربة: بنفسجي متقطع، حتى لا يشبه التفرج */
+.board--trial::after {
+  border: calc(4 * var(--u)) dashed var(--trial);
+}
+
 /* على زاوية المربع، ولا تخرج عن الرقعة في الصف الأعلى ولا العمود الأخير */
 .board-badge {
   position: absolute;

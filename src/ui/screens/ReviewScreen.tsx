@@ -7,6 +7,7 @@ import { navigate } from '../router';
 import { ReviewFrame } from './ReviewFrame';
 import { TalkView } from './talk/TalkView';
 import { useTalkGame } from './talk/useTalkGame';
+import './talk/trial.css';
 
 /** «ناقشني»: المباراة التي في الرابط، أو آخر مباراة مكتملة. بدونها يرجع App للرئيسية. */
 export function ReviewScreen() {
@@ -15,6 +16,9 @@ export function ReviewScreen() {
   const done = () => navigate(pathTo('/result'));
   return <FinishedReview key={game.id} game={game} onExit={exit} onDone={done} />;
 }
+
+/** لا رقعة ولا تجربة قبله: مقارنة النقلات تحتاج تحليل المباراة كلها. */
+const WAIT = 'انتظر يخلص تحليل المباراة.';
 
 interface FinishedReviewProps {
   game: GameRecord;
@@ -41,13 +45,20 @@ function FinishedReview({ game, onExit, onDone }: FinishedReviewProps) {
   }
   const { state, review, retry } = analysis;
   const waiting = () => {
-    if (!review) return <AnalysisStatus state={state} retry={retry} />;
+    if (!review) {
+      return (
+        <>
+          <AnalysisStatus state={state} retry={retry} />
+          {state.status === 'running' && <p className="review-wait-trial">{WAIT}</p>}
+        </>
+      );
+    }
     if (review.mine.length === 0) {
       return <p className="review-empty">المباراة انتهت قبل أول نقلة لك.</p>;
     }
     return (
       <p className="review-preparing" role="status">
-        أجهّز كلامي عن المباراة…
+        أجهّز كلامي عن المباراة… {WAIT}
       </p>
     );
   };

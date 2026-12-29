@@ -16,6 +16,7 @@ const SCREENS_WITH_BOARD = [
   '05-talk-ask',
   '05-talk-explain',
   '05-talk-show',
+  '05-talk-trial',
   '05-talk-end',
   '07-placement',
   '07-game',

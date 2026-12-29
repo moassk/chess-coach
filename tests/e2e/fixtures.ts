@@ -30,6 +30,8 @@ export interface FakeOpponent {
   positions?: Record<string, PositionLines>;
   /** جوابه لموقف خارج المباراة، بـ FEN */
   probes?: Record<string, PositionLines>;
+  /** كم يتأخر جوابه عن موقف بـ FEN، بالمللي ثانية */
+  probeDelays?: Record<string, number>;
   /** كم مرة يفشل محرك التحليل قبل أن يجاوب */
   analysisFailures?: number;
 }
@@ -43,14 +45,17 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
     const requests: MaiaRequest[] = [];
     const analyzed: number[] = [];
     let analysisFailures = plan.analysisFailures ?? 0;
-    Object.assign(window, { maiaRequests: requests, analyzed });
+    const probed: string[] = [];
+    Object.assign(window, { maiaRequests: requests, analyzed, probed });
     class FakeStockfish {
       onmessage: ((event: { data: StockfishReply }) => void) | null = null;
       postMessage(message: StockfishRequest) {
-        const send = (data: StockfishReply) => setTimeout(() => this.onmessage?.({ data }), 1);
+        const send = (data: StockfishReply, after = 1) => setTimeout(() => this.onmessage?.({ data }), after);
         if (message.type === 'load') send({ type: 'ready', fromCache: true });
         if (message.type === 'probe') {
-          send({ type: 'result', id: message.id, lines: plan.probes?.[message.fen] ?? [] });
+          probed.push(message.fen);
+          const lines = plan.probes?.[message.fen] ?? [];
+          send({ type: 'result', id: message.id, lines }, plan.probeDelays?.[message.fen]);
         }
         if (message.type !== 'analyze') return;
         analyzed.push(message.moves.length);
@@ -112,6 +117,10 @@ export const maiaRequests = (page: Page) =>
 /** أرقام المواقف التي طُلب تحليلها، بترتيبها. */
 export const analyzedPositions = (page: Page) =>
   page.evaluate(() => (window as unknown as { analyzed: number[] }).analyzed);
+
+/** المواقف التي سُئل عنها محرك التحليل خارج المباراة، بترتيبها. */
+export const probedPositions = (page: Page) =>
+  page.evaluate(() => (window as unknown as { probed: string[] }).probed);
 
 /** قد يكون حُفظ قبل إضافة إعداد جديد */
 type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Settings> };

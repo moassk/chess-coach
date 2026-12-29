@@ -43,6 +43,8 @@
   --blue-surface: #173a5c;
   --blue-muted: #bbd6ee;
   --text-on-blue: #0b1b2b;
+  /* وضع التجربة في المراجعة */
+  --trial: #c3a6ff;
 
   /* تصنيف النقلات */
   --move-great: #7cc4f2;
