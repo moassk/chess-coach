@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { DEFAULT_CHOICES, type AnalysisRecord, type GameRecord } from '../../src/data/records';
+import { Game } from '../../src/engine/game';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
 import { analysesOf, DRAWN, linesOf, UNFINISHED, USER_A, USER_B, USER_C } from '../games';
 import { readDatabase, readStore } from './database';
@@ -127,3 +128,38 @@ test.describe('ناقصة ومتروكة فقط', () => {
     await expect(button(page, 'درّبني على غلطاتي')).toBeDisabled();
   });
 });
+
+/** النقلة دورك ودوره معًا، بالعدّ نفسه في كل شاشة. */
+for (const [name, playerColor] of [
+  ['بالأبيض', 'w'],
+  ['بالأسود', 'b'],
+] as const) {
+  for (const [plies, text] of [
+    [1, 'نقلة وحدة'],
+    [2, 'نقلة وحدة'],
+    [3, 'نقلتين'],
+    [19, '10 نقلات'],
+    [20, '10 نقلات'],
+  ] as const) {
+    test.describe(`عدد النقلات ${name}، ${plies}`, () => {
+      const moves = UNFINISHED.moves.slice(0, plies);
+      const open: GameRecord = { ...UNFINISHED, playerColor, moves };
+      const left: GameRecord = { ...withId(open, 6), abandoned: true };
+      const winner = playerColor === 'w' ? 'b' : 'w';
+      const done: GameRecord = { ...withId(open, 7), outcome: { winner, reason: 'resignation' } };
+      test.use({ storageState: savedState(CHOICES, [left, done, open]) });
+      test('الرئيسية و«تركتها» والنتيجة و«عندك مباراة ناقصة»: نفس العدد', async ({ page }) => {
+        expect(new Game(moves).position.outcome).toBeNull();
+        await setOpponent(page, {});
+        await openScreen(page, '/');
+        await expect(button(page, /^كمّل مباراتك/)).toContainText(`ضد أبو صالح، ${text}`);
+        await openScreen(page, '/games');
+        await expect(page.locator('.games-title--left')).toHaveText(`تركتها بعد ${text}`);
+        await openScreen(page, `/result?game=${done.id}`);
+        await expect(page.locator('.result-title p').first()).toHaveText(`${text}، لعب حر`);
+        await button(page, 'لعبة جديدة').click();
+        await expect(page.locator('.result-lesson')).toContainText(`ضد أبو صالح، ${text}.`);
+      });
+    });
+  }
+}
