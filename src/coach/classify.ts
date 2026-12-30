@@ -3,23 +3,12 @@ import { replay, sanOf, type ReplayedMove } from '../engine/replay';
 import { Scene, valueOf } from '../engine/scene';
 import type { PositionLines, Score } from '../engine/stockfish/lines';
 import { factsOf, type MoveLines } from './facts';
+import { LIMITS } from './limits';
 import type { AnalyzedMove, MoveLabel } from './moves';
+import { isRoutine, losesPiece } from './sacrifice';
 import { winChance } from './winChance';
 
-/** حدود التصنيف بالنقاط المئوية من فرصة الفوز. الجدول في DESIGN.md. */
-export const LIMITS = {
-  /** أقل من weak: جيد. أقل من mistake: ضعيفة. أقل من blunder: خطأ */
-  weak: 5,
-  mistake: 10,
-  blunder: 20,
-  /** «رائع»: البديل أضعف بهذا أو أكثر، وفرصتك قبلها أقل من great.below */
-  great: { gap: 10, below: 97 },
-  /** «فرصة ضائعة»: خسارة خصمك قبلها، وخسارتك، وما بقي لك بعدها */
-  miss: { theirLoss: 10, myLoss: 10, left: 40 },
-  /** «سلّمت»: خسارتك بالبيادق وفرقها عن الأفضل، ونزول التقييم بمئة جزء من البيدق. والخطأ الكبير.
-   *  winning: لا تُطبَّق إذا كانت فرصتك هذه أو أكثر قبل النقلة وبعدها */
-  gaveAway: { lost: 3, worse: 3, drop: 250, blunder: 5, winning: 90 },
-} as const;
+export { LIMITS } from './limits';
 
 export interface MoveFacts {
   isBest: boolean;
@@ -38,21 +27,27 @@ export interface MoveFacts {
   escapesCheck: boolean;
   /** كان عندك كش مات في نقلة ولعبت غيره */
   missedMate: boolean;
+  /** تبييت، أو نقلة افتتاح بلا تضحية: isRoutine */
+  routine: boolean;
+  /** الخط يثبت أنها خسّرت قطعة: losesPiece. فالفرصة التي ضاعت ليست القصة */
+  losesPiece: boolean;
 }
 
 export function labelOf(facts: MoveFacts): MoveLabel {
   const { isBest, givesMate, loss, theirLoss, chanceBefore, chanceAfter, gap } = facts;
   if (givesMate) return 'best';
+  const { miss } = LIMITS;
+  const isLoss = facts.losesPiece && loss >= LIMITS.mistake;
   // حتى لو لم تنقص فرصتك: كانت المباراة تنتهي هنا
-  if (facts.missedMate) return 'miss';
+  if (facts.missedMate && !isLoss) return 'miss';
   if (isBest) {
     const { gap: needed, below } = LIMITS.great;
-    const forced = facts.plainCapture || facts.escapesCheck;
+    const forced = facts.plainCapture || facts.escapesCheck || facts.routine;
     const great = gap !== null && gap >= needed && !forced && chanceBefore < below;
     return great ? 'great' : 'best';
   }
-  const { miss } = LIMITS;
-  if (theirLoss >= miss.theirLoss && loss >= miss.myLoss && chanceAfter >= miss.left) return 'miss';
+  const isChance = theirLoss >= miss.theirLoss && loss >= miss.myLoss && chanceAfter >= miss.left;
+  if (isChance && !isLoss) return 'miss';
   if (loss < LIMITS.weak) return 'good';
   if (loss < LIMITS.mistake) return 'weak';
   return loss < LIMITS.blunder ? 'mistake' : 'blunder';
@@ -179,6 +174,8 @@ export function classifyGame(
     const chanceAfter = 100 - (chance[i + 1] as number);
     const isBest = move.uci === bestUci;
     const loss = isBest ? 0 : Math.max(0, chanceBefore - chanceAfter);
+    const { fenBefore, uci } = move;
+    const [before, after] = [lines[i] ?? [], lines[i + 1] ?? []];
     const byChance = labelOf({
       isBest,
       givesMate: move.san.endsWith('#'),
@@ -190,10 +187,10 @@ export function classifyGame(
       plainCapture: isPlainCapture(move, played[i - 1]),
       escapesCheck: isCheckEscape(move),
       missedMate: hasMateInOne(move.fenBefore, lines[i] as PositionLines) && !move.san.endsWith('#'),
+      routine: isBest && isRoutine(fenBefore, uci),
+      losesPiece: loss >= LIMITS.mistake && losesPiece({ fenBefore, uci, before, after }),
     });
     const mayHide = byChance === 'good' || byChance === 'weak';
-    const { fenBefore, uci } = move;
-    const [before, after] = [lines[i] ?? [], lines[i + 1] ?? []];
     const gave = mayHide ? givesAway({ fenBefore, uci, before, after }) : null;
     theirLoss = loss;
     return {

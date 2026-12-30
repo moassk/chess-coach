@@ -1,5 +1,6 @@
 import type { Outcome } from '../../engine/game';
 import { timesText } from '../countText';
+import { castleNote, hurryNote } from '../gameNotes';
 import { findLesson, isMistake } from '../gameReview';
 import { moveCountText, outcomeText } from '../outcome';
 import { PHASES } from '../summary';
@@ -64,9 +65,16 @@ export function openingTalk(game: TalkGame, outcome: Outcome): Say[] {
 
 const FIRST_HABIT = 'قبل كل نقلة، شوف كل كش وكل أكل، لي ولك.';
 
-/** درس واحد، وعادة واحدة. وإذا قلت «ما شفت تهديده» مرتين أو أكثر يذكرها. */
-export function closingTalk({ review }: TalkGame, answers: readonly ReviewAnswer[]): Say[] {
-  const found = findLesson(review.mine);
+/**
+ * درس واحد، وعادة واحدة. وإذا قلت «ما شفت تهديده» مرتين أو أكثر يذكرها. ومعها ما لاحظه: الاستعجال، والتبييت.
+ * times زمن كل نقلة لك، إذا كان محفوظًا.
+ */
+export function closingTalk(
+  { review, player }: TalkGame,
+  answers: readonly ReviewAnswer[],
+  times?: readonly (number | null)[],
+): Say[] {
+  const found = findLesson(review.mine, review.window);
   const missed = answers.filter(({ intent }) => intent === 'missed-threat').length;
   const none = review.mine.some(isMistake)
     ? 'أخطاؤك هنا ما لها سبب واحد يتكرر.'
@@ -80,5 +88,7 @@ export function closingTalk({ review }: TalkGame, answers: readonly ReviewAnswer
       say(`قلت «ما شفت تهديده» ${timesText(missed)}. بعد كل نقلة لي، اسأل نفسك: وش تهدد؟`),
     );
   }
+  const notes = [hurryNote(review.mine, times), castleNote(review.moves, player)];
+  sayings.push(...notes.flatMap((note) => (note ? [say(note)] : [])));
   return [...sayings, say(`عادتك الجاية: ${found?.habit ?? FIRST_HABIT}`)];
 }

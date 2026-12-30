@@ -18,9 +18,10 @@ import {
 const APP = 'chess-coach';
 /**
  * يزيد فقط إذا تغيّر شكل الملف بما لا تفهمه النسخ القديمة.
- * 2: مباريات التدريب وسجل توقفاتها. 3: المصنفات واختبارات المستوى. الأقدم يُقرأ كما هو.
+ * 2: مباريات التدريب وسجل توقفاتها. 3: المصنفات واختبارات المستوى. 4: مباريات تُركت بلا نتيجة.
+ * الأقدم يُقرأ كما هو.
  */
-const VERSION = 3;
+const VERSION = 4;
 
 export interface Backup {
   games: GameRecord[];
@@ -153,6 +154,8 @@ function readGame(value: unknown): GameRecord {
   const answers = value.answers === undefined ? {} : { answers: readAnswers(value.answers) };
   const times =
     value.times === undefined ? {} : { times: readTimes(value.times, moves, playerColor) };
+  const { abandoned } = value;
+  check(abandoned === undefined || (abandoned === true && !outcome && mode !== 'rated'), 'مباراة متروكة');
   const game: GameRecord = {
     ...base,
     mode: mode as PlayMode,
@@ -161,6 +164,7 @@ function readGame(value: unknown): GameRecord {
     ...training,
     ...answers,
     ...times,
+    ...(abandoned ? { abandoned } : {}),
   };
   checkPlayed(game);
   return game;
@@ -262,8 +266,9 @@ export function readBackup(text: string): Backup {
  * الموجود لا يُحذف ولا يرجع لنسخة أقدم.
  */
 export function continues(fromFile: GameRecord, existing: GameRecord): boolean {
-  if (existing.outcome) return false;
-  const longer = fromFile.moves.length > existing.moves.length || fromFile.outcome !== null;
+  if (existing.outcome || existing.abandoned) return false;
+  const ended = fromFile.outcome !== null || fromFile.abandoned === true;
+  const longer = fromFile.moves.length > existing.moves.length || ended;
   return longer && existing.moves.every((move, i) => fromFile.moves[i] === move);
 }
 

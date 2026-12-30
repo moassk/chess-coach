@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { COACHES } from '../../coach/coaches';
-import { outcomeText } from '../../coach/outcome';
+import { moveCountText, outcomeText } from '../../coach/outcome';
 import type { GameRecord } from '../../data/records';
 import { useAnalyses } from '../analyses';
 import { CloseButton, TopBar } from '../components/TopBar';
@@ -34,18 +34,33 @@ function useAccuracies(games: readonly GameRecord[]): ReadonlyMap<string, number
 /** «مبارياتي»: كل المباريات المنتهية، الأحدث أولًا. الضغط يفتح نتيجتها، ومنها مناقشتها. */
 export function GamesScreen() {
   const { games } = useSavedData();
-  const finished = games.filter(({ outcome }) => outcome !== null).reverse();
-  const accuracies = useAccuracies(finished);
+  const listed = games.filter(({ outcome, abandoned }) => outcome !== null || abandoned).reverse();
+  const accuracies = useAccuracies(listed.filter(({ outcome }) => outcome !== null));
   return (
     <main className="page games">
       <TopBar
         title="مبارياتي"
         start={<CloseButton label="خروج" onClick={() => navigate('/')} />}
       />
-      {finished.length === 0 && <p className="games-empty">ما عندك مباراة منتهية للحين.</p>}
+      {listed.length === 0 && <p className="games-empty">ما عندك مباراة منتهية للحين.</p>}
       <ul className="games-list">
-        {finished.map(({ id, coachId, strength, startedAt, outcome, playerColor }) => {
+        {listed.map((game) => {
+          const { id, coachId, strength, startedAt, outcome, playerColor } = game;
           const accuracy = accuracies.get(id);
+          const note = (
+            <span className="games-note">
+              {COACHES[coachId].name} {strength}، {dateText(startedAt)}
+            </span>
+          );
+          // بلا نتيجة ولا تحليل، فلا شيء يفتحه الضغط
+          if (!outcome) {
+            return (
+              <li key={id} className="games-row">
+                <span className="games-title games-title--left">تركتها بعد {moveCountText(game.moves.length)}</span>
+                {note}
+              </li>
+            );
+          }
           return (
             <li key={id}>
               <button
@@ -53,10 +68,8 @@ export function GamesScreen() {
                 className="games-row"
                 onClick={() => navigate(gamePath('/result', id))}
               >
-                <span className="games-title">{outcome && outcomeText(outcome, playerColor)}</span>
-                <span className="games-note">
-                  {COACHES[coachId].name} {strength}، {dateText(startedAt)}
-                </span>
+                <span className="games-title">{outcomeText(outcome, playerColor)}</span>
+                {note}
                 {accuracy !== undefined && (
                   <span className="games-accuracy">
                     <span dir="ltr">{percent(accuracy)}</span>

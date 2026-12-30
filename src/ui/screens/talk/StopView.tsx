@@ -83,7 +83,7 @@ export function StopView(props: StopViewProps) {
     if (tested) return tested.says;
     if (step) return [{ text: step.text, focus: [] }];
     if (stop === 'start') return record.outcome ? openingTalk(game, record.outcome) : [];
-    if (stop === 'end') return closingTalk(game, answers);
+    if (stop === 'end') return closingTalk(game, answers, record.times);
     if (phase === 'ask') return [askAbout(game, variant)];
     if (phase === 'reply') return reply(game, stop, intent, variant);
     return side === 'best' ? bestTalk(game, stop, variant) : playedTalk(game, stop, variant);

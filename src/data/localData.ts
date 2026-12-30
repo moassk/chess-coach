@@ -37,6 +37,8 @@ interface Started {
 }
 const byStart = (a: Started, b: Started) => a.startedAt.localeCompare(b.startedAt);
 
+const isOpen = ({ outcome, abandoned }: GameRecord) => outcome === null && !abandoned;
+
 /** سجل خربان لا يوقف التطبيق: يبقى محفوظًا ولا يُعرض للإكمال. */
 function isBroken({ moves, outcome }: GameRecord): boolean {
   if (outcome) return false;
@@ -119,6 +121,17 @@ export class LocalData {
     this.#publish();
     this.#save();
     this.#askPersistence();
+  }
+
+  /**
+   * «ابدأ جديدة»: كل ناقصة في الوضع تنتهي بلا نتيجة وتبقى في السجل. كلها، حتى لا ترجع أقدم منها مكانها.
+   * المصنفة لا تُترك: تُكمل أو تُستسلم.
+   */
+  abandonUnfinished(mode: Exclude<PlayMode, 'rated'>): void {
+    const savedAt = new Date().toISOString();
+    for (const game of this.#games.values()) {
+      if (game.mode === mode && isOpen(game) && !this.#broken.has(game.id)) this.saveGame({ ...game, savedAt, abandoned: true });
+    }
   }
 
   /** اختبار المستوى بعد كل جواب ونقلة. */
@@ -282,8 +295,7 @@ export class LocalData {
     const games = [...this.#games.values()].sort(byStart);
     const placements = [...this.#placements.values()].sort(byStart);
     const unfinishedIn = (mode: PlayMode) =>
-      games.findLast((game) => game.mode === mode && !game.outcome && !this.#broken.has(game.id)) ??
-      null;
+      games.findLast((game) => game.mode === mode && isOpen(game) && !this.#broken.has(game.id)) ?? null;
     return {
       choices: this.#choices,
       games,

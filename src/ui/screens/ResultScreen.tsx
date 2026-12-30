@@ -15,6 +15,7 @@ import { useSavedData } from '../data';
 import { useMatchStore } from '../play/MatchProvider';
 import { navigate } from '../router';
 import { useAppState } from '../state';
+import { unfinishedNote } from '../unfinishedNote';
 import { ResultView } from './ResultView';
 
 /** نهاية المباراة التي في الرابط، أو آخر مباراة مكتملة. بدونها يرجع App للرئيسية. */
@@ -34,7 +35,9 @@ interface FinishedGameProps {
 function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
   const { store } = useMatchStore();
   const { coachId, strengthOf } = useAppState();
-  const { rating, games, placements } = useSavedData();
+  const { rating, games, placements, unfinished } = useSavedData();
+  // المصنفة الناقصة تُكمل دائمًا، بلا سؤال
+  const waitingGame = game.mode === 'rated' ? null : unfinished[game.mode];
   const step = rating.steps.get(game.id);
   const { state, review, retry } = useGameAnalysis(game);
   const { moves, playerColor, outcome } = game;
@@ -78,6 +81,11 @@ function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
       }
       reviewPath={reviewPath}
       onExit={onExit}
+      unfinished={
+        waitingGame
+          ? { note: unfinishedNote(waitingGame), onContinue: () => navigate(MODES[game.mode].path) }
+          : undefined
+      }
       onNewGame={() => {
         // في الوضع نفسه
         const next = game.mode === 'training' ? TRAINING_COACH : coachId;

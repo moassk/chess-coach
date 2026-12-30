@@ -1,8 +1,6 @@
 import { COACHES } from '../../coach/coaches';
-import { moveCountText } from '../../coach/outcome';
 import { pointsText, settleText } from '../../coach/rating';
 import { MODES } from '../../data/modes';
-import type { GameRecord } from '../../data/records';
 import { Avatar } from '../components/Avatar';
 import { ChoiceButton, SmallButton } from '../components/Button';
 import { Skills } from '../components/Skills';
@@ -13,11 +11,8 @@ import { TestRow } from './TestRow';
 import { useSavedData } from '../data';
 import { navigate } from '../router';
 import { useAppState } from '../state';
+import { unfinishedNote } from '../unfinishedNote';
 import './home.css';
-
-/** «ضد أبو صالح، 12 نقلة». المدرب من المباراة نفسها، لا المدرب المختار الآن. */
-const unfinishedNote = ({ coachId, moves }: GameRecord) =>
-  `ضد ${COACHES[coachId].name}، ${moveCountText(moves.length)}`;
 
 export function HomeScreen() {
   const { unfinished, rating } = useSavedData();

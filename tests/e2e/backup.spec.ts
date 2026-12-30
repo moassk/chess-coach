@@ -128,7 +128,7 @@ test('على الجوال: ورقة المشاركة بالملف كاملًا،
   await button(page, 'تنزيل').click();
   await expect(page.getByText('طلعت نسخة فيها ولا مباراة')).toBeVisible();
   const [shared] = await page.evaluate(() => (window as unknown as { shared: string[] }).shared);
-  expect(shared).toMatch(/^chess-coach-[\d-]+\.json\|\{"app":"chess-coach","version":3,/);
+  expect(shared).toMatch(/^chess-coach-[\d-]+\.json\|\{"app":"chess-coach","version":4,/);
 });
 
 test('زر «اختيار» يفتح منتقي الملفات', async ({ page }) => {

@@ -35,6 +35,7 @@ const EVERYWHERE = [
   'times.spec.ts',
   'trial.spec.ts',
   'instead.spec.ts',
+  'unfinished.spec.ts',
   'facts.spec.ts',
 ];
 

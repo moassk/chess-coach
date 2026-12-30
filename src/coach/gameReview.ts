@@ -1,4 +1,5 @@
 import type { PositionLines } from '../engine/stockfish/lines';
+import { kingWindow, type KingWindow } from './backRank';
 import { classifyGame, givesAway, hasMateInOne, LIMITS } from './classify';
 import { timesText } from './countText';
 import { explainMistake, isReason, type Explanation, type ReasonKind } from './explain';
@@ -34,6 +35,8 @@ export interface GameReview {
 /** مباراة حقيقية: كل نقلة ومعها فرصتها. مباراة المثال بلا فرص. */
 export interface RealReview extends GameReview {
   moves: readonly AnalyzedMove[];
+  /** مات الصف الأخير، انتهت به أو سمحت به: البيدق الذي كان يفتح لملكك مخرجًا. null: ليس كذلك */
+  window: KingWindow | null;
 }
 
 export const MOMENTS = 5;
@@ -90,7 +93,7 @@ const LESSONS: Record<ReasonKind, [lesson: (times: string) => string, habit: str
 
 export interface Lesson {
   /** general: أكبر الأخطاء بلا سبب مثبت، فلا ندّعي لها سببًا */
-  kind: ReasonKind | 'general';
+  kind: ReasonKind | 'general' | 'back-rank';
   /** فاضي للجمود: نتيجته تكفي */
   lesson: string;
   habit: string;
@@ -102,14 +105,20 @@ const GENERAL: Lesson = {
   habit: 'قبل كل نقلة، شوف كل كش وكل أكل.',
 };
 
+const windowLesson = ({ from, to }: KingWindow): Lesson => ({
+  kind: 'back-rank',
+  lesson: `افتح نافذة لملكك. بيدقك من ${from} إلى ${to} كان يعطيه مخرج.`,
+  habit: 'إذا ملكك ورا بيادقه، خل له مربع يطلع له.',
+});
+
 /** أسباب البيدق آخرًا، حتى لو تكررت: القطعة أهم. */
 const isSmall = (kind: ReasonKind) => kind === 'lost-pawn' || kind === 'missed-pawn';
 
 /**
  * السبب المثبت الذي خسّرك أكثر في المباراة كلها، لا الذي تكرر أكثر. والجمود أولًا: ضيّع الفوز كله.
- * مع خطأ كبير أو سماح بكش مات لا يكون البيدق هو الدرس: إذا لم يثبت سبب أكبر منه، فدرس عام.
+ * ومات الصف الأخير بعده: درسه معروف، وله نقلة تمنعه. مع خطأ كبير أو سماح بكش مات لا يكون البيدق هو الدرس: إذا لم يثبت سبب أكبر منه، فدرس عام.
  */
-export function findLesson(mine: readonly ReviewedMove[]): Lesson | null {
+export function findLesson(mine: readonly ReviewedMove[], window: KingWindow | null = null): Lesson | null {
   const totals = new Map<ReasonKind, { times: number; loss: number }>();
   for (const move of mine.filter(isMistake)) {
     // «أقوى رد» معلومة، فلا نبني عليها درسًا
@@ -125,6 +134,7 @@ export function findLesson(mine: readonly ReviewedMove[]): Lesson | null {
       two.loss - one.loss ||
       two.times - one.times,
   );
+  if (window && most?.[0] !== 'stalemated') return windowLesson(window);
   const isSerious = mine.some(({ label, allowsMate }) => label === 'blunder' || allowsMate);
   if (isSerious && (!most || isSmall(most[0]))) return GENERAL;
   if (!most) return null;
@@ -134,8 +144,8 @@ export function findLesson(mine: readonly ReviewedMove[]): Lesson | null {
 }
 
 /** الدرس والعادة في جملة، لشاشة النهاية. */
-export function lessonOf(mine: readonly ReviewedMove[]): string | null {
-  const found = findLesson(mine);
+export function lessonOf(mine: readonly ReviewedMove[], window: KingWindow | null = null): string | null {
+  const found = findLesson(mine, window);
   return found && [found.lesson, found.habit].filter(Boolean).join(' ');
 }
 
@@ -151,6 +161,30 @@ export function closeSecond(fenBefore: string, before: PositionLines): string | 
   const { score } = second;
   const his = 'mate' in score ? { mate: -score.mate } : { cp: -score.cp };
   return givesAway({ fenBefore, uci, before, after: [{ score: his, pv }] }) === null ? uci : null;
+}
+
+/**
+ * انتهت بمات الصف الأخير، أو كانت ستنتهي به: استسلمت قبله، أو كان عند خصمك مباشرة وما لعبه.
+ * إذا انتهت بمات عليك من نوع ثانٍ فهو القصة، لا ما نجوت منه قبله.
+ */
+function findWindow(
+  moves: readonly AnalyzedMove[],
+  mine: readonly ReviewedMove[],
+  lines: readonly PositionLines[],
+): KingWindow | null {
+  const last = moves[moves.length - 1];
+  const own = mine[mine.length - 1];
+  if (!last || !own) return null;
+  if (last.san.endsWith('#') && last.side !== own.side) return kingWindow(own.fenBefore, own.uci, [last.uci]);
+  for (const move of [...mine].reverse()) {
+    const { fenBefore, uci, explanation } = move;
+    if (explanation?.kind !== 'allowed-mate' && explanation?.kind !== 'ignored-mate') continue;
+    const ply = moves.findIndex((one) => one.fenBefore === fenBefore);
+    const pv = lines[ply + 1]?.[0]?.pv ?? [];
+    const found = pv.length === 1 || move === own ? kingWindow(fenBefore, uci, pv) : null;
+    if (found) return found;
+  }
+  return null;
 }
 
 /** كل ما تعرضه شاشتا النهاية والتحليل عن مباراة حقيقية. strength قوة الخصم، لـ«مستوى الأداء». */
@@ -184,11 +218,13 @@ export function reviewGame(
       },
     ];
   });
+  const window = findWindow(moves, mine, lines);
   return {
     moves,
     mine,
+    window,
     moments: pickMoments(mine, gaps, missedMates),
     summary: { w: summarizeSide(moves, 'w', strength), b: summarizeSide(moves, 'b', strength) },
-    lesson: lessonOf(mine),
+    lesson: lessonOf(mine, window),
   };
 }

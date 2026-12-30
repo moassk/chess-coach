@@ -67,15 +67,19 @@ export class MatchStore {
   /** المفتوحة لم تنتهِ هنا، ولا أنهتها أو أكملتها نسخة احتياطية رجعت وهي مفتوحة. */
   #isOngoing({ id, match }: MatchSession): boolean {
     const saved = this.#data.snapshot.games.find((game) => game.id === id);
-    if (match.view.outcome || saved?.outcome) return false;
+    if (match.view.outcome || saved?.outcome || saved?.abandoned) return false;
     return !saved || saved.moves.length <= match.view.moves.length;
   }
 
-  /** مصنفة ناقصة تُكمل أولًا، فلا يهرب أحد من خسارة بمباراة جديدة. */
+  /**
+   * مصنفة ناقصة تُكمل أولًا، فلا يهرب أحد من خسارة بمباراة جديدة. والناقصة في غيرها تنتهي بلا نتيجة،
+   * والشاشة تسأل قبلها.
+   */
   startNew({ mode, coachId, strength }: NewMatch): void {
     this.leave();
     const { unfinished, rating } = this.#data.snapshot;
     if (mode === 'rated' && unfinished.rated) return this.#start(unfinished.rated);
+    if (mode !== 'rated') this.#data.abandonUnfinished(mode);
     this.#start({
       id: newId(),
       startedAt: new Date().toISOString(),

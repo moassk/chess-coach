@@ -45,6 +45,8 @@ describe('الحدود', () => {
     plainCapture: false,
     escapesCheck: false,
     missedMate: false,
+    routine: false,
+    losesPiece: false,
   };
   const best = { isBest: true, gap: 10 };
   it.each<[string, Partial<MoveFacts>, MoveLabel]>([
@@ -68,6 +70,12 @@ describe('الحدود', () => {
     ['خصمك ما غلط قبلها', { theirLoss: 9.99, loss: 10, chanceAfter: 50 }, 'mistake'],
     ['خسارتك أقل من 10', { theirLoss: 30, loss: 9.99, chanceAfter: 50 }, 'weak'],
     ['ما بقي لك 40', { theirLoss: 30, loss: 25, chanceAfter: 39.99 }, 'blunder'],
+
+    ['تبييت أو افتتاح بلا تضحية', { ...best, gap: 40, routine: true }, 'best'],
+    ['فرصة ضائعة خسّرت قطعة: خطأ', { theirLoss: 10, loss: 15, chanceAfter: 45, losesPiece: true }, 'mistake'],
+    ['فرصة ضائعة خسّرت قطعة: خطأ كبير', { theirLoss: 30, loss: 35, chanceAfter: 55, losesPiece: true }, 'blunder'],
+    ['فاتك مات وخسرت قطعة', { missedMate: true, loss: 95, chanceAfter: 2, losesPiece: true }, 'blunder'],
+    ['فاتك مات وراحت قطعة وأنت ما زلت فائز', { missedMate: true, loss: 3, losesPiece: true }, 'miss'],
 
     ['فاتك مات في نقلة، ولم تنقص فرصتك', { missedMate: true }, 'miss'],
     ['فاتك مات في نقلة، وخسرت الكثير', { missedMate: true, loss: 45, chanceAfter: 20 }, 'miss'],
@@ -150,9 +158,10 @@ const KNOWN: [name: string, before: string, move: string, label: MoveLabel][] = 
     'great',
   ],
   [
-    'فخ الفيل: كش يرجّع الوزير',
-    'd2d4 d7d5 c2c4 e7e6 b1c3 g8f6 c1g5 b8d7 c4d5 e6d5 c3d5 f6d5 g5d8',
-    'f8b4',
+    // فخ الفيل كان هنا، لكنه في النقلة 7 وتضحيته في التي قبلها، فصار «أفضل نقلة». الفيل يحمي h7 من مات الوزير
+    'الفيل يرجع لحماية h7',
+    'e2e4 e7e6 g1f3 b7b6 b1c3 c8b7 d2d4 f8b4 c1d2 b4c3 d2c3 b7e4 f1d3 e4b7 e1g1 g8e7 d1e2 e8g8 d3h7 g8h7 f3g5 h7g8 e2h5',
+    'b7e4',
     'great',
   ],
 

@@ -87,7 +87,7 @@ describe('ملف النسخة', () => {
   });
 
   it('ملف من نسخة أحدث له رسالته', () => {
-    expect(problemOf(tamper((file) => (file.version = 4)))).toBe('newer');
+    expect(problemOf(tamper((file) => (file.version = 5)))).toBe('newer');
   });
 
   it('نسخة الإصدار 1 تُقرأ: مباريات حرة، بلا إعداد «كلام المدرب»', () => {
@@ -232,6 +232,22 @@ describe('الاسترجاع', () => {
     // نفس المعرّف بنقلات مختلفة: يبقى الموجود
     const other = { ...UNFINISHED, moves: DRAWN.moves, outcome: DRAWN.outcome };
     expect(behind.restore({ games: [other], placements: [], choices })).toEqual({ added: 0, kept: 1 });
+  });
+
+  it('مباراة تُركت بلا نتيجة: ترجع كما هي، ولا يكملها ملف أقدم، وتُنهي الناقصة نفسها', async () => {
+    const left: GameRecord = { ...UNFINISHED, abandoned: true };
+    expect(readBackup(fileOf([left])).games).toEqual([left]);
+    const data = await loaded([left]);
+    const longer = { ...UNFINISHED, moves: WON.moves.slice(0, 22) };
+    expect(data.restore({ games: [longer], placements: [], choices })).toEqual({ added: 0, kept: 1 });
+    expect(data.snapshot.unfinished.free).toBeNull();
+    const open = await loaded([UNFINISHED]);
+    expect(open.restore({ games: [left], placements: [], choices })).toEqual({ added: 1, kept: 0 });
+    expect(open.snapshot.unfinished.free).toBeNull();
+    // لا نتيجة معها، وليست مصنفة
+    for (const change of [{ outcome: WON.outcome }, { mode: 'rated' }, { abandoned: 'نعم' }]) {
+      expect(problemOf(tamper((file) => Object.assign(file.games[0], change), [left]))).toBe('damaged');
+    }
   });
 
   it('«تخطّى» محفوظ من نسخة سابقة ليس جوابًا: جواب الملف يحل محله، ولا يحل هو محل شيء', () => {

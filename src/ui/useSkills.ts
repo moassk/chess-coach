@@ -62,6 +62,7 @@ export function useSkills(): Readonly<Record<Skill, SkillLevel>> {
   }, [lastTest, rating.points]);
 
   const questions = games
+    .filter(({ abandoned }) => !abandoned)
     .flatMap(({ training }) => training?.questions ?? [])
     .slice(-RECENT_QUESTIONS)
     .map(({ right, wrongTaps }) => right && wrongTaps === 0);

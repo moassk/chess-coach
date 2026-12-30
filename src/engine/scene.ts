@@ -181,6 +181,16 @@ export class Scene {
     return new Scene(next.fen());
   }
 
+  /** الموقف نفسه وقطعة منه في مربع ثانٍ فاضي، بلا دور يُستهلك: «لو كان البيدق هناك». null إذا لا يمكن. */
+  withMoved(from: string, to: string): Scene | null {
+    const piece = this.at(from);
+    if (!piece || this.at(to)) return null;
+    const next = new Chess(this.fen);
+    next.remove(from as Square);
+    next.put({ type: piece.kind, color: piece.color }, to as Square);
+    return new Scene(next.fen());
+  }
+
   /** مجموع قطع اللون ناقص قطع خصمه، بالبيادق. */
   balance(color: Color): number {
     return ORDER.reduce((sum, kind) => {

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Coach } from '../../coach/coaches';
 import type { GameReview } from '../../coach/gameReview';
 import type { Side } from '../../coach/moves';
@@ -31,6 +31,8 @@ interface ResultViewProps {
   board: ReactNode;
   reviewPath: string;
   onNewGame: () => void;
+  /** ناقصة في الوضع نفسه: «لعبة جديدة» تسأل عنها أولًا */
+  unfinished?: { note: string; onContinue: () => void } | undefined;
   /** «خروج». بدونه للرئيسية */
   onExit?: () => void;
 }
@@ -38,7 +40,9 @@ interface ResultViewProps {
 /** شاشة النهاية كما في الصورتين 04 و13، للمباراة الحقيقية ومباراة المثال. */
 export function ResultView(props: ResultViewProps) {
   const { title, note, points, unsettled, pgn, coach, strength, player, review, waiting, board, reviewPath, onNewGame } = props;
-  const { onExit = () => navigate('/') } = props;
+  const { onExit = () => navigate('/'), unfinished } = props;
+  const [isAsking, setAsking] = useState(false);
+  const asked = isAsking ? unfinished : undefined;
   const { copy, text } = useCopyGame(pgn);
   return (
     <main
@@ -66,22 +70,39 @@ export function ResultView(props: ResultViewProps) {
         )}
       </div>
       <div className="result-board">{board}</div>
-      {review?.lesson && (
-        <p className="result-lesson">
-          <strong>درسك:</strong> {review.lesson}
+      {asked ? (
+        <p className="result-lesson" role="status">
+          <strong>عندك مباراة ناقصة</strong> {asked.note}. الجديدة تنهيها بلا نتيجة.
         </p>
+      ) : (
+        review?.lesson && (
+          <p className="result-lesson">
+            <strong>درسك:</strong> {review.lesson}
+          </p>
+        )
       )}
       <SaveWarning />
       <div className="page-end result-actions">
-        <Button
-          look="primary"
-          // مباراة انتهت قبل أول نقلة لك لا يوجد فيها ما يُراجع
-          disabled={!review || review.mine.length === 0}
-          onClick={() => navigate(reviewPath)}
-        >
-          حلّل المباراة
-        </Button>
-        <Button onClick={onNewGame}>لعبة جديدة</Button>
+        {asked ? (
+          <>
+            <Button look="primary" onClick={asked.onContinue}>
+              كمّلها
+            </Button>
+            <Button onClick={onNewGame}>ابدأ جديدة</Button>
+          </>
+        ) : (
+          <>
+            <Button
+              look="primary"
+              // مباراة انتهت قبل أول نقلة لك لا يوجد فيها ما يُراجع
+              disabled={!review || review.mine.length === 0}
+              onClick={() => navigate(reviewPath)}
+            >
+              حلّل المباراة
+            </Button>
+            <Button onClick={() => (unfinished ? setAsking(true) : onNewGame())}>لعبة جديدة</Button>
+          </>
+        )}
         <Button className="result-copy-desktop" onClick={copy} aria-live="polite">
           {text}
         </Button>
