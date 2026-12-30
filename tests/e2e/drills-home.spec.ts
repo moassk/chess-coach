@@ -92,7 +92,7 @@ test.describe('مباراة لم تُحلل', () => {
   test.use({ storageState: savedState(CHOICES, THREE) });
   test('لا تُحسب، ولا يبدأ تحليلها من الرئيسية', async ({ page }) => {
     await openHome(page);
-    await expect(row(page)).toContainText('تطلع من مبارياتك بعد ما تلعب');
+    await expect(row(page)).toContainText('عندك 3 مباريات ما تحللت');
     expect(await analyzedPositions(page)).toEqual([]);
   });
 });
