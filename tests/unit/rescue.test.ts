@@ -6,7 +6,7 @@ import { Game } from '../../src/engine/game';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
 import type { UciEngine } from '../../src/engine/stockfish/uci';
 import { talkGameOf } from '../coach/talkGame';
-import { DRAWN, linesOf, LONG_BLACK, USER_A, USER_B } from '../games';
+import { DRAWN, linesOf, LONG_BLACK, USER_A, USER_B, USER_C } from '../games';
 import { loadStockfish } from '../engine/stockfish';
 
 let engine: UciEngine;
@@ -70,5 +70,42 @@ describe('السبب الكامل: القطعة كانت ستضيع', () => {
     const [line] = move.pass ?? [];
     const cheap: PositionLines = line ? [{ ...line, score: { cp: -900 } }] : [];
     expect(answerSay({ ...move, pass: cheap }).say.text).not.toContain('بيروح');
+  });
+});
+
+describe('جواب صحيح وليس الأفضل', () => {
+  it('44.Ke1 في مباراة ج: صح، والأقوى كش مات في نقلتين', async () => {
+    const { say, stronger } = rightSay(await drill(USER_C, 86, 'f2e1'), 0);
+    expect(say.text).toBe('هذي زينة. والأقوى الوزير إلى g6: كش مات في نقلتين.');
+    expect(stronger).toBe(true);
+  });
+
+  it('بالأسود: يُذكر بفرق 2% أو أكثر، لا أقل', async () => {
+    const base = await drill(USER_A, 31, best(USER_A, 31));
+    const score = base.before[0]?.score;
+    const cp = score && 'cp' in score ? score.cp : 0;
+    const answered = (lost: number) => rightSay({ ...base, uci: 'd6d5', after: [{ score: { cp: lost - cp }, pv: ['f1d3'] }] }, 1);
+    expect(answered(60)).toMatchObject({
+      stronger: true,
+      say: { text: 'هذي زينة. والأقوى الفيل إلى b2: ياخذ بيدقي على b2 بلا مقابل.' },
+    });
+    expect(answered(2)).toMatchObject({ stronger: false });
+    expect(answered(2).say.text).not.toContain('والأقوى');
+    expect(answered(-50).stronger).toBe(false);
+  });
+
+  it('الأقوى ينقذ القطعة: سببه الكامل', async () => {
+    const base = await drill(USER_A, 15, best(USER_A, 15));
+    const score = base.before[0]?.score;
+    const cp = score && 'cp' in score ? score.cp : 0;
+    const { say } = rightSay({ ...base, uci: 'f6d5', after: [{ score: { cp: 60 - cp }, pv: ['a2a3'] }] }, 0);
+    expect(say.text).toBe('هذي زينة. والأقوى الحصان إلى h5: كان بيروح، وينقذه ويهدد وزيري على f4.');
+  });
+
+  it('الأفضل نفسه، أو كش مات بالطول نفسه: لا أقوى. والأطول يُذكر معه الأقصر', async () => {
+    expect(rightSay(await drill(USER_C, 86, best(USER_C, 86)), 0)).toMatchObject({ stronger: false });
+    const base = await drill(USER_C, 86, 'f2e1');
+    const mateIn = (left: number) => rightSay({ ...base, after: [{ score: { mate: -left }, pv: ['f5f4'] }] }, 0).stronger;
+    expect([mateIn(1), mateIn(2), mateIn(4)]).toEqual([false, true, true]);
   });
 });

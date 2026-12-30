@@ -292,7 +292,7 @@ test('كل جمل التمارين سطران أو أقل: العقاب والج
       const answer = before[0]?.pv[0] ?? '';
       const base = { moves: moves.slice(0, ply), previous: lines[ply - 1], before, pass: null, coachId: 'abu-saleh' as const };
       for (const variant of [0, 1]) texts.add(rightSay({ ...base, uci: answer, after: [] }, variant).say.text);
-      // السبب الكامل: بتمرير مكتوب يبدأ بأخذ القطعة
+      // السبب الكامل و«والأقوى»: بتمرير مكتوب يبدأ بأخذ القطعة، وجواب ينقص 4%
       const scene = new Scene(new Game(base.moves).position.fen);
       const idle = passNeeded(scene.fen, answer) ? scene.pass() : null;
       const [taker] = idle?.capturers(answer.slice(0, 2)) ?? [];
@@ -303,14 +303,20 @@ test('كل جمل التمارين سطران أو أقل: العقاب والج
         texts.add(rightSay({ ...base, uci: answer, after: [], pass }, 0).say.text);
         texts.add(answerSay({ ...base, uci, after, pass }).say.text);
       }
+      const score = before[0]?.score;
+      const other = scene.replies().find((one) => one !== answer && one.length === 4 && !scene.after(one)?.isCheckmate);
+      if (other && score && 'cp' in score && Math.abs(score.cp) < 400) {
+        const then = [{ score: { cp: 60 - score.cp }, pv: ['a1a1'] }];
+        texts.add(rightSay({ ...base, uci: other, after: then, pass }, 0).say.text);
+      }
       if (uci === answer) continue;
       for (const variant of [0, 1]) texts.add(punishment({ ...base, uci, after }, variant).text);
       const { say, steps } = answerSay({ ...base, uci, after });
       for (const text of [say.text, ...steps.map((step) => step.text)]) texts.add(text);
     }
   }
-  expect(texts.size).toBeGreaterThan(400);
-  const kinds = [/^\S+ (كان بيروح|كانت بتروح)\. الأفضل/, /أنقذته[ا]? وأخذت/];
+  expect(texts.size).toBeGreaterThan(600);
+  const kinds = [/^هذي زينة\. والأقوى .*(كان بيروح|كانت بتروح)/, /^\S+ (كان بيروح|كانت بتروح)\. الأفضل/, /أنقذته[ا]? وأخذت/];
   for (const kind of kinds) expect([...texts].some((text) => kind.test(text)), String(kind)).toBe(true);
   await setOpponent(page, {});
   await openScreen(page, '/drills');

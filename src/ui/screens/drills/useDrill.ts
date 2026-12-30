@@ -163,7 +163,7 @@ export function useDrill(input: DrillInput): DrillState {
   );
 
   const solution = useMemo(
-    () => (phase === 'answer' ? answerSay(drillMove(inGame, lines[ply + 1] ?? [])) : null),
+    () => (phase === 'answer' || phase === 'right' ? answerSay(drillMove(inGame, lines[ply + 1] ?? [])) : null),
     [phase, inGame, pass],
   );
   const right = useMemo(
@@ -197,7 +197,7 @@ export function useDrill(input: DrillInput): DrillState {
       fen: now.fen,
       last: uciSquares(shown),
       check: now.checkedKing,
-      arrows: phase === 'answer' ? [arrow(best, 'best')] : reply ? [arrow(reply, 'his')] : [],
+      arrows: phase === 'answer' || right?.stronger ? [arrow(best, 'best')] : reply ? [arrow(reply, 'his')] : [],
       ...(phase === 'answer' ? { slide: { key: `answer-${best}`, steps: now.lastSteps } } : {}),
     };
   };
@@ -217,6 +217,7 @@ export function useDrill(input: DrillInput): DrillState {
             setSaid(hints === 0 ? hintQuestion(position.fen, best, drill.kind) : HINT_PIECE);
           }
         : null,
-    steps: solution?.steps ?? [],
+    // «ورّني وش يصير» للأقوى: بعد الجواب، أو إذا ذكرناه
+    steps: phase === 'answer' || right?.stronger ? (solution?.steps ?? []) : [],
   };
 }

@@ -3,11 +3,11 @@ import { DEFAULT_CHOICES, type GameRecord } from '../../src/data/records';
 import { Scene } from '../../src/engine/scene';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
 import { winChance } from '../../src/coach/winChance';
-import { analysesOf, linesOf, USER_A, USER_B } from '../games';
+import { analysesOf, linesOf, USER_A, USER_B, USER_C } from '../games';
 import { fenAfter } from '../trial';
 import { readDrills } from './database';
 import { deepenedPositions, expect, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
 
 /** ما يقوله التمرين بعد الجواب: الأقوى منه، والسبب الكامل، والحكم الثاني. */
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -42,11 +42,60 @@ function scored(game: GameRecord, ply: number, uci: string, loss: number, base?:
   return [{ score: { cp: -cp }, pv: [new Scene(after(game, ply, uci)).replies()[0] ?? ''] }];
 }
 
+test.describe('جواب صحيح وليس الأفضل، بالأبيض', () => {
+  test.use({ storageState: state(USER_C) });
+  test('44.Ke1: صح، والأقوى بسببه وسهمه و«ورّني»', async ({ page }, info) => {
+    const errors = watchErrors(page);
+    const mate: PositionLines = [{ score: { mate: -3 }, pv: ['f5f4'] }];
+    await setOpponent(page, { probes: { [after(USER_C, 86, 'f2e1')]: mate } });
+    await start(page);
+    const place = await page.locator('.board').boundingBox();
+    await tap(page, 'f2e1');
+    await expect(says(page)).toHaveText('هذي زينة. والأقوى الوزير إلى g6: كش مات في نقلتين.');
+    await expect(page.locator('.arrow--best')).toHaveCount(1);
+    await expect(page.locator('.board')).toHaveAttribute('data-fen', after(USER_C, 86, 'f2e1'));
+    expect(await page.locator('.board').boundingBox()).toEqual(place);
+    await fits(page);
+    await page.screenshot({ path: `screenshots/${info.project.name}/drill-stronger.png` });
+    // محسوب صح من أول مرة
+    expect((await readDrills(page))[0]).toMatchObject({ streak: 1 });
+    await button(page, 'ورّني وش يصير').click();
+    await expect(page.locator('.board')).toHaveAttribute('data-fen', after(USER_C, 86, 'b6g6'));
+    await button(page, 'ارجع للجواب').click();
+    await expect(says(page)).toHaveText(/^هذي زينة\. والأقوى/);
+    // المراجعة والرجوع: الكلام نفسه
+    await button(page, 'شوف مراجعتها').click();
+    await page.locator('.talk').waitFor();
+    await page.goBack();
+    await expect(says(page)).toHaveText('هذي زينة. والأقوى الوزير إلى g6: كش مات في نقلتين.');
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('مباراة أ، بالأسود', () => {
   test.use({ storageState: state(USER_A) });
   const [ply, uci] = [31, 'd6d5'];
   const fen = after(USER_A, ply, uci);
   const bestFen = after(USER_A, ply, 'f6b2');
+
+  test('فرق 4%: يُذكر الأقوى. وفرق 1%: لا', async ({ page }) => {
+    await setOpponent(page, { probes: { [fen]: scored(USER_A, ply, uci, 4) } });
+    await start(page);
+    await tap(page, uci);
+    await expect(says(page)).toHaveText('هذي زينة. والأقوى الفيل إلى b2: ياخذ بيدقي على b2 بلا مقابل.');
+    await fits(page);
+    expect(await deepenedPositions(page)).toEqual([]);
+  });
+
+  test('فرق 1%: صح بلا ذكر الأقوى ولا سهمه', async ({ page }) => {
+    await setOpponent(page, { probes: { [fen]: scored(USER_A, ply, uci, 1) } });
+    await start(page);
+    await tap(page, uci);
+    await expect(says(page)).toHaveText(/^(نقلة قوية|هذي زينة بعد)/);
+    await expect(says(page)).not.toContainText('والأقوى');
+    await expect(page.locator('.arrow')).toHaveCount(0);
+    await expect(button(page, 'ورّني وش يصير')).toHaveCount(0);
+  });
 
   test('رفضها السريع بفرق 9%، والأعمق يراها قريبة: صح', async ({ page }) => {
     const deeper = { [bestFen]: scored(USER_A, ply, 'f6b2', 0, 300), [fen]: scored(USER_A, ply, uci, 1, 300) };

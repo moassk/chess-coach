@@ -10,10 +10,10 @@ import { savedAfter } from './judge';
 import type { MistakeReason } from '../findings';
 import type { ReasonKind } from '../explain';
 import { strongestReply } from '../material';
-import { describeMove, uciSquares, type AnalyzedMove } from '../moves';
+import { describeApart, describeMove, uciSquares, type AnalyzedMove } from '../moves';
 import { say, type Say, type TalkGame } from '../talk/game';
 import { bestTalk, findingAt, rescueAt, threatOfReply, topBenefit } from '../talk/moveTalk';
-import { rescuePlayed } from '../talk/rescue';
+import { rescuePlayed, rescueReason } from '../talk/rescue';
 import { showSteps, type ShowStep } from '../talk/showMe';
 import { benefitPhrase, rotate, strongestText, VOICES } from '../talk/words';
 import { threatenedPieces } from '../threats';
@@ -71,18 +71,42 @@ export function passNeeded(fen: string, best: string): string | null {
   return isThreatened ? (scene.pass()?.fen ?? null) : null;
 }
 
-/** صح: وفائدتها المثبتة. */
-export function rightSay(move: DrillMove, variant: number): { say: Say } {
+/** أقل فرق بين جوابك والأقوى يستحق أن يُذكر. */
+const WORTH_SAYING = 2;
+
+/** الأقوى من جوابك الصحيح. null: هو الأقوى، أو الفرق أقل من 2% وما فاتك كش مات. */
+function strongerThan(move: DrillMove): string | null {
+  const [best] = move.before;
+  const uci = best?.pv[0];
+  if (!best || !uci || uci === move.uci) return null;
+  const { game, ply } = talkOf(move);
+  const { san, bestSan, chanceBefore, chanceAfter } = game.review.moves[ply] as AnalyzedMove;
+  if (san.endsWith('#')) return null;
+  const top = topBenefit(game, ply, uci);
+  // كش مات مثبت كله على الرقعة، وجوابك يضيّعه أو يطوّله
+  const left = game.lines[ply + 1]?.[0]?.score;
+  const mine = left && 'mate' in left && left.mate < 0 ? 1 - left.mate : Infinity;
+  const missedMate = top?.benefit.kind === 'mate' && mine > top.benefit.moves;
+  if (chanceBefore - chanceAfter < WORTH_SAYING && !missedMate) return null;
+  const rescue = rescueAt(game, ply, uci);
+  const why = rescue ? rescueReason(rescue) : top ? benefitPhrase(top.benefit, top.mover) : null;
+  return `والأقوى ${describeApart(bestSan, uci, san)}${why ? `: ${why}` : ''}.`;
+}
+
+/** صح: وفائدتها المثبتة. وإذا كان فيه أقوى منها بفرق، يُذكر بسببه وله خطواته. */
+export function rightSay(move: DrillMove, variant: number): { say: Say; stronger: boolean } {
   const { uci, before, coachId } = move;
   const voice = VOICES[coachId];
   const [, to] = uciSquares(uci);
+  const stronger = strongerThan(move);
+  if (stronger) return { say: say(`${voice.fine} ${stronger}`, [to]), stronger: true };
   const { game, ply } = talkOf(move);
   const { san } = game.review.moves[ply] as AnalyzedMove;
   const isBest = uci === before[0]?.pv[0] || san.endsWith('#');
   const rescue = rescueAt(game, ply, uci);
   const top = topBenefit(game, ply, uci);
   const why = rescue ? ` ${rescuePlayed(rescue)}` : top ? ` ${benefitPhrase(top.benefit, top.mover)}.` : '';
-  return { say: say(rotate(isBest ? voice.solved : voice.close, variant) + why, [to]) };
+  return { say: say(rotate(isBest ? voice.solved : voice.close, variant) + why, [to]), stronger: false };
 }
 
 export interface Punishment extends Say {
