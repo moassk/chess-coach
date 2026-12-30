@@ -47,6 +47,11 @@
   color: var(--piece-black);
 }
 
+.square--hint {
+  background: var(--board-selected);
+  color: var(--piece-black);
+}
+
 /* نقطة للمربع القانوني، وحلقة للأكل. تحت القطعة لا فوقها */
 .square--target::before,
 .square--capture::before {

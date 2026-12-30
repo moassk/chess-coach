@@ -24,7 +24,7 @@ async function open(moves: readonly string[]) {
   const base = placement();
   const record: PlacementRecord = { ...base, game: { ...base.game, moves } };
   const database: Database = {
-    readAll: async (): Promise<SavedData> => ({ games: [], placements: [record], choices: null }),
+    readAll: async (): Promise<SavedData> => ({ games: [], placements: [record], drills: [], choices: null }),
     write: async (_: Changes) => undefined,
   };
   const data = new LocalData(database, () => undefined);

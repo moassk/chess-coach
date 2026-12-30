@@ -49,6 +49,8 @@ export interface BoardProps {
   /** مربع الملك إذا كان في كش */
   check?: string | null;
   selected?: string | null;
+  /** «لمّح لي»: القطعة التي تتحرك */
+  hint?: string | null;
   /** المربعات القانونية للقطعة المختارة */
   targets?: readonly BoardTarget[];
   /** قطع تنزلق إلى مكانها. key جديد يعني حركة جديدة */
@@ -96,6 +98,7 @@ export function Board({
   flipped = false,
   check = null,
   selected = null,
+  hint = null,
   targets = [],
   slide = null,
   input,
@@ -119,6 +122,7 @@ export function Board({
       square.dark ? 'square--dark' : 'square--light',
       last?.includes(name) && 'square--last',
       name === selected && 'square--selected',
+      name === hint && 'square--hint',
       name === check && 'square--check',
       marks.includes(name) && 'square--marked',
       focus.includes(name) && 'square--focus',

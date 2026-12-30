@@ -15,6 +15,7 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
       ['نهاية آخر مباراة', '/result'],
       ['مناقشة آخر مباراة', '/review'],
       ['مبارياتي', '/games'],
+      ['درّبني على غلطاتي', '/drills'],
       ['المدربين', '/coaches'],
       ['الإعدادات', '/settings'],
       ['قياس السرعة', '/speed'],

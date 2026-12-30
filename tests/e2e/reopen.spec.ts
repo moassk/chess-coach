@@ -119,7 +119,7 @@ test.describe('استرجاع نسخة فيها المباراة المفتوح�
       };
       await button(page, 'الإعدادات').click();
       const choices = { ...DEFAULT_CHOICES, ...QUICK };
-      const text = writeBackup({ games: [finished], placements: [], choices }, new Date());
+      const text = writeBackup({ games: [finished], placements: [], drills: [], choices }, new Date());
       await page.locator('input[type="file"]').setInputFiles({
         name: 'نسخة.json',
         mimeType: 'application/json',

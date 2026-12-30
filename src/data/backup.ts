@@ -1,5 +1,6 @@
 import { COACHES, type CoachId } from '../coach/coaches';
 import { STRENGTH } from '../coach/strength';
+import type { DrillRecord } from '../coach/drills/schedule';
 import type { Question, TrainingLog } from '../coach/trainer';
 import type { Stop } from '../coach/stops';
 import { INTENTS, realAnswers, type Intent, type ReviewAnswer } from '../coach/talk/question';
@@ -18,7 +19,7 @@ import {
 const APP = 'chess-coach';
 /**
  * يزيد فقط إذا تغيّر شكل الملف بما لا تفهمه النسخ القديمة.
- * 2: مباريات التدريب وسجل توقفاتها. 3: المصنفات واختبارات المستوى. 4: مباريات تُركت بلا نتيجة.
+ * 2: مباريات التدريب وسجل توقفاتها. 3: المصنفات واختبارات المستوى. 4: مباريات تُركت بلا نتيجة، وتمارين غلطاتك.
  * الأقدم يُقرأ كما هو.
  */
 const VERSION = 4;
@@ -26,6 +27,7 @@ const VERSION = 4;
 export interface Backup {
   games: GameRecord[];
   placements: PlacementRecord[];
+  drills: DrillRecord[];
   choices: Choices;
 }
 
@@ -43,9 +45,9 @@ export class BackupError extends Error {
 export const backupName = (now: Date): string =>
   `${APP}-${now.toISOString().slice(0, 10)}.json`;
 
-export function writeBackup({ games, placements, choices }: Backup, now: Date): string {
+export function writeBackup({ games, placements, drills, choices }: Backup, now: Date): string {
   const head = { app: APP, version: VERSION, savedAt: now.toISOString() };
-  return JSON.stringify({ ...head, choices, games, placements });
+  return JSON.stringify({ ...head, choices, games, placements, drills });
 }
 
 function check(valid: boolean, detail: string): asserts valid {
@@ -213,6 +215,22 @@ function readPlacement(value: unknown): PlacementRecord {
   };
 }
 
+const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+function readDrill(value: unknown): DrillRecord {
+  check(isObject(value), 'التمرين');
+  const { key, streak, due, last, games } = value;
+  check(typeof key === 'string' && isCount(streak) && isDay(last), 'التمرين');
+  check(due === null || isDay(due), 'موعد التمرين');
+  check(Array.isArray(games) && games.every((id) => typeof id === 'string'), 'مباريات التمرين');
+  try {
+    new Game([], `${key} 0 1`);
+  } catch {
+    throw new BackupError('damaged', 'موقف التمرين');
+  }
+  return { key, streak, due, last, games };
+}
+
 function readChoices(value: unknown): Choices {
   check(isObject(value), 'الاختيارات');
   const { coachId, strengths, settings, welcomed } = value;
@@ -258,7 +276,15 @@ export function readBackup(text: string): Backup {
   // الإصداران 1 و2 قبل الاختبار
   const placements = (file.version as number) < 3 ? [] : file.placements;
   check(Array.isArray(placements), 'الاختبارات');
-  return { games, placements: placements.map(readPlacement), choices: readChoices(file.choices) };
+  // قبل 4 بلا تمارين
+  const drills = (file.version as number) < 4 ? [] : file.drills;
+  check(Array.isArray(drills), 'التمارين');
+  return {
+    games,
+    placements: placements.map(readPlacement),
+    drills: drills.map(readDrill),
+    choices: readChoices(file.choices),
+  };
 }
 
 /**

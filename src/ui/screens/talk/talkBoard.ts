@@ -15,21 +15,23 @@ interface Shown {
   focus: readonly string[];
 }
 
-const arrow = (uci: string, kind: BoardArrow['kind']): BoardArrow => {
+export const arrow = (uci: string, kind: BoardArrow['kind']): BoardArrow => {
   const [from, to] = uciSquares(uci);
   return { from, to, kind };
 };
 
+/** خطوة من «ورّني وش يصير». key يفرق بين حركة وحركة. */
+export function stepBoard({ fen, uci, isYours, threat, check, steps }: ShowStep, key: string): BoardProps {
+  const [from, to] = uciSquares(uci);
+  const kind = isYours ? 'best' : 'his';
+  const arrows: BoardArrow[] = [arrow(uci, kind), ...(threat ? [{ from: to, to: threat, kind } as const] : [])];
+  return { fen, last: [from, to], arrows, focus: threat ? [threat] : [], check, slide: { key, steps } };
+}
+
 /** الرقعة لما هو معروض: موقفها وأسهمها وشارتها معًا، من مكان واحد. */
 export function boardFor(game: TalkGame, stop: Stop, { side, step, showBest, focus }: Shown): BoardProps {
   const move = moveAt(game, shownPly(game, stop));
-  if (step) {
-    const { fen, uci, isYours, threat, check, key, steps } = step;
-    const [from, to] = uciSquares(uci);
-    const kind = isYours ? 'best' : 'his';
-    const arrows: BoardArrow[] = [arrow(uci, kind), ...(threat ? [{ from: to, to: threat, kind } as const] : [])];
-    return { fen, last: [from, to], arrows, focus: threat ? [threat] : [], check, slide: { key, steps } };
-  }
+  if (step) return stepBoard(step, step.key);
   const played: BoardProps = { fen: move.fenAfter, last: uciSquares(move.uci) };
   if (typeof stop !== 'number') return played;
   if (side === 'best') {

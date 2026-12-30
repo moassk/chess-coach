@@ -8,6 +8,8 @@ import { QuietMatch } from './play/QuietMatch';
 import { replacePath, usePath } from './router';
 import type { Route } from './routes';
 import { CoachesScreen } from './screens/CoachesScreen';
+import { DrillsProvider } from './drills';
+import { DrillsScreen } from './screens/drills/DrillsScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { PlacementScreen } from './screens/placement/PlacementScreen';
@@ -30,6 +32,7 @@ const SCREENS: Record<Route, ReactNode> = {
   '/result': <ResultScreen />,
   '/review': <ReviewScreen />,
   '/games': <GamesScreen />,
+  '/drills': <DrillsScreen />,
   '/coaches': <CoachesScreen />,
   '/settings': <SettingsScreen />,
   '/speed': <SpeedScreen />,
@@ -72,7 +75,9 @@ export function App({ data, analyses }: { data: LocalData; analyses: Analyses })
     <DataProvider data={data}>
       <AnalysesProvider analyses={analyses}>
         <MatchProvider>
-          <CurrentScreen />
+          <DrillsProvider>
+            <CurrentScreen />
+          </DrillsProvider>
         </MatchProvider>
       </AnalysesProvider>
     </DataProvider>

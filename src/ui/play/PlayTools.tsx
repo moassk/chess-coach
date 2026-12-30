@@ -11,20 +11,22 @@ export interface Table {
   browse: Browse;
 }
 
+/** زر «أسهم». */
+export function ArrowsButton({ drawing }: Pick<Table, 'drawing'>) {
+  return (
+    <button type="button" className="arrows-button" aria-pressed={drawing.isOn} onClick={drawing.toggle}>
+      <ArrowIcon />
+      أسهم
+    </button>
+  );
+}
+
 /** أزرار سطر «أنت»: السابقة والتالية، و«أسهم». */
 export function PlayTools({ drawing, browse }: Table) {
   return (
     <div className="play-tools">
       <MoveButtons {...browse.moves} />
-      <button
-        type="button"
-        className="arrows-button"
-        aria-pressed={drawing.isOn}
-        onClick={drawing.toggle}
-      >
-        <ArrowIcon />
-        أسهم
-      </button>
+      <ArrowsButton drawing={drawing} />
     </div>
   );
 }
@@ -39,6 +41,21 @@ function CountText({ last }: { last: Drawing['last'] }) {
       على <bdi dir="ltr">{last.square}</bdi>: <b className="is-mine">لك {last.mine}</b>، و
       <b className="is-his">له {last.his}</b>.
     </>
+  );
+}
+
+/** كم سهم على المربع، و«امسح». */
+export function DrawNotice({ drawing }: Pick<Table, 'drawing'>) {
+  return (
+    <div className="play-notice play-notice--draw" role="status">
+      <p>
+        <CountText last={drawing.last} />
+        <small>{SURE}</small>
+      </p>
+      <SmallButton disabled={drawing.isEmpty} onClick={drawing.clear}>
+        امسح
+      </SmallButton>
+    </div>
   );
 }
 
@@ -67,16 +84,5 @@ export function PlayNotice({ drawing, browse, opponent }: Table & { opponent: st
       </div>
     );
   }
-  if (!drawing.isOn) return null;
-  return (
-    <div className="play-notice play-notice--draw" role="status">
-      <p>
-        <CountText last={drawing.last} />
-        <small>{SURE}</small>
-      </p>
-      <SmallButton disabled={drawing.isEmpty} onClick={drawing.clear}>
-        امسح
-      </SmallButton>
-    </div>
-  );
+  return drawing.isOn ? <DrawNotice drawing={drawing} /> : null;
 }

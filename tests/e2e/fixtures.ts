@@ -7,6 +7,7 @@ import {
   type PlacementRecord,
   type Settings,
 } from '../../src/data/records';
+import type { DrillRecord } from '../../src/coach/drills/schedule';
 import type { MaiaReply, MaiaRequest } from '../../src/engine/maia/protocol';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
 import type { StockfishReply, StockfishRequest } from '../../src/engine/stockfish/protocol';
@@ -127,13 +128,17 @@ type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Se
 
 /**
  * ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB.
- * version: 1 قاعدة قبل الخطوة 4، بلا مخزن التحليلات. 2 قبل الخطوة 7، بلا مخزن الاختبارات.
+ * version: 1 قاعدة قبل الخطوة 4، بلا مخزن التحليلات. 2 قبل الخطوة 7، بلا مخزن الاختبارات. 3 قبل 7د، بلا التمارين.
  */
 export function savedState(
   choices: SavedChoices | null,
   games: GameRecord[] = [],
   analyses: AnalysisRecord[] = [],
-  { version = 3, placements = [] }: { version?: 1 | 2 | 3; placements?: PlacementRecord[] } = {},
+  {
+    version = 4,
+    placements = [],
+    drills = [],
+  }: { version?: 1 | 2 | 3 | 4; placements?: PlacementRecord[]; drills?: DrillRecord[] } = {},
 ) {
   const stores: object[] = [
     {
@@ -157,6 +162,10 @@ export function savedState(
   if (version >= 3) {
     const records = placements.map((value) => ({ value }));
     stores.push({ name: 'placements', autoIncrement: false, keyPath: 'id', indexes: [], records });
+  }
+  if (version >= 4) {
+    const records = drills.map((value) => ({ value }));
+    stores.push({ name: 'drills', autoIncrement: false, keyPath: 'key', indexes: [], records });
   }
   const indexedDB = [{ name: 'chess-coach', version, stores }];
   const origins = [SITE, DEV_SITE].map((site) => ({

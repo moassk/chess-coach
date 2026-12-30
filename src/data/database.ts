@@ -1,9 +1,12 @@
 import { withActiveLimit } from '../engine/activeTimer';
+import type { DrillRecord } from '../coach/drills/schedule';
 import type { AnalysisRecord, Choices, GameRecord, PlacementRecord } from './records';
 
 export interface SavedData {
   games: GameRecord[];
   placements: PlacementRecord[];
+  /** متى يرجع كل تمرين تدرّبت عليه */
+  drills: DrillRecord[];
   /** null في أول تشغيل */
   choices: Partial<Choices> | null;
 }
@@ -13,6 +16,9 @@ export interface Changes {
   clear: boolean;
   games: readonly GameRecord[];
   placements: readonly PlacementRecord[];
+  drills: readonly DrillRecord[];
+  /** مفاتيح تمارين تُحذف: مبارياتها حُذفت كلها */
+  forgotten: readonly string[];
   /** null إذا ما تغيّرت */
   choices: Choices | null;
 }
@@ -31,12 +37,13 @@ export interface AnalysisDatabase {
 }
 
 const NAME = 'chess-coach';
-/** 1: المباريات والاختيارات. 2: التحليلات. 3: اختبارات المستوى */
-const VERSION = 3;
+/** 1: المباريات والاختيارات. 2: التحليلات. 3: اختبارات المستوى. 4: تمارين غلطاتك */
+const VERSION = 4;
 const GAMES = 'games';
 const CHOICES = 'choices';
 const ANALYSES = 'analyses';
 const PLACEMENTS = 'placements';
+const DRILLS = 'drills';
 const CHOICES_KEY = 'device';
 /** iOS قد يعلّق القاعدة بدون خطأ، فنعتبرها فشلت */
 const REPLY_LIMIT_MS = 4_000;
@@ -58,32 +65,37 @@ export class BrowserDatabase implements Database, AnalysisDatabase {
   #connection: Promise<IDBDatabase> | null = null;
 
   async readAll(): Promise<SavedData> {
-    return this.#run('readonly', [GAMES, PLACEMENTS, CHOICES], async (transaction) => {
-      const [games, placements, choices] = await Promise.all([
+    return this.#run('readonly', [GAMES, PLACEMENTS, DRILLS, CHOICES], async (transaction) => {
+      const [games, placements, drills, choices] = await Promise.all([
         asPromise(transaction.objectStore(GAMES).getAll() as IDBRequest<GameRecord[]>),
         asPromise(transaction.objectStore(PLACEMENTS).getAll() as IDBRequest<PlacementRecord[]>),
+        asPromise(transaction.objectStore(DRILLS).getAll() as IDBRequest<DrillRecord[]>),
         asPromise(
           transaction.objectStore(CHOICES).get(CHOICES_KEY) as IDBRequest<Choices | undefined>,
         ),
       ]);
-      return { games, placements, choices: choices ?? null };
+      return { games, placements, drills, choices: choices ?? null };
     });
   }
 
-  async write({ clear, games, placements, choices }: Changes): Promise<void> {
-    const stores = [GAMES, PLACEMENTS, CHOICES, ...(clear ? [ANALYSES] : [])];
+  async write({ clear, games, placements, drills, forgotten, choices }: Changes): Promise<void> {
+    const stores = [GAMES, PLACEMENTS, DRILLS, CHOICES, ...(clear ? [ANALYSES] : [])];
     await this.#run('readwrite', stores, (transaction) => {
       const gameStore = transaction.objectStore(GAMES);
       const placementStore = transaction.objectStore(PLACEMENTS);
+      const drillStore = transaction.objectStore(DRILLS);
       const choiceStore = transaction.objectStore(CHOICES);
       if (clear) {
         gameStore.clear();
         placementStore.clear();
+        drillStore.clear();
         choiceStore.clear();
         transaction.objectStore(ANALYSES).clear();
       }
       for (const game of games) gameStore.put(game);
       for (const placement of placements) placementStore.put(placement);
+      for (const drill of drills) drillStore.put(drill);
+      for (const key of forgotten) drillStore.delete(key);
       if (choices) choiceStore.put(choices, CHOICES_KEY);
       // يثبّتها الآن بدون انتظار الصفحة، فإغلاقها بعد لحظة لا يلغيها
       transaction.commit?.();
@@ -141,6 +153,7 @@ export class BrowserDatabase implements Database, AnalysisDatabase {
         }
         if (oldVersion < 2) request.result.createObjectStore(ANALYSES, { keyPath: 'id' });
         if (oldVersion < 3) request.result.createObjectStore(PLACEMENTS, { keyPath: 'id' });
+        if (oldVersion < 4) request.result.createObjectStore(DRILLS, { keyPath: 'key' });
       };
       request.onsuccess = () => {
         const connection = request.result;

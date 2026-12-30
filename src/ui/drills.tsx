@@ -1,0 +1,93 @@
+import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import type { Drill } from '../coach/drills/collect';
+import { afterAnswer, type Day } from '../coach/drills/schedule';
+import { pickSession, readyDrills } from '../coach/drills/session';
+import type { ReasonKind } from '../coach/explain';
+import { DrillBook, type DrillShelf } from '../data/drillBook';
+import { useAnalyses } from './analyses';
+import { useLocalData, useSavedData } from './data';
+
+/** كيف انتهى تمرين في هذه الجلسة. uci جوابك الصحيح، أو null: ظهر الجواب. */
+export interface DrillEnd {
+  uci: string | null;
+}
+
+export interface DrillSession {
+  drills: readonly Drill[];
+  /** رقم التمرين المعروض. بعد آخرها: الختام */
+  at: number;
+  /** صح من أول مرة بلا تلميح، أو لا. أول ما يُعرف يُحفظ، ولا يتغير بعده */
+  clean: ReadonlyMap<string, boolean>;
+  ended: ReadonlyMap<string, DrillEnd>;
+}
+
+interface Drilling {
+  book: DrillBook;
+  session: DrillSession | null;
+  setSession: (change: (session: DrillSession | null) => DrillSession | null) => void;
+}
+
+const DrillContext = createContext<Drilling | null>(null);
+
+/** دفتر التمارين، والجلسة المفتوحة: تبقى وأنت تشوف مراجعة المباراة وترجع. */
+export function DrillsProvider({ children }: { children: ReactNode }) {
+  const data = useLocalData();
+  const analyses = useAnalyses();
+  const [book] = useState(() => new DrillBook(data, analyses));
+  const [session, setSession] = useState<DrillSession | null>(null);
+  const value = useMemo(() => ({ book, session, setSession }), [book, session]);
+  return <DrillContext value={value}>{children}</DrillContext>;
+}
+
+function useDrilling(): Drilling {
+  const context = useContext(DrillContext);
+  if (!context) throw new Error('useDrills خارج DrillsProvider');
+  return context;
+}
+
+/** التمارين وغلطات المباريات. تُجمع ما دامت الشاشة مفتوحة. */
+export function useDrillShelf(): DrillShelf & { ready: readonly Drill[]; today: Day } {
+  const { book } = useDrilling();
+  const { drills: records } = useSavedData();
+  const shelf = useSyncExternalStore(book.subscribe, () => book.shelf);
+  useEffect(() => book.watch(), [book]);
+  const ready = useMemo(() => readyDrills(shelf.drills, records, book.today), [shelf, records, book]);
+  return { ...shelf, ready, today: book.today };
+}
+
+/** الجلسة المفتوحة، أو جلسة جديدة لما تجهز التمارين. kind: من سبب واحد. */
+export function useDrillSession(kind: ReasonKind | null) {
+  const { book, session, setSession } = useDrilling();
+  const data = useLocalData();
+  const { drills, isReady } = useDrillShelf();
+
+  useEffect(() => {
+    if (session || !isReady) return;
+    const picked = pickSession(drills, data.snapshot.drills, book.today, kind);
+    setSession((now) => now ?? { drills: picked, at: 0, clean: new Map(), ended: new Map() });
+  }, [session, isReady, drills]);
+
+  const drill = session?.drills[session.at] ?? null;
+  return {
+    session,
+    drill,
+    /** أول ما يُعرف: غلط أو تلميح أو صح. يُحفظ فورًا، فالإغلاق بعده لا يمحوه */
+    settle: (clean: boolean) => {
+      if (!drill || session?.clean.has(drill.key)) return;
+      data.saveDrills([afterAnswer(data.snapshot.drills.get(drill.key), drill, clean, book.today)]);
+      setSession((now) => now && { ...now, clean: new Map(now.clean).set(drill.key, clean) });
+    },
+    end: (end: DrillEnd) => {
+      if (drill) setSession((now) => now && { ...now, ended: new Map(now.ended).set(drill.key, end) });
+    },
+    next: () => setSession((now) => now && { ...now, at: now.at + 1 }),
+    /** جلسة جديدة مكانها */
+    restart: () => setSession(() => null),
+  };
+}
+
+/** يقفل الجلسة: التالية تبدأ من جديد. */
+export function useCloseSession(): () => void {
+  const { setSession } = useDrilling();
+  return () => setSession(() => null);
+}

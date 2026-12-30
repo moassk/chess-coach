@@ -1,3 +1,4 @@
+import type { DrillRecord } from '../../src/coach/drills/schedule';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Changes, Database, SavedData } from '../../src/data/database';
 import { LocalData } from '../../src/data/localData';
@@ -16,6 +17,7 @@ afterEach(() => void vi.useRealTimers());
 class FakeDatabase implements Database {
   games = new Map<string, GameRecord>();
   placements = new Map<string, PlacementRecord>();
+  drills = new Map<string, DrillRecord>();
   choices: Partial<Choices> | null = null;
   broken = false;
   hangs = false;
@@ -31,18 +33,22 @@ class FakeDatabase implements Database {
     this.#work(() => ({
       games: [...this.games.values()],
       placements: [...this.placements.values()],
+      drills: [...this.drills.values()],
       choices: this.choices,
     }));
-  write = ({ clear, games, placements, choices }: Changes) =>
+  write = ({ clear, games, placements, drills, forgotten, choices }: Changes) =>
     this.#work(() => {
       this.writes += 1;
       if (clear) {
         this.games.clear();
         this.placements.clear();
+        this.drills.clear();
         this.choices = null;
       }
       for (const game of games) this.games.set(game.id, game);
       for (const placement of placements) this.placements.set(placement.id, placement);
+      for (const drill of drills) this.drills.set(drill.key, drill);
+      for (const key of forgotten) this.drills.delete(key);
       if (choices) this.choices = choices;
     });
 }
@@ -74,6 +80,7 @@ describe('أول تشغيل والقراءة', () => {
       choices: DEFAULT_CHOICES,
       games: [],
       placements: [],
+      drills: new Map(),
       unfinished: { free: null, training: null, rated: null },
       rating: { points: 700, ratedGames: 0, steps: new Map() },
       lastFinished: null,
@@ -291,5 +298,49 @@ describe('قاعدة معطّلة عند الفتح', () => {
     await vi.advanceTimersByTimeAsync(3000);
     await loading;
     expect(data.snapshot.saveFailed).toBe(true);
+  });
+});
+
+describe('التمارين', () => {
+  const record = (key: string, change: Partial<DrillRecord> = {}): DrillRecord => ({
+    key,
+    streak: 1,
+    due: '2027-01-02',
+    last: '2026-12-30',
+    games: ['1'],
+    ...change,
+  });
+
+  it('تُحفظ وترجع، وتُحذف بمفتاحها، ولا تمس المباريات', async () => {
+    const { data, database } = await open();
+    data.saveGame(game('1', { outcome: lost }));
+    data.saveDrills([record('س'), record('ص')]);
+    data.forgetDrills(['س', 'غير موجود']);
+    await data.settled();
+    expect([...database.drills.keys()]).toEqual(['ص']);
+    const { data: again } = await open(database);
+    expect([...again.snapshot.drills.values()]).toEqual([record('ص')]);
+    expect(again.snapshot.games).toHaveLength(1);
+  });
+
+  it('«امسح التقدم» يمسحها', async () => {
+    const { data, database } = await open();
+    data.saveDrills([record('س')]);
+    data.clear();
+    await data.settled();
+    expect(database.drills.size).toBe(0);
+    expect(data.snapshot.drills.size).toBe(0);
+  });
+
+  it('فشل الحفظ: تُعاد مع غيرها', async () => {
+    const { data, database } = await open();
+    database.broken = true;
+    data.saveDrills([record('س')]);
+    await data.settled();
+    expect(data.snapshot.saveFailed).toBe(true);
+    database.broken = false;
+    data.saveDrills([record('ص')]);
+    await data.settled();
+    expect([...database.drills.keys()].sort()).toEqual(['س', 'ص'].sort());
   });
 });
