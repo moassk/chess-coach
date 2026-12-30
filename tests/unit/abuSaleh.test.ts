@@ -22,7 +22,7 @@ describe('الجمل الـ15 التي وافق عليها المستخدم، ب
   let engine: UciEngine;
   beforeAll(async () => {
     engine = await loadStockfish();
-  }, 30_000);
+  }, 60_000);
   const at = async (fen: string) => (await engine.probe(fen)) as PositionLines;
 
   async function his(fenBefore: string, uci: string): Promise<HisMove> {

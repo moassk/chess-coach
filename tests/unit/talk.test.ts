@@ -104,7 +104,7 @@ describe('مباريات المستخدم الثلاث', () => {
     for (const record of [USER_A, USER_B, USER_C, WON, LOST]) {
       games.set(record, await talkGameOf(engine, record, linesOf(record)));
     }
-  }, 60_000);
+  }, 180_000);
 
   it('الخطأ: السبب في جهة «لعبت»، والأفضل وفائدته في جهته، والفرصة ليست جملة', () => {
     expect(texts(USER_A, 8)).toEqual([
@@ -140,7 +140,7 @@ describe('مباريات المستخدم الثلاث', () => {
         }
       }
     }
-  }, 60_000);
+  }, 180_000);
 
   it('ثاني أفضل: فرقه عن الأفضل أقل من 5%، وليس ما لُعب', () => {
     let shown = 0;
@@ -245,7 +245,7 @@ describe('مباريات المستخدم الثلاث', () => {
       }
     }
     for (const count of [proven, unproven, denied]) expect(count).toBeGreaterThan(3);
-  }, 120_000);
+  }, 240_000);
 
   it('قبل أن تجرّب لا ينكشف الأفضل: لا في السؤال ولا في الرد على أي جواب', () => {
     for (const [record, game] of games) {
@@ -263,7 +263,7 @@ describe('مباريات المستخدم الثلاث', () => {
         expect(mentions, `${move.n} ${move.san}`).toEqual([]);
       }
     }
-  }, 60_000);
+  }, 180_000);
 
   it('الافتتاحية: النتيجة والدقة، ثم الافتتاح، ثم أين انقلبت', () => {
     const [a, c] = [of(USER_A), of(USER_C)];
@@ -309,7 +309,7 @@ describe('مباريات المستخدم الثلاث', () => {
         }
       }
     }
-  }, 60_000);
+  }, 180_000);
 
   it('محاولتك: الأفضل، ونقلتك نفسها، وقريبة، وغلط بسببه من المحرك', async () => {
     const [record, n] = [USER_A, 8];

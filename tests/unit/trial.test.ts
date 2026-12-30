@@ -14,7 +14,7 @@ describe.each([
   ['بالأسود', USER_A],
 ] as const)('جملة التجربة من قوالب المراجعة نفسها، %s', (_, record) => {
   const game = talkOf(record);
-  it('نقلة المباراة نفسها لو جُرّبت: الجملة نفسها التي في المراجعة', { timeout: 60_000 }, () => {
+  it('نقلة المباراة نفسها لو جُرّبت: الجملة نفسها التي في المراجعة', { timeout: 180_000 }, () => {
     let compared = 0;
     for (const [ply, move] of game.review.moves.entries()) {
       if (ply < 1) continue;

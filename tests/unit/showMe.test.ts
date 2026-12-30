@@ -70,7 +70,7 @@ describe.each([
   ['بالأسود', USER_A],
   ['بالأسود، أطول الجمل', LONG_BLACK],
 ] as const)('كل خطوة في مباراة كاملة %s', (_, record) => {
-  it('قانونية، من نقلة إلى أربع، وكل قطعة ومربع فيها موجودان على الرقعة', { timeout: 60_000 }, () => {
+  it('قانونية، من نقلة إلى أربع، وكل قطعة ومربع فيها موجودان على الرقعة', { timeout: 180_000 }, () => {
     let checked = 0;
     const game: TalkGame = gameOf(record);
     for (const [ply, move] of game.review.moves.entries()) {
@@ -114,7 +114,7 @@ describe.each([
     expect(checked).toBeGreaterThan(40);
   });
 
-  it('لا تنتهي بعكس الحقيقة: إذا كان الخط يخسّر قطعة فآخر خطوة خاسرة أيضًا', { timeout: 60_000 }, () => {
+  it('لا تنتهي بعكس الحقيقة: إذا كان الخط يخسّر قطعة فآخر خطوة خاسرة أيضًا', { timeout: 180_000 }, () => {
     const game = gameOf(record);
     for (const move of game.review.mine) {
       const kind = move.explanation?.kind;

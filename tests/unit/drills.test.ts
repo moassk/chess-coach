@@ -37,7 +37,7 @@ describe('من الخطأ إلى التمرين', () => {
       expect(mistakesOf(game).map(({ ply }) => ply)).toEqual(expected);
       expect(expected.length).toBeGreaterThan(2);
     }
-  }, 30_000);
+  }, 60_000);
 
   it('شرط الوضوح: سبب مثبت، أو كش مات، أو 10% عن الثاني. والموقف الضايع لا', () => {
     const all = [USER_A, USER_B, USER_C, LONG_WHITE, LONG_BLACK].flatMap((game) => {
@@ -49,7 +49,7 @@ describe('من الخطأ إلى التمرين', () => {
       else if (kind) expect(fit).toBe('ok');
     }
     expect(all.some(({ fit }) => fit === 'unclear')).toBe(true);
-  }, 30_000);
+  }, 60_000);
 
   it('مباراة ج: 30.Rc7 جوابه Rc8 كش مات، و44.Kg3 يتجنب الجمود', () => {
     const mate = at(USER_C, '30.Rc7');
@@ -116,7 +116,7 @@ describe('الحكم على الجواب', () => {
   let engine: UciEngine;
   beforeAll(async () => {
     engine = await loadStockfish();
-  }, 30_000);
+  }, 60_000);
 
   it.each([
     ['بالأبيض', USER_B, '11.Ne4'],
@@ -133,7 +133,7 @@ describe('الحكم على الجواب', () => {
       if (uci === played) expect(verdict).toBe('wrong');
     }
     expect([...seen].sort()).toEqual(['right', 'wrong']);
-  }, 60_000);
+  }, 180_000);
 
   it.each(['w', 'b'] as const)('حساب ثانٍ لفرق بين 5%% و15%% وحده، والحكم من الأعمق، ودور %s', (turn) => {
     const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';

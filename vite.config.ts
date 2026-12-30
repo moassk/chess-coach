@@ -11,5 +11,6 @@ export default defineConfig({
   cacheDir: process.env.VITE_CACHE_DIR ?? 'node_modules/.vite',
   // تُستخدم داخل الـ Worker، فيكتشفها Vite متأخرًا ويعيد تحميل الصفحة في أول تشغيل للتطوير
   optimizeDeps: { include: ['chess.js', 'onnxruntime-web/wasm'] },
-  test: { include: ['tests/unit/**/*.test.ts'] },
+  // جهاز النشر أبطأ مرتين أو أكثر، وكثير منها بالمحرك الحقيقي
+  test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 30_000 },
 });

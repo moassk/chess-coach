@@ -189,7 +189,7 @@ describe('20 موقفًا جوابها معروف، بالمحرك الحقيق�
   let engine: UciEngine;
   beforeAll(async () => {
     engine = await loadStockfish();
-  }, 30_000);
+  }, 60_000);
 
   it('العدد، وموقفان لكل تصنيف على الأقل، من الجهتين', () => {
     expect(KNOWN).toHaveLength(20);

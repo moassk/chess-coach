@@ -9,7 +9,7 @@ import { loadStockfish } from '../engine/stockfish';
 let engine: UciEngine;
 beforeAll(async () => {
   engine = await loadStockfish();
-}, 30_000);
+}, 60_000);
 
 /** سبب النقلة بالمحرك الحقيقي: موقف قبلها، وموقف بعدها. */
 async function reasonOf(fenBefore: string, uci: string): Promise<Finding | null> {

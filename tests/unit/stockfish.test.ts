@@ -65,7 +65,7 @@ describe('Stockfish الحقيقي', () => {
   let engine: UciEngine;
   beforeAll(async () => {
     engine = await loadStockfish();
-  }, 30_000);
+  }, 60_000);
 
   it('أفضل نقلتين، من جهة صاحب الدور', async () => {
     // الأسود يدافع عن بيدق f7: الوزير h5 يهدد Qxf7#

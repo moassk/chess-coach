@@ -12,7 +12,7 @@ import { loadStockfish } from '../engine/stockfish';
 let engine: UciEngine;
 beforeAll(async () => {
   engine = await loadStockfish();
-}, 30_000);
+}, 60_000);
 
 const fenAt = (game: GameRecord, ply: number, uci?: string) =>
   new Game([...game.moves.slice(0, ply), ...(uci ? [uci] : [])]).position.fen;
@@ -52,7 +52,7 @@ describe('السبب الكامل: القطعة كانت ستضيع', () => {
     expect(playedTalk(good, 15)[0]?.text).toBe('حصانك كان بيروح. أنقذته وهددت وزيري على f4.');
     // نقلات المدرب بكلامها السابق
     expect(bestTalk({ ...talk, player: 'w' }, 15)[0]?.text).not.toContain('بيروح');
-  }, 60_000);
+  }, 180_000);
 
   it('مثال 16...Bxb2: الفيل محمي بالوزير، ولو ما تحرك ما راح. فلا يُقال', async () => {
     const move = await drill(USER_A, 31);

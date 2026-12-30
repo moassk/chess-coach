@@ -277,7 +277,7 @@ describe('المحرك الحقيقي', () => {
   let engine: UciEngine;
   beforeAll(async () => {
     engine = await loadStockfish();
-  }, 30_000);
+  }, 60_000);
 
   it('مثال المستخدم من أوله: يسأل بعد 3...Bc5، ولا يقول «نقلة هادية»', async () => {
     const fenBefore = 'rnb1kbnr/pppp1ppp/8/4p3/7q/3P3P/PPPNPPP1/R1BQKBNR b KQkq - 2 3';

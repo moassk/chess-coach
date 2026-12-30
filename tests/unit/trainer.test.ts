@@ -26,7 +26,7 @@ describe('مباريات المستخدم الثلاث', () => {
   let engine: UciEngine;
   beforeAll(async () => {
     engine = await loadStockfish();
-  }, 30_000);
+  }, 60_000);
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
@@ -107,7 +107,7 @@ describe('مباريات المستخدم الثلاث', () => {
     expect(losses(b)).toContain(11);
     expect(losses(c)).toContain(44);
     expect(c.alerts).toContain(30);
-  }, 60_000);
+  }, 180_000);
 });
 
 describe('سؤال التهديد', () => {

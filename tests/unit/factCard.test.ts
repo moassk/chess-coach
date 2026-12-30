@@ -21,7 +21,7 @@ describe.each([
   ['بالأبيض', USER_B, 'الأبيض'],
   ['بالأسود', USER_A, 'الأسود'],
 ] as const)('كل بطاقة في مباراة كاملة %s', (_, record, color) => {
-  it('تبدأ بالنص حرفيًا، وفيها الأقسام الستة، ولا اسم ولا نقاط', { timeout: 60_000 }, () => {
+  it('تبدأ بالنص حرفيًا، وفيها الأقسام الستة، ولا اسم ولا نقاط', { timeout: 180_000 }, () => {
     for (const ply of record.moves.keys()) {
       const text = cardOf(record, ply);
       expect(text.startsWith(PROMPT)).toBe(true);
