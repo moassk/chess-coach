@@ -115,7 +115,9 @@ for (const viewport of WINDOWS) {
         test('النتيجة والتحليل: كل شيء ظاهر بدون تمرير', async ({ page }) => {
           const size = `${viewport.width}x${viewport.height}`;
           await openScreen(page, '/result');
-          await expectFits(page, ['.result-table', '.result-header']);
+          // يصل بعد الجدول بلحظة، والقياس معه
+          await expect(page.locator('.result-drills')).toBeVisible();
+          await expectFits(page, ['.result-table', '.result-header', '.result-drills']);
           expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
           await page.screenshot({ path: `screenshots/windows/${size}-result-${name}.png` });
           await openScreen(page, '/review');

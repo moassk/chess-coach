@@ -8,6 +8,7 @@ import { useSavedData } from '../data';
 import { gamePath } from '../finished';
 import { dateText, percent } from '../format';
 import { navigate } from '../router';
+import { Tally } from './drills/Tally';
 import './games.css';
 
 /** دقتك في كل مباراة محللة، واحدة بعد واحدة. الغائب لم يُحلَّل بعد. */
@@ -42,6 +43,7 @@ export function GamesScreen() {
         title="مبارياتي"
         start={<CloseButton label="خروج" onClick={() => navigate('/')} />}
       />
+      <Tally />
       {listed.length === 0 && <p className="games-empty">ما عندك مباراة منتهية للحين.</p>}
       <ul className="games-list">
         {listed.map((game) => {

@@ -31,6 +31,8 @@ interface ResultViewProps {
   board: ReactNode;
   reviewPath: string;
   onNewGame: () => void;
+  /** «صار عندك 3 تمارين جديدة من هذي المباراة». null: لا جديد، أو لم يكتمل التحليل */
+  drills?: string | null;
   /** ناقصة في الوضع نفسه: «لعبة جديدة» تسأل عنها أولًا */
   unfinished?: { note: string; onContinue: () => void } | undefined;
   /** «خروج». بدونه للرئيسية */
@@ -40,7 +42,7 @@ interface ResultViewProps {
 /** شاشة النهاية كما في الصورتين 04 و13، للمباراة الحقيقية ومباراة المثال. */
 export function ResultView(props: ResultViewProps) {
   const { title, note, points, unsettled, pgn, coach, strength, player, review, waiting, board, reviewPath, onNewGame } = props;
-  const { onExit = () => navigate('/'), unfinished } = props;
+  const { onExit = () => navigate('/'), unfinished, drills } = props;
   const [isAsking, setAsking] = useState(false);
   const asked = isAsking ? unfinished : undefined;
   const { copy, text } = useCopyGame(pgn);
@@ -81,6 +83,7 @@ export function ResultView(props: ResultViewProps) {
           </p>
         )
       )}
+      {drills && !asked && <p className="result-drills">{drills}</p>}
       <SaveWarning />
       <div className="page-end result-actions">
         {asked ? (

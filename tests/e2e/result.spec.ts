@@ -166,6 +166,8 @@ for (const outcome of OUTCOMES) {
       await openScreen(page, '/result');
       const exit = button(page, 'خروج');
       await expect(exit).toBeInViewport({ ratio: 1 });
+      // يصل بعد الجدول بلحظة، والقياس معه
+      await expect(page.locator('.result-drills')).toBeVisible();
       await expect(page.locator('.page-end')).toBeInViewport({ ratio: 1 });
       expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0);

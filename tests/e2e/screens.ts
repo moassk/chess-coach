@@ -182,7 +182,8 @@ export const SCREENS: ScreenCase[] = [
     fits: true,
     shows: '.board',
   },
-  { name: '08-home', path: '/', disabled: [] },
+  // بلا مباراة محللة لا تمارين، والسبب جنبه
+  { name: '08-home', path: '/', disabled: ['درّبني على غلطاتي'] },
   { name: '09-coaches', path: '/coaches', disabled: [] },
   {
     name: '10-settings',

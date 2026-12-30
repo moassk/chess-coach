@@ -38,7 +38,7 @@
   }
 }
 
-@media (max-width: 999.98px) and (max-height: 700px) {
+@media (max-width: 999.98px) and (max-height: 820px) {
   .result--unsettled .result-header p {
     line-height: 1.3;
   }
@@ -46,5 +46,61 @@
   /* أطول عنوان («تعادل بقاعدة 50 نقلة») في سطر واحد */
   .result--rated .result-header h1 {
     font-size: 20px;
+  }
+}
+
+/* «صار عندك 3 تمارين جديدة من هذي المباراة» */
+.result-drills {
+  font-size: calc(15 * var(--u));
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--progress);
+}
+
+@media (min-width: 1000px) {
+  .result-drills {
+    grid-area: drills;
+    font-size: calc(17 * var(--u));
+  }
+}
+
+/* على الجوال يأخذ ارتفاعه من الصفوف العشرة، مثل سطري النقاط */
+@media (max-width: 999.98px) {
+  .result:has(.result-drills) {
+    --result-rest: 540px;
+  }
+
+  .result.result--rated:has(.result-drills) {
+    --result-rest: 563px;
+  }
+
+  .result.result--unsettled:has(.result-drills) {
+    --result-rest: 584px;
+  }
+}
+
+/* الآيفون القصير: الصفوف وصلت أقلها، فسطر التمارين يصغّرها بكسلين. والنصوص كما هي */
+@media (max-width: 999.98px) and (max-height: 820px) {
+  .result:has(.result-drills) {
+    --result-row: clamp(
+      23px,
+      (100dvh - var(--safe-top) - var(--page-bottom) - var(--result-rest)) / 10,
+      33px
+    );
+  }
+
+  .result-drills {
+    margin-top: -3px;
+  }
+
+  .result:has(.result-drills) .result-badge .badge {
+    --badge: 21px;
+  }
+}
+
+/* على الكمبيوتر يأخذ ارتفاعه من الرقعة، حتى مع أطول درس */
+@media (min-width: 1000px) {
+  .result:has(.result-drills) .result-board {
+    width: min(100%, max(320px, 100dvh - 320 * var(--u)));
   }
 }

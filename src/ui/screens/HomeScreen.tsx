@@ -7,6 +7,7 @@ import { Skills } from '../components/Skills';
 import { StrengthSlider } from '../components/StrengthSlider';
 import { SettingsButton } from '../components/TopBar';
 import { SaveWarning } from '../components/SaveWarning';
+import { DrillRow } from './DrillRow';
 import { TestRow } from './TestRow';
 import { useSavedData } from '../data';
 import { navigate } from '../router';
@@ -35,6 +36,7 @@ export function HomeScreen() {
       </header>
       <Skills />
       <TestRow />
+      <DrillRow />
       <section className="home-coach">
         <div className="coach-line">
           <Avatar coach={coach} size="medium" />

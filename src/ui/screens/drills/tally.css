@@ -1,0 +1,45 @@
+/* «أكثر أخطائك» أعلى «مبارياتي»: بشكل صفوفها */
+.tally {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px var(--page-x) 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-m);
+}
+
+.tally h2 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.tally small {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.tally-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tally-row p {
+  min-width: 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.tally-row small {
+  display: block;
+}
+
+.tally-note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}

@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { newDrillsOf } from '../../coach/drills/collect';
+import { newDrillsText } from '../../coach/drills/words';
 import { COACHES, TRAINING_COACH } from '../../coach/coaches';
 import { moveCountText, outcomeText } from '../../coach/outcome';
 import { pointsChangeText, unsettledText } from '../../coach/rating';
@@ -12,6 +14,7 @@ import { AnalysisStatus } from '../components/AnalysisStatus';
 import { GameBoard } from '../components/GameBoard';
 import { useFinishedGame } from '../finished';
 import { useSavedData } from '../data';
+import { useDrillShelf } from '../drills';
 import { useMatchStore } from '../play/MatchProvider';
 import { navigate } from '../router';
 import { useAppState } from '../state';
@@ -40,6 +43,8 @@ function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
   const waitingGame = game.mode === 'rated' ? null : unfinished[game.mode];
   const step = rating.steps.get(game.id);
   const { state, review, retry } = useGameAnalysis(game);
+  const shelf = useDrillShelf();
+  const isCounted = review !== null && shelf.games.some(({ id }) => id === game.id);
   const { moves, playerColor, outcome } = game;
   const coach = COACHES[game.coachId];
   const position = useMemo(() => new Game(moves).position, [moves]);
@@ -81,6 +86,7 @@ function FinishedGame({ game, onExit, reviewPath }: FinishedGameProps) {
       }
       reviewPath={reviewPath}
       onExit={onExit}
+      drills={isCounted ? newDrillsText(newDrillsOf(shelf.drills, game.id)) : null}
       unfinished={
         waitingGame
           ? { note: unfinishedNote(waitingGame), onContinue: () => navigate(MODES[game.mode].path) }

@@ -169,8 +169,8 @@
   display: none;
 }
 
-/* آيفون داخل Safari بأشرطته (حوالي 664): الفراغات والدوائر أصغر، والنصوص كما هي */
-@media (max-width: 999.98px) and (max-height: 700px) {
+/* آيفون داخل Safari بأشرطته (من 664 إلى 812): الفراغات والدوائر أصغر، والنصوص كما هي */
+@media (max-width: 999.98px) and (max-height: 820px) {
   .result {
     --page-top: calc(8 * var(--u));
     gap: calc(6 * var(--u));
@@ -225,6 +225,7 @@
       'board header' auto
       'board table' auto
       'lesson table' auto
+      'drills table' auto
       'warning table' auto
       'actions table' 1fr / minmax(0, 6fr) minmax(0, 7fr);
     gap: calc(18 * var(--u)) calc(40 * var(--u));

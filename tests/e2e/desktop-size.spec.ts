@@ -111,14 +111,16 @@ for (const screen of WITH_BOARD) {
       test.use({ viewport, storageState: stateOf(screen) });
       test('واللوحة يسارها، بلا تمرير', async ({ page }) => {
         await openCase(page, screen);
+        // سطر التمارين يصل بعد الجدول بلحظة، والقياس معه
+        if (/^04/.test(screen.name)) await expect(page.locator('.result-drills')).toBeVisible();
         const wrong = await page.evaluate(() => {
           const board = document.querySelector('.board')?.getBoundingClientRect();
           if (!board) return ['لا توجد رقعة'];
           return [...document.querySelectorAll('.fit-body > *, .page.result > *')]
             .filter((part) => !part.matches('.board, .result-board, .fit-body > header'))
             .map((part) => ({ part, box: part.getBoundingClientRect() }))
-            // في النهاية الدرس والأزرار تحت الرقعة نفسها
-            .filter(({ part, box }) => box.width > 0 && !part.matches('.result-lesson, .result-actions, .save-warning'))
+            // في النهاية الدرس والتمارين والأزرار تحت الرقعة نفسها
+            .filter(({ part, box }) => box.width > 0 && !part.matches('.result-lesson, .result-drills, .result-actions, .save-warning'))
             .filter(({ box }) => box.right > board.left + 1)
             .map(({ part }) => part.className);
         });
