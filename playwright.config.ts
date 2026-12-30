@@ -39,7 +39,7 @@ const EVERYWHERE = [
 ];
 
 /** تدفقات لا يغيّرها المقاس: مقاس لكل متصفح يكفي */
-const FLOWS = ['reopen.spec.ts'];
+const FLOWS = ['reopen.spec.ts', 'pending-end.spec.ts'];
 
 export default defineConfig({
   testDir: 'tests/e2e',

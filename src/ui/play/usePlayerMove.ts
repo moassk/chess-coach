@@ -37,8 +37,8 @@ export function usePlayerMove(
   confirmFirst: boolean,
 ): PlayerMove {
   const { position, outcome } = view;
-  const [selected, setSelected] = useState<string | null>(null);
-  const [pending, setPending] = useState<PendingMove | null>(null);
+  const [chosen, setSelected] = useState<string | null>(null);
+  const [waiting, setPending] = useState<PendingMove | null>(null);
   // نقلة ظهرت مكانها من قبل (سحب أو تأكيد أو رجوع)، فلا تنزلق مرة ثانية
   const [settledPly, setSettledPly] = useState(position.sans.length);
   const [seenPly, setSeenPly] = useState(position.sans.length);
@@ -49,6 +49,12 @@ export function usePlayerMove(
   }
 
   const myTurn = !outcome && position.turn === match.playerColor;
+  // انتهت المباراة وأنت تختار (استسلام، أو قطعة الترقية مفتوحة): ما لم يُلعب يُلغى، والرقعة للموقف القانوني
+  const [selected, pending] = myTurn ? [chosen, waiting] : [null, null];
+  if (!myTurn && (chosen !== null || waiting !== null)) {
+    setSelected(null);
+    setPending(null);
+  }
   const movesFrom = (square: string) => position.legal.filter((move) => move.from === square);
   const canGrab = (square: string) => myTurn && movesFrom(square).length > 0;
 
