@@ -6,6 +6,8 @@ import { Game, type Position } from '../../../engine/game';
 import type { PositionLines } from '../../../engine/stockfish/lines';
 import type { BoardArrow } from '../../board/Board';
 import { usePlayerMove, type PlayerMove } from '../../play/usePlayerMove';
+import { chanceFor } from './talkBoard';
+import { useInstead } from './useInstead';
 
 type Probe = (fen: string) => Promise<PositionLines | null>;
 
@@ -24,6 +26,8 @@ export interface TrialState {
   /** فرصتك قبل التجربة والآن. null: لم تُحسب */
   before: number | null;
   now: number | null;
+  /** بدأت بنقلة بدل نقلة المباراة: فرصتك بعد التي لُعبت فعلًا. null: ليست كذلك */
+  played: number | null;
   says: Say[];
   /** أقوى رد في الموقف الحالي. null: لم يُحسب، أو انتهت المباراة */
   reply: string | null;
@@ -45,9 +49,15 @@ export interface TrialControls {
 
 /**
  * وضع التجربة: نقلات للطرفين من الموقف المعروض. كله في الذاكرة: لا سجل ولا تحليل محفوظ ولا أجوبة.
- * shown نقلات الموقف المعروض من أول المباراة. لكل تغيير رقم طلب، وجواب أي رقم غير الأخير يُهمل.
+ * shown نقلات الموقف المعروض من أول المباراة. isPlayed: آخرها نقلة المباراة المعروضة في «لعبت»، فقطعة لمن
+ * لعبها تبدأ من الموقف قبلها، مكانها. لكل تغيير رقم طلب، وجواب أي رقم غير الأخير يُهمل.
  */
-export function useTrial(game: TalkGame, shown: readonly string[], probe: Probe): TrialControls {
+export function useTrial(
+  game: TalkGame,
+  shown: readonly string[],
+  isPlayed: boolean,
+  probe: Probe,
+): TrialControls {
   const [trial, setTrial] = useState<Trial | null>(null);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const latest = useRef(0);
@@ -118,20 +128,27 @@ export function useTrial(game: TalkGame, shown: readonly string[], probe: Probe)
     return () => window.removeEventListener('keydown', hold, true);
   }, [isOn]);
 
+  // نقلة المباراة التي بدأت بدالها، برقمها من صفر
+  const [replaced, setReplaced] = useState<number | null>(null);
   const start: Trial = trial ?? { base: shown, tried: [] };
   const play = (uci: string) => {
     if (position.outcome || !position.legal.some((one) => one.uci === uci)) return;
+    if (!trial) setReplaced(null);
     compute({ ...start, tried: [...start.tried, uci] });
   };
   // الدور لمن في الموقف، لك أو له، وبلا تأكيد: لا شيء يضيع هنا
-  const move = usePlayerMove(
+  const next = usePlayerMove(
     { playerColor: position.turn, preview: (from, to) => engine.preview(from, to), play },
     { position, outcome: position.outcome },
     false,
   );
 
   // موقف معروض غيره: القطعة المختارة كانت من الذي قبله
-  useEffect(() => move.reset(), [shown.join()]);
+  useEffect(() => next.reset(), [shown.join()]);
+  const move = useInstead(!trial && isPlayed ? shown : null, position, next, (uci) => {
+    setReplaced(shown.length - 1);
+    compute({ base: shown.slice(0, -1), tried: [uci] });
+  });
 
   const state = useMemo((): TrialState | null => {
     if (!trial) return null;
@@ -148,17 +165,21 @@ export function useTrial(game: TalkGame, shown: readonly string[], probe: Probe)
       isBusy,
       before: chanceIn(game, base, linesAt(trial.base.length)),
       now: isBusy ? null : chanceIn(game, position, lines),
+      played: replaced === null ? null : chanceFor(game, replaced, 'played'),
       says: isBusy ? [{ text: 'لحظة، أشوفها.', focus: [] }] : trialTalk(game, trial, linesAt),
       reply,
       arrows: reply ? [{ from, to, kind }] : [],
       linesAt,
     };
-  }, [trial, answer, position]);
+  }, [trial, answer, position, replaced]);
 
   return {
     state,
     move,
-    open: (base) => compute({ base, tried: [] }),
+    open: (base) => {
+      setReplaced(null);
+      compute({ base, tried: [] });
+    },
     playReply: () => {
       if (state?.reply) play(state.reply);
     },

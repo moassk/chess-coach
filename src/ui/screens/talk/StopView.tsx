@@ -73,7 +73,7 @@ export function StopView(props: StopViewProps) {
     if (side === 'played') return [...real, ...walked];
     return [...real.slice(0, -1), ...(walked.length > 0 ? walked : [bestUci])];
   }, [game, stop, side, steps, show.at]);
-  const trial = useTrial(game, shown, probe);
+  const trial = useTrial(game, shown, side === 'played' && show.at === null, probe);
   const tested = trial.state;
 
   const says = useMemo((): Say[] => {

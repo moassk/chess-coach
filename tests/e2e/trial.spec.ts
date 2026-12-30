@@ -88,8 +88,8 @@ for (const side of Object.values(SIDES)) {
       const before = await readEverything(page);
       const analyzed = (await analyzedPositions(page)).length;
       const opening = await askedSoFar(page);
-      // قطعة ليس دورها، ونقلة غير قانونية: لا شيء
-      await page.locator(`[data-square="${tried[1].slice(0, 2)}"]`).click();
+      // مربع فاضي، ونقلة غير قانونية: لا شيء
+      await page.locator(`[data-square="${flipped ? 'h5' : 'a3'}"]`).click();
       await expect(page.locator('.square--selected')).toHaveCount(0);
       await tapMove(page, `${tried[0].slice(0, 2)}${flipped ? 'h5' : 'a3'}`);
       await expect(trialFrame(page)).toHaveCount(0);

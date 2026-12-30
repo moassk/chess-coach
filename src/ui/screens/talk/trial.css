@@ -13,6 +13,22 @@
   grid-template-columns: 1fr;
 }
 
+.talk-tools.trial-tools--instead {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: calc(12 * var(--u));
+}
+
+.trial-played {
+  font-size: calc(15 * var(--u));
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.trial-played strong {
+  color: var(--text);
+}
+
 .review-wait-trial {
   margin-top: calc(12 * var(--u));
   text-align: center;

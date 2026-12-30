@@ -21,10 +21,15 @@ export function trialBoard({ move }: TrialControls, state: TrialState, focus: re
   };
 }
 
-/** «العب رده» مكان المبدّل. وفي دورك أنت يلعب أقوى نقلة لك. */
+/** «العب رده» مكان المبدّل. وفي دورك أنت يلعب أقوى نقلة لك. وجنبه فرصتك بعد نقلة المباراة إذا جرّبت بدالها. */
 export function TrialTools({ trial, state, player }: { trial: TrialControls; state: TrialState; player: Color }) {
   return (
-    <div className="talk-tools trial-tools">
+    <div className={`talk-tools trial-tools ${state.played === null ? '' : 'trial-tools--instead'}`}>
+      {state.played !== null && (
+        <p className="trial-played">
+          في المباراة صارت <strong dir="ltr">{Math.round(state.played)}%</strong>
+        </p>
+      )}
       <Button className="trial-reply" disabled={!state.reply} onClick={trial.playReply}>
         {state.position.turn === player ? 'العب أقوى نقلة لي' : 'العب رده'}
       </Button>
