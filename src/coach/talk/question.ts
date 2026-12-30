@@ -14,7 +14,7 @@ import { say, type Say, type TalkGame } from './game';
 import { findingAt, mateBefore, moveAt, threatOfReply, threatsBefore } from './moveTalk';
 import { benefitPhrase, missedHint, rotate, strongestText, VOICES } from './words';
 
-/** جوابك على «وش كان في بالك؟». skip: تخطّيت السؤال. */
+/** جوابك على «وش كان في بالك؟». skip: تخطّيت السؤال هذه الزيارة، ولا يُحفظ. */
 export type Intent = 'protect' | 'attack' | 'missed-threat' | 'unsure' | 'skip';
 export const INTENTS: readonly Intent[] = ['protect', 'attack', 'missed-threat', 'unsure', 'skip'];
 
@@ -33,6 +33,10 @@ export interface ReviewAnswer {
   n: number;
   intent: Intent;
 }
+
+/** الأجوبة الفعلية. «تخطّى» المحفوظ من نسخ سابقة ليس جوابًا، فيُسأل عنه من جديد. */
+export const realAnswers = (answers: readonly ReviewAnswer[] | undefined): ReviewAnswer[] =>
+  (answers ?? []).filter(({ intent }) => intent !== 'skip');
 
 /** القطعة التي حمتها النقلة فعلًا: أنقذتها، أو صار لها حامٍ جديد. */
 export function protectedBy(before: Scene, after: Scene, uci: string): Say | null {

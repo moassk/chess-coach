@@ -2,7 +2,7 @@ import { COACHES, type CoachId } from '../coach/coaches';
 import { STRENGTH } from '../coach/strength';
 import type { Question, TrainingLog } from '../coach/trainer';
 import type { Stop } from '../coach/stops';
-import { INTENTS, type Intent, type ReviewAnswer } from '../coach/talk/question';
+import { INTENTS, realAnswers, type Intent, type ReviewAnswer } from '../coach/talk/question';
 import { Game, otherColor, type EndReason, type Outcome } from '../engine/game';
 import {
   DEFAULT_CHOICES,
@@ -278,8 +278,8 @@ export function continuesTest(fromFile: PlacementRecord, existing: PlacementReco
 /** المباراة الموجودة ومعها أجوبة الملف الناقصة عنها. null إذا لا جديد، أو ليست المباراة نفسها. */
 export function withAnswers(existing: GameRecord, fromFile: GameRecord): GameRecord | null {
   if (existing.moves.join() !== fromFile.moves.join()) return null;
-  const mine = existing.answers ?? [];
-  const missing = (fromFile.answers ?? []).filter(({ n }) => !mine.some((one) => one.n === n));
+  const mine = realAnswers(existing.answers);
+  const missing = realAnswers(fromFile.answers).filter(({ n }) => !mine.some((one) => one.n === n));
   if (missing.length === 0) return null;
   return { ...existing, answers: [...mine, ...missing].sort((a, b) => a.n - b.n) };
 }

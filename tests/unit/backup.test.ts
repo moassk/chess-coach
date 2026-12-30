@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gameCountText } from '../../src/coach/countText';
-import { BackupError, backupName, readBackup, writeBackup } from '../../src/data/backup';
+import { BackupError, backupName, readBackup, withAnswers, writeBackup } from '../../src/data/backup';
 import { LocalData } from '../../src/data/localData';
 import { DEFAULT_CHOICES, type GameRecord, type PlacementRecord } from '../../src/data/records';
 import { DRAWN, LOST, manyGames, UNFINISHED, WON } from '../games';
@@ -232,6 +232,16 @@ describe('الاسترجاع', () => {
     // نفس المعرّف بنقلات مختلفة: يبقى الموجود
     const other = { ...UNFINISHED, moves: DRAWN.moves, outcome: DRAWN.outcome };
     expect(behind.restore({ games: [other], placements: [], choices })).toEqual({ added: 0, kept: 1 });
+  });
+
+  it('«تخطّى» محفوظ من نسخة سابقة ليس جوابًا: جواب الملف يحل محله، ولا يحل هو محل شيء', () => {
+    const skipped: GameRecord = { ...WON, answers: [{ n: 20, intent: 'skip' }] };
+    const answered: GameRecord = { ...WON, answers: [{ n: 20, intent: 'attack' }] };
+    expect(withAnswers(skipped, answered)?.answers).toEqual([{ n: 20, intent: 'attack' }]);
+    expect(withAnswers(answered, skipped)).toBeNull();
+    expect(withAnswers({ ...WON }, skipped)).toBeNull();
+    // والملف القديم ما زال يُقرأ
+    expect(readBackup(fileOf([skipped])).games).toHaveLength(1);
   });
 
   it('أجوبة المراجعة من الملف تنضاف للمباراة نفسها، والموجود منها يبقى', async () => {

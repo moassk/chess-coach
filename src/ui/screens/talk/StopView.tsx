@@ -9,6 +9,7 @@ import {
   askAbout,
   INTENT_TEXT,
   INTENTS,
+  realAnswers,
   reply,
   type Intent,
 } from '../../../coach/talk/question';
@@ -35,6 +36,8 @@ interface StopViewProps extends TalkViewProps {
   variant: number;
   /** لحظة فيها خطأ لك: يسأل قبل أن يكشف */
   asks: boolean;
+  /** «تخطّى»: لا يسأل عنها ثانية في هذه الزيارة */
+  onSkip: () => void;
   moves: Moves;
   /** الرسم وشريط اللحظات والجدول */
   map: ReactNode;
@@ -50,8 +53,8 @@ type Phase = 'ask' | 'reply' | 'try' | 'explain';
 
 /** مكان واحد في المراجعة. الرقعة والأسهم والكلام من حالة واحدة، فلا يبقى كلام نقلة فوق رقعة ثانية. */
 export function StopView(props: StopViewProps) {
-  const { game, record, stop, variant, asks, moves, onAnswer, onDone, probe, map, headerSlot } = props;
-  const answers = record.answers ?? [];
+  const { game, record, stop, variant, asks, moves, onAnswer, onSkip, onDone, probe, map, headerSlot } = props;
+  const answers = realAnswers(record.answers);
   const move = typeof stop === 'number' ? moveAt(game, stop) : null;
   const known = move && answers.find(({ n }) => n === move.n);
   const [phase, setPhase] = useState<Phase>(asks && !known ? 'ask' : 'explain');
@@ -92,9 +95,10 @@ export function StopView(props: StopViewProps) {
     setSide(next);
   };
   const answer = (chosen: Intent) => {
-    if (move) onAnswer({ n: move.n, intent: chosen });
     setIntent(chosen);
     setPhase(chosen === 'skip' ? 'explain' : 'reply');
+    if (chosen === 'skip') onSkip();
+    else if (move) onAnswer({ n: move.n, intent: chosen });
   };
 
   if (phase === 'try' && typeof stop === 'number') {

@@ -337,7 +337,10 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
       await next(page).click();
     }
 
-    const answers = intents.map((intent, i) => ({ n: moveAt(talk, plies[i] ?? 0).n, intent }));
+    // «تخطّى» ليس جوابًا، فلا يُحفظ
+    const answers = intents
+      .map((intent, i) => ({ n: moveAt(talk, plies[i] ?? 0).n, intent }))
+      .filter(({ intent }) => intent !== 'skip');
     await expect(title(page)).toHaveText('الختام');
     await expectSays(page, closingTalk(talk, answers));
     await page.screenshot({ path: `screenshots/${info.project.name}/talk-end.png` });
@@ -355,6 +358,38 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
     await button(page, 'خلصنا').click();
     await expect(page.getByRole('heading', { name: 'خسرت بالاستسلام' })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test('«تخطّى» لهذه الزيارة وحدها: لا يُحفظ، ويسأل في الزيارة الثانية', async ({ page }) => {
+    const [first = 0] = momentPlies(USER_A);
+    await openScreen(page, `/review?view=key&at=${first + 1}`);
+    const before = await readDatabase(page);
+    await button(page, INTENT_TEXT.skip).click();
+    await expect(page.locator('.talk-answers')).toHaveCount(0);
+    // يروح ويرجع في الزيارة نفسها: ما يعيد السؤال
+    await next(page).click();
+    await expect(page.locator('.talk-answers')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(new RegExp(`at=${first + 1}$`));
+    await expectSide(page, USER_A, first, 'played');
+    await expect(page.locator('.talk-answers')).toHaveCount(0);
+    expect(await readDatabase(page)).toEqual(before);
+
+    await openScreen(page, `/review?view=key&at=${first + 1}`);
+    await expect(page.locator('.talk-answers')).toBeVisible();
+  });
+
+  test.describe('«تخطّى» محفوظ من نسخة سابقة', () => {
+    const plies = momentPlies(USER_A);
+    const n = moveAt(talkOf(USER_A), plies[0] ?? 0).n;
+    const old: GameRecord = { ...USER_A, answers: [{ n, intent: 'skip' }] };
+    test.use({ storageState: savedState({ welcomed: true }, [old], analysesOf([old])) });
+    test('كأنه لم يُجب: يسأل، والجواب يحل محله', async ({ page }) => {
+      await openScreen(page, `/review?view=key&at=${(plies[0] ?? 0) + 1}`);
+      await expect(page.locator('.talk-answers')).toBeVisible();
+      await button(page, INTENT_TEXT.attack).click();
+      await expect.poll(async () => (await readDatabase(page))[0]?.answers).toEqual([{ n, intent: 'attack' }]);
+    });
   });
 
   test('بعد الجواب «الأفضل» أو «ورّني» يكشف الشرح', async ({ page }) => {

@@ -36,6 +36,8 @@ export function TalkView(props: TalkViewProps) {
   const { review } = game;
   const talk = useTalk(game);
   const { view, stop, stops, index } = talk;
+  // «تخطّى» لهذه الزيارة وحدها
+  const [skipped, setSkipped] = useState<readonly number[]>([]);
   const views: [ReviewView, string][] = [
     ['key', momentsText(review.moments.length)],
     ['all', `كل النقلات ${Math.ceil(review.moves.length / 2)}`],
@@ -123,7 +125,8 @@ export function TalkView(props: TalkViewProps) {
         {...props}
         stop={stop}
         variant={typeof stop === 'number' && view === 'all' ? moveAt(game, stop).n : index}
-        asks={view === 'key' && typeof stop === 'number' && talk.isMistakeOfMine(stop)}
+        asks={view === 'key' && typeof stop === 'number' && talk.isMistakeOfMine(stop) && !skipped.includes(stop)}
+        onSkip={() => typeof stop === 'number' && setSkipped([...skipped, stop])}
         moves={moves}
         map={map}
         headerSlot={headerSlot}
