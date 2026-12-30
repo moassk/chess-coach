@@ -13,6 +13,7 @@ export default defineConfig({
         'tools/placement/measureLevel.ts',
         'tools/placement/measureSkills.ts',
         'tools/drills/analyzeGames.ts',
+        'tools/drills/measure.ts',
       ],
     },
     outDir: 'node_modules/.strength',

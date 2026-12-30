@@ -1,5 +1,6 @@
 import { classifyGame } from '../coach/classify';
 import { reviewGame } from '../coach/gameReview';
+import { gameMistakes, MISTAKES_VERSION, type GameMistake } from '../coach/drills/mistakes';
 import { gameSkills, type GameSkills } from '../coach/skills';
 import { summarizeSide } from '../coach/summary';
 import { passNeededAfter, type Passes } from '../coach/talk/game';
@@ -128,6 +129,26 @@ export class Analyses {
     const skills = gameSkills(reviewGame(game.moves, saved.lines, game.playerColor).mine);
     await this.#extend(game.id, { skills });
     return skills;
+  }
+
+  /** غلطاتك في مباراة محللة. undefined: لم تُحلل بعد. تُحسب مرة وتُحفظ مع التحليل، حتى يتغير الحكم. */
+  async mistakes(game: Reviewed): Promise<readonly GameMistake[] | undefined> {
+    const saved = await this.#database.readAnalysis(game.id).catch(() => null);
+    if (belongsTo(saved, game) && saved.mistakes?.version === MISTAKES_VERSION) return saved.mistakes.list;
+    // انتهى الآن: قد يسبق حفظه
+    const lines = await this.saved(game);
+    if (!lines) return undefined;
+    const list = gameMistakes(game.moves, lines, game.playerColor);
+    await this.#extend(game.id, { mistakes: { version: MISTAKES_VERSION, list } });
+    return list;
+  }
+
+  /** تحليل محفوظ لمباراة. undefined: لم تُحلل. */
+  async saved(game: Finished): Promise<readonly PositionLines[] | undefined> {
+    const known = this.state(game.id);
+    if (known.status === 'ready') return known.lines;
+    const saved = await this.#database.readAnalysis(game.id).catch(() => null);
+    return belongsTo(saved, game) ? saved.lines : undefined;
   }
 
   /** شاشة تعرض مباراة منتهية: تقرأ المحفوظ، وإذا لا يوجد تحلله. */

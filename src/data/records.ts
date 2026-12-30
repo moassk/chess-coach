@@ -1,5 +1,6 @@
 import type { CoachId } from '../coach/coaches';
 import type { Chattiness } from '../coach/comment';
+import type { GameMistake } from '../coach/drills/mistakes';
 import type { GameSkills } from '../coach/skills';
 import type { Passes } from '../coach/talk/game';
 import type { ReviewAnswer } from '../coach/talk/question';
@@ -86,6 +87,8 @@ export interface AnalysisRecord {
   accuracy?: number | null;
   /** ما قالته المباراة عن مهاراتك، للرئيسية */
   skills?: GameSkills;
+  /** غلطاتك فيها، للتمارين و«أكثر أخطائك». version: MISTAKES_VERSION وقت حسابها، وإذا تغيّر تُحسب من جديد */
+  mistakes?: { version: number; list: readonly GameMistake[] };
 }
 
 export interface Settings {
