@@ -38,6 +38,9 @@ const EVERYWHERE = [
   'facts.spec.ts',
 ];
 
+/** تدفقات لا يغيّرها المقاس: مقاس لكل متصفح يكفي */
+const FLOWS = ['reopen.spec.ts'];
+
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
@@ -62,10 +65,10 @@ export default defineConfig({
       testMatch: [...EVERYWHERE, 'fit.spec.ts', 'dev.spec.ts'],
       use: iphone(390, 844),
     },
-    { name: 'iphone-664', testMatch: [...EVERYWHERE, 'fit.spec.ts'], use: iphone(390, 664) },
+    { name: 'iphone-664', testMatch: [...EVERYWHERE, ...FLOWS, 'fit.spec.ts'], use: iphone(390, 664) },
     // من الشاشة الرئيسية: حواف WebKit هنا صفر، فالاختبار يحط 59 فوق و34 تحت بنفسه
     { name: 'iphone-standalone', testMatch: ['standalone.spec.ts'], use: iphone(393, 852) },
-    { name: 'desktop-1280', testMatch: [...EVERYWHERE, 'dev.spec.ts'], use: desktop(1280, 800) },
+    { name: 'desktop-1280', testMatch: [...EVERYWHERE, ...FLOWS, 'dev.spec.ts'], use: desktop(1280, 800) },
     { name: 'desktop-1920', testMatch: EVERYWHERE, use: desktop(1920, 1080) },
     // المقاسات داخل الملف: نوافذ الكمبيوتر المعتادة، ومنها القصيرة
     {

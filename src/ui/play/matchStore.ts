@@ -55,13 +55,20 @@ export class MatchStore {
     this.#onChange = onChange;
   }
 
-  /** يكمل مباراة هذا الوضع المفتوحة، أو المحفوظة الناقصة، أو يبدأ وحدة. */
+  /** يكمل مباراة هذا الوضع المفتوحة، أو المحفوظة الناقصة، أو يبدأ وحدة. المنتهية لا تُفتح من جديد. */
   open(options: NewMatch): void {
-    if (this.#current?.mode === options.mode) return;
+    if (this.#current?.mode === options.mode && this.#isOngoing(this.#current)) return;
     this.leave();
     const unfinished = this.#data.snapshot.unfinished[options.mode];
     if (unfinished) this.#start(unfinished);
     else this.startNew(options);
+  }
+
+  /** المفتوحة لم تنتهِ هنا، ولا أنهتها أو أكملتها نسخة احتياطية رجعت وهي مفتوحة. */
+  #isOngoing({ id, match }: MatchSession): boolean {
+    const saved = this.#data.snapshot.games.find((game) => game.id === id);
+    if (match.view.outcome || saved?.outcome) return false;
+    return !saved || saved.moves.length <= match.view.moves.length;
   }
 
   /** مصنفة ناقصة تُكمل أولًا، فلا يهرب أحد من خسارة بمباراة جديدة. */
