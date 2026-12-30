@@ -33,6 +33,11 @@ export interface FakeOpponent {
   probes?: Record<string, PositionLines>;
   /** كم يتأخر جوابه عن موقف بـ FEN، بالمللي ثانية */
   probeDelays?: Record<string, number>;
+  /** جوابه لموقف بحساب أعمق من المعتاد، وكم يتأخر كل واحد. بدونه مثل probes */
+  deeper?: Record<string, PositionLines>;
+  deeperDelay?: number;
+  /** كم يأخذ كل موقف من مباراة، بالمللي ثانية */
+  analysisDelay?: number;
   /** كم مرة يفشل محرك التحليل قبل أن يجاوب */
   analysisFailures?: number;
 }
@@ -47,7 +52,8 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
     const analyzed: number[] = [];
     let analysisFailures = plan.analysisFailures ?? 0;
     const probed: string[] = [];
-    Object.assign(window, { maiaRequests: requests, analyzed, probed });
+    const deepened: string[] = [];
+    Object.assign(window, { maiaRequests: requests, analyzed, probed, deepened });
     class FakeStockfish {
       onmessage: ((event: { data: StockfishReply }) => void) | null = null;
       postMessage(message: StockfishRequest) {
@@ -55,8 +61,10 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
         if (message.type === 'load') send({ type: 'ready', fromCache: true });
         if (message.type === 'probe') {
           probed.push(message.fen);
-          const lines = plan.probes?.[message.fen] ?? [];
-          send({ type: 'result', id: message.id, lines }, plan.probeDelays?.[message.fen]);
+          const isDeeper = (message.limit?.depth ?? 0) > 12 && message.limit?.lines === 1;
+          const lines = (isDeeper && plan.deeper?.[message.fen]) || (plan.probes?.[message.fen] ?? []);
+          if (isDeeper) deepened.push(message.fen);
+          send({ type: 'result', id: message.id, lines }, isDeeper ? plan.deeperDelay : plan.probeDelays?.[message.fen]);
         }
         if (message.type !== 'analyze') return;
         analyzed.push(message.moves.length);
@@ -69,7 +77,7 @@ export async function setOpponent(page: Page, opponent: FakeOpponent): Promise<v
         const lines = plan.positions
           ? (plan.positions[moves.join(' ')] ?? [])
           : plan.analysis?.[moves.length];
-        if (lines) send({ type: 'result', id: message.id, lines });
+        if (lines) send({ type: 'result', id: message.id, lines }, plan.analysisDelay);
       }
       terminate() {
         this.onmessage = null;
@@ -122,6 +130,10 @@ export const analyzedPositions = (page: Page) =>
 /** المواقف التي سُئل عنها محرك التحليل خارج المباراة، بترتيبها. */
 export const probedPositions = (page: Page) =>
   page.evaluate(() => (window as unknown as { probed: string[] }).probed);
+
+/** المواقف التي طُلب لها حساب أعمق. */
+export const deepenedPositions = (page: Page) =>
+  page.evaluate(() => (window as unknown as { deepened: string[] }).deepened);
 
 /** قد يكون حُفظ قبل إضافة إعداد جديد */
 type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Settings> };

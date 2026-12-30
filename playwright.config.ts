@@ -38,6 +38,7 @@ const EVERYWHERE = [
   'unfinished.spec.ts',
   'drills.spec.ts',
   'drills-home.spec.ts',
+  'backlog.spec.ts',
   'facts.spec.ts',
 ];
 

@@ -165,6 +165,37 @@ export class Analyses {
     this.finish(game);
   }
 
+  /**
+   * يحلل مباراة منتهية إلى آخرها. false: تعطل المحرك. isOn: ما زال مطلوبًا، ويُسأل قبل أن يلمس المحرك، لأن مباراة
+   * قد تبدأ أثناء القراءة. إذا أُوقف بـ pause يرجع أيضًا.
+   */
+  async complete(game: Finished, isOn: () => boolean): Promise<boolean> {
+    if ((await this.saved(game)) !== undefined) return true;
+    if (!isOn()) return false;
+    const hasFailed = this.state(game.id).status === 'failed';
+    this.finish(game);
+    if (hasFailed) this.#analyzer.retry();
+    return new Promise((resolve) => {
+      const check = () => {
+        const { status } = this.state(game.id);
+        const isEnded = status === 'ready' || status === 'failed';
+        if (isOn() && !isEnded) return;
+        this.#listeners.delete(check);
+        resolve(status === 'ready');
+      };
+      this.#listeners.add(check);
+      check();
+    });
+  }
+
+  /** يوقف تحليل مباراة منتهية في نصها. ما حُلل منها يبقى، ويكمل إذا طُلبت ثانية. */
+  pause(id: string): void {
+    if (this.state(id).status === 'ready') return;
+    this.#finished.delete(id);
+    this.#analyzer.leave(id);
+    for (const listener of this.#listeners) listener();
+  }
+
   /** «حاول مرة ثانية» بعد الفشل. */
   retry(game: Finished): void {
     this.finish(game);

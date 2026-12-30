@@ -4,7 +4,7 @@ import type { PositionLines } from '../../engine/stockfish/lines';
 import { abuSalehSays } from '../abuSaleh';
 import type { CoachId } from '../coaches';
 import { classifyGame } from '../classify';
-import { countText } from '../countText';
+import { countText, gameCountText } from '../countText';
 import { factsOf } from '../facts';
 import type { MistakeReason } from '../findings';
 import type { ReasonKind } from '../explain';
@@ -133,6 +133,11 @@ export function sessionSummary(clean: number, total: number): string {
 /** «5 تمارين جاهزة»، لزر الرئيسية. */
 export const readyText = (count: number): string =>
   countText(count, { one: 'تمرين جاهز', two: 'تمرينين جاهزين', few: 'تمارين جاهزة', many: 'تمرين جاهز' });
+
+/** «عندك 3 مباريات ما تحللت». */
+export const waitingText = (count: number): string => `عندك ${gameCountText(count)} ما تحللت`;
+export const analyzingText = (at: number, total: number): string => `أحلل مبارياتك: ${at} من ${total}`;
+export const ANALYSIS_STOPPED = 'ما قدرت أكمّل التحليل. جرّب مرة ثانية';
 
 /** «صار عندك 3 تمارين جديدة من هذي المباراة». null: لا جديد. */
 export function newDrillsText(count: number): string | null {

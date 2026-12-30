@@ -3,7 +3,7 @@ import type { DrillRecord } from '../../src/coach/drills/schedule';
 import type { GameRecord, PlacementRecord } from '../../src/data/records';
 
 /** ما هو مكتوب فعلًا في القاعدة، بدون المرور على التطبيق. */
-const readStore = (page: Page, name: string): Promise<unknown[]> =>
+export const readStore = (page: Page, name: string): Promise<unknown[]> =>
   page.evaluate(async (store) => {
     const connection = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('chess-coach');

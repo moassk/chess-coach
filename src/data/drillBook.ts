@@ -10,11 +10,13 @@ export interface DrillShelf {
   drills: readonly Drill[];
   /** المباريات المحللة، الأقدم أولًا، وغلطاتها */
   games: readonly MistakesOfGame[];
+  /** منتهية ولا تحليل محفوظ لها، الأحدث أولًا: خرجت قبل أن يكتمل، أو رجعت من نسخة احتياطية */
+  waiting: readonly GameRecord[];
   /** مرّ على كل المباريات. قبله الأعداد ناقصة */
   isReady: boolean;
 }
 
-const EMPTY: DrillShelf = { drills: [], games: [], isReady: false };
+const EMPTY: DrillShelf = { drills: [], games: [], waiting: [], isReady: false };
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 /** بين مباراة ومباراة لم تُحسب غلطاتها من قبل، حتى لا تتجمد الشاشة. */
 const REST_MS = 30;
@@ -31,7 +33,7 @@ export class DrillBook {
   readonly #mistakes = new Map<string, readonly GameMistake[]>();
   #shelf = EMPTY;
   #watchers = 0;
-  #running = false;
+  #running: Promise<void> | null = null;
   #stale = true;
 
   constructor(data: LocalData, analyses: Analyses, today: () => Day = () => dayOf(new Date())) {
@@ -77,20 +79,25 @@ export class DrillBook {
     return () => void (this.#watchers -= 1);
   }
 
-  async #run(): Promise<void> {
-    if (this.#running) return;
-    this.#running = true;
-    try {
+  /** ينتظر أن يُجمع كل ما اكتمل تحليله. */
+  collected(): Promise<void> {
+    return this.#run();
+  }
+
+  #run(): Promise<void> {
+    this.#running ??= (async () => {
       while (this.#stale && this.#watchers > 0) await this.#read();
-    } finally {
-      this.#running = false;
-    }
+    })().finally(() => {
+      this.#running = null;
+    });
+    return this.#running;
   }
 
   async #read(): Promise<void> {
     this.#stale = false;
     const finished = this.#data.snapshot.games.filter(({ outcome }) => outcome !== null);
     const games: MistakesOfGame[] = [];
+    const waiting: GameRecord[] = [];
     for (const game of finished) {
       const mistakes = await this.#mistakesOf(game);
       if (this.#watchers === 0) {
@@ -99,8 +106,9 @@ export class DrillBook {
       }
       const { id, startedAt, playerColor } = game;
       if (mistakes) games.push({ id, startedAt, playerColor, mistakes });
+      else waiting.unshift(game);
     }
-    this.#shelf = { drills: collectDrills(games), games, isReady: true };
+    this.#shelf = { drills: collectDrills(games), games, waiting, isReady: true };
     this.#tidy(this.#shelf.drills);
     for (const listener of this.#listeners) listener();
   }

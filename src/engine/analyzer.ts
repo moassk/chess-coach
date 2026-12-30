@@ -103,8 +103,10 @@ export class GameAnalyzer {
     this.follow(id, moves);
   }
 
-  /** اللاعب ترك المباراة، فلا نصرف البطارية عليها. ما انتهى يبقى. */
-  leave(): void {
+  /** اللاعب ترك المباراة، أو هذه بعينها إذا كانت هي الجارية، فلا نصرف البطارية عليها. ما انتهى يبقى. */
+  leave(id = this.#current): void {
+    // غيرها بدأت: ليس لنا أن نوقفها
+    if (id !== this.#current) return;
     this.#current = null;
     this.#dropRequests();
     this.#engine?.stop();

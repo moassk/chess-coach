@@ -3,6 +3,7 @@ import type { Drill } from '../coach/drills/collect';
 import { afterAnswer, type Day } from '../coach/drills/schedule';
 import { pickSession, readyDrills } from '../coach/drills/session';
 import type { ReasonKind } from '../coach/explain';
+import { Backlog, type BacklogState } from '../data/backlog';
 import { DrillBook, type DrillShelf } from '../data/drillBook';
 import { useAnalyses } from './analyses';
 import { useLocalData, useSavedData } from './data';
@@ -23,6 +24,7 @@ export interface DrillSession {
 
 interface Drilling {
   book: DrillBook;
+  backlog: Backlog;
   session: DrillSession | null;
   setSession: (change: (session: DrillSession | null) => DrillSession | null) => void;
 }
@@ -34,8 +36,9 @@ export function DrillsProvider({ children }: { children: ReactNode }) {
   const data = useLocalData();
   const analyses = useAnalyses();
   const [book] = useState(() => new DrillBook(data, analyses));
+  const [backlog] = useState(() => new Backlog(analyses));
   const [session, setSession] = useState<DrillSession | null>(null);
-  const value = useMemo(() => ({ book, session, setSession }), [book, session]);
+  const value = useMemo(() => ({ book, backlog, session, setSession }), [book, backlog, session]);
   return <DrillContext value={value}>{children}</DrillContext>;
 }
 
@@ -53,6 +56,14 @@ export function useDrillShelf(): DrillShelf & { ready: readonly Drill[]; today: 
   useEffect(() => book.watch(), [book]);
   const ready = useMemo(() => readyDrills(shelf.drills, records, book.today), [shelf, records, book]);
   return { ...shelf, ready, today: book.today };
+}
+
+/** «حلّلها»: يحلل ما لم يُحلل ما دامت هذه الشاشة مفتوحة. progress فاضي: لا يعمل. */
+export function useBacklog(): { progress: BacklogState | null; start: () => void } {
+  const { book, backlog } = useDrilling();
+  const progress = useSyncExternalStore(backlog.subscribe, () => backlog.state);
+  useEffect(() => () => backlog.stop(), [backlog]);
+  return { progress, start: () => void backlog.start(book.shelf.waiting, () => book.collected()) };
 }
 
 /** الجلسة المفتوحة، أو جلسة جديدة لما تجهز التمارين. kind: من سبب واحد. */
