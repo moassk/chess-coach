@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { judgeAnswer } from '../../src/coach/drills/judge';
+import { DEEPER_LIMIT, isDoubtful, judgeAnswer, judgeDeeper } from '../../src/coach/drills/judge';
 import { DEFAULT_CHOICES, type GameRecord } from '../../src/data/records';
 import { Game } from '../../src/engine/game';
 import { readDatabase, readDrills } from '../e2e/database';
@@ -40,13 +40,24 @@ for (const [name, game] of [
         const options = new Game([], fen).position.legal.filter(({ uci }) => uci.length === 4 && !known.includes(uci));
         const uci = options[(i * 5) % options.length]?.uci ?? '';
         const after = await engine.probe(new Game([...game.moves.slice(0, ply), uci]).position.fen);
-        const verdict = judgeAnswer({ fen, uci, before: saved, after, played: [game.moves[ply] ?? ''] });
-        verdicts.add(verdict);
+        const answered = { fen, uci, before: saved, after, played: [game.moves[ply] ?? ''] };
+        const quick = judgeAnswer(answered);
+        // فرق قريب: الحكم الثاني، أو السريع إذا تجاوز ثانيتين على جهاز مشغول
+        const possible = new Set([quick]);
+        if (isDoubtful(answered)) {
+          const probe = (move: string) =>
+            engine.probe(new Game([...game.moves.slice(0, ply), move]).position.fen, DEEPER_LIMIT);
+          possible.add(judgeDeeper(answered, (await probe(saved[0]?.pv[0] ?? '')) ?? [], (await probe(uci)) ?? []));
+        }
         const tap = async (move: string) => {
           await page.locator(`[data-square="${move.slice(0, 2)}"]`).click();
           await page.locator(`[data-square="${move.slice(2, 4)}"]`).click();
         };
         await tap(uci);
+        await expect(page.locator('.arrow--his, .drill-source').first()).toBeVisible({ timeout: 15_000 });
+        const verdict = (await page.locator('.drill-source').count()) > 0 ? 'right' : 'wrong';
+        expect([...possible], `${fen} ${uci}`).toContain(verdict);
+        verdicts.add(verdict);
         if (verdict === 'wrong') {
           await expect(page.locator('.arrow--his')).toHaveCount(1, { timeout: 15_000 });
           await expect(board(page)).toHaveAttribute('data-fen', fen, { timeout: 10_000 });

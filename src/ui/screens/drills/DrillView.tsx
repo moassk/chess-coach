@@ -49,7 +49,7 @@ export function DrillView(props: DrillViewProps) {
     played,
     variant,
     confirmFirst: settings.confirmMove,
-    probe: (fen) => analyses.study(game, lines, fen),
+    probe: (fen, limit) => analyses.study(game, lines, fen, limit),
     settle,
     onEnd,
     ended,

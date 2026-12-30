@@ -5,7 +5,8 @@
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { judgeAnswer } from '../../src/coach/drills/judge';
+import { hasMateInOne } from '../../src/coach/classify';
+import { DEEPER_LIMIT, isDoubtful, judgeAnswer, judgeDeeper } from '../../src/coach/drills/judge';
 import { gameMistakes, type GameMistake } from '../../src/coach/drills/mistakes';
 import type { Side } from '../../src/coach/moves';
 import { winChance } from '../../src/coach/winChance';
@@ -70,21 +71,38 @@ async function check({ fen, uci, san, before, name, side, ply, kind }: Found): P
   };
   const answer = before[0]?.pv[0] ?? '';
   const verdicts: string[] = [];
+  const unfair = { before: 0, after: 0 };
+  const lenient = { before: 0, after: 0 };
+  const times: number[] = [];
   let wrong = 0;
   for (const { pv } of deep) {
     const move = pv[0] as string;
     const next = replay([move], fen)[0]?.fenAfter ?? '';
-    const said = judgeAnswer({ fen, uci: move, before, after: await app.probe(next), played: [uci] });
+    const answered = { fen, uci: move, before, after: await app.probe(next), played: [uci] };
+    const quick = judgeAnswer(answered);
+    let said = quick;
+    if (isDoubtful(answered)) {
+      const start = performance.now();
+      const afterBest = await app.probe(replay([answer], fen)[0]?.fenAfter ?? '', DEEPER_LIMIT);
+      said = judgeDeeper(answered, afterBest ?? [], (await app.probe(next, DEEPER_LIMIT)) ?? []);
+      times.push(Math.round(performance.now() - start));
+    }
     const loss = lossOf(move) ?? 0;
+    const isUnfair = (one: string) => one === 'wrong' && loss < 1 && move !== uci && !hasMateInOne(fen, before);
+    if (isUnfair(quick)) unfair.before += 1;
+    if (isUnfair(said)) unfair.after += 1;
+    if (quick === 'right' && loss >= 10) lenient.before += 1;
+    if (said === 'right' && loss >= 10) lenient.after += 1;
     // قريب من الحد ليس خلافًا
     if ((said === 'right' && loss >= 10) || (said === 'wrong' && loss < 1 && move !== uci)) wrong += 1;
-    verdicts.push(`${sanOf(fen, move)} ${loss.toFixed(0)}${said === 'right' ? '✓' : '✗'}`);
+    verdicts.push(`${sanOf(fen, move)} ${loss.toFixed(0)}${quick === 'right' ? '✓' : '✗'}${said === quick ? '' : said === 'right' ? '←✓' : '←✗'}`);
   }
   const answerLoss = lossOf(answer);
   const playedLoss = lossOf(uci);
   const isRight = answerLoss !== null && answerLoss < 5;
   const isClear = playedLoss === null || playedLoss >= 5;
   return [
+    `ظلم ${unfair.before}>${unfair.after} تساهل ${lenient.before}>${lenient.after} زمن ${times.join('+') || '-'}`,
     `${isRight ? 'صحيح' : 'خلاف'}|${isClear ? 'واضح' : 'غير واضح'}|${wrong}`,
     `${name}، ${side === 'w' ? 'أبيض' : 'أسود'}، ${Math.floor(ply / 2) + 1}`,
     `لعب ${san} (${playedLoss === null ? 'أبعد من 6' : playedLoss.toFixed(0)})، الجواب ${sanOf(fen, answer)} (${answerLoss?.toFixed(0) ?? 'أبعد من 6'})`,

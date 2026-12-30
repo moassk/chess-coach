@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Drill } from '../../../coach/drills/collect';
-import { judgeAnswer } from '../../../coach/drills/judge';
+import { DEEPER_LIMIT, DEEPER_WAIT_MS, isDoubtful, judgeAnswer, judgeDeeper } from '../../../coach/drills/judge';
 import {
   answerSay,
   askDrill,
@@ -16,7 +16,7 @@ import type { ShowStep } from '../../../coach/talk/showMe';
 import { uciSquares } from '../../../coach/moves';
 import type { GameRecord } from '../../../data/records';
 import { Game } from '../../../engine/game';
-import type { PositionLines } from '../../../engine/stockfish/lines';
+import type { PositionLines, SearchLimit } from '../../../engine/stockfish/lines';
 import type { BoardProps } from '../../board/Board';
 import { usePlayerMove, type PlayerMove } from '../../play/usePlayerMove';
 import { arrow } from '../talk/talkBoard';
@@ -27,6 +27,10 @@ export const PUNISH_MS = 2600;
 /** بعدها نحكم بما هو محفوظ. الموقف الواحد جزء من الثانية */
 const ENGINE_WAIT_MS = 6000;
 const MOST_TRIES = 2;
+
+/** جواب المحرك، أو null إذا تعطل أو تأخر عن هذا. */
+const within = <T,>(answer: Promise<T | null>, ms: number): Promise<T | null> =>
+  Promise.race([answer.catch(() => null), new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 
 type Phase = 'ask' | 'thinking' | 'punish' | 'right' | 'answer';
 
@@ -51,7 +55,7 @@ interface DrillInput {
   played: readonly string[];
   variant: number;
   confirmFirst: boolean;
-  probe: (fen: string) => Promise<PositionLines | null>;
+  probe: (fen: string, limit?: SearchLimit) => Promise<PositionLines | null>;
   settle: (clean: boolean) => void;
   onEnd: (end: DrillEnd) => void;
   /** انتهى في هذه الجلسة ورجعت له */
@@ -91,11 +95,20 @@ export function useDrill(input: DrillInput): DrillState {
     // نقلة المباراة نفسها ما بعدها محفوظ. ونهاية المباراة من الرقعة
     let then: PositionLines | null = move === inGame ? (lines[ply + 1] ?? null) : null;
     if (!then && !next.outcome) {
-      const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), ENGINE_WAIT_MS));
-      then = await Promise.race([probe(next.fen).catch(() => null), late]);
+      then = await within(probe(next.fen), ENGINE_WAIT_MS);
+    }
+    const answered = { fen: position.fen, uci: move, before: base.before, after: then, played };
+    let verdict = judgeAnswer(answered);
+    if (isDoubtful(answered)) {
+      const afterBest = new Game([...moves, best]).position.fen;
+      const deeper = Promise.all([probe(afterBest, DEEPER_LIMIT), probe(next.fen, DEEPER_LIMIT)]);
+      const [first, second] = (await within(deeper, DEEPER_WAIT_MS)) ?? [];
+      if (first && second && judgeDeeper(answered, first, second) === 'right') {
+        verdict = 'right';
+        then = second;
+      }
     }
     if (latest.current !== id) return;
-    const verdict = judgeAnswer({ fen: position.fen, uci: move, before: base.before, after: then, played });
     if (verdict === 'unknown') {
       setUci(null);
       setSaid(NO_VERDICT);

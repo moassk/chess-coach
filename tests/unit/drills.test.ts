@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { collectDrills, newDrillsOf, type MistakesOfGame } from '../../src/coach/drills/collect';
-import { judgeAnswer, type DrillVerdict } from '../../src/coach/drills/judge';
+import { isDoubtful, judgeAnswer, judgeDeeper, type DrillVerdict } from '../../src/coach/drills/judge';
 import { gameMistakes, HOPELESS, positionKey, type GameMistake } from '../../src/coach/drills/mistakes';
 import { reviewGame, type RealReview } from '../../src/coach/gameReview';
 import type { GameRecord } from '../../src/data/records';
@@ -134,6 +134,34 @@ describe('الحكم على الجواب', () => {
     }
     expect([...seen].sort()).toEqual(['right', 'wrong']);
   }, 60_000);
+
+  it.each(['w', 'b'] as const)('حساب ثانٍ لفرق بين 5%% و15%% وحده، والحكم من الأعمق، ودور %s', (turn) => {
+    const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+    const [open, best, mine, reply] =
+      turn === 'w'
+        ? [START, 'e2e4', 'a2a4', 'e7e5']
+        : ['rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 'e7e5', 'a7a5', 'd2d4'];
+    const before = written([cp(100), `${best} ${reply === 'd2d4' ? 'g1f3' : 'e7e5'}`]);
+    const answered = (value: number, played: string[] = []) => ({ fen: open, uci: mine, before, after: written([cp(value), reply]), played });
+    // 100 تعني 59%. فرق 3% و8% و20%
+    expect(isDoubtful(answered(-65))).toBe(false);
+    expect(judgeAnswer(answered(-10))).toBe('wrong');
+    expect(isDoubtful(answered(-10))).toBe(true);
+    expect(isDoubtful(answered(130))).toBe(false);
+    expect(isDoubtful(answered(-10, [mine]))).toBe(false);
+    const deeper = (afterBest: number, afterMine: number) =>
+      judgeDeeper(answered(-10), written([cp(-afterBest), reply === 'd2d4' ? 'g1f3' : 'e7e5']), written([cp(-afterMine), reply]));
+    expect(deeper(60, 40)).toBe('right');
+    expect(deeper(100, 20)).toBe('wrong');
+    expect(judgeDeeper(answered(-10), [], written([cp(0), reply]))).toBe('wrong');
+  });
+
+  it('كش مات في نقلة هو المطلوب: لا حساب ثانٍ', () => {
+    const mate: PositionLines = [{ score: { mate: 1 }, pv: ['a1a8'] }];
+    const input = { fen: '6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 30', uci: 'a1a7', before: mate, after: written([cp(-700), 'g7g6']), played: [] };
+    expect(judgeAnswer(input)).toBe('wrong');
+    expect(isDoubtful(input)).toBe(false);
+  });
 
   const fen = '6k1/5ppp/8/8/8/8/5PPP/R3R1K1 w - - 0 30';
   const mateLines: PositionLines = [
