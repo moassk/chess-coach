@@ -13,6 +13,7 @@ import { mateThreats, type Mate, type Threatened } from '../threats';
 import { winChance } from '../winChance';
 import { moveBenefits, type MoveBenefit } from './benefit';
 import { say, type Say, type TalkGame } from './game';
+import { rescueBest, rescueOf, rescuePlayed, type Rescue } from './rescue';
 import {
   benefitPhrase,
   noReason,
@@ -52,6 +53,17 @@ export function topBenefit(
   return benefit && mover ? { benefit, mover } : null;
 }
 
+/** هل أنقذت uci قطعتك التي تحركت، بإثباته كله. لنقلاتك أنت فقط. */
+export function rescueAt(game: TalkGame, ply: number, uci: string): Rescue | null {
+  const { fenBefore, side } = moveAt(game, ply);
+  if (side !== game.player) return null;
+  const before = new Scene(fenBefore);
+  const now = game.lines[ply] ?? [];
+  const line = now.find(({ pv }) => pv[0] === uci) ?? null;
+  const benefits = moveBenefits(before, uci, line, takenOnBefore(game, ply));
+  return rescueOf(before, uci, line, now, game.passes[ply], benefits);
+}
+
 /** أثقل حساب في المراجعة، والسؤال والرد والشرح يطلبونه للنقلة نفسها. */
 const FINDINGS = new WeakMap<TalkGame, Map<number, Finding | null>>();
 
@@ -87,6 +99,9 @@ export function bestTalk(game: TalkGame, ply: number, variant = moveAt(game, ply
   const { bestSan, bestUci, san, uci, side } = moveAt(game, ply);
   if (uci === bestUci) return [];
   const isHis = side !== game.player;
+  // القطعة كانت ستضيع: هذا هو الدرس، قبل ما تكسبه النقلة
+  const rescue = rescueAt(game, ply, bestUci);
+  if (rescue) return [say(rescueBest(rescue, describeApart(bestSan, bestUci, san)))];
   const top = topBenefit(game, ply, bestUci);
   const reason = top ? `: ${benefitPhrase(top.benefit, top.mover, isHis)}` : '';
   const best = `${describeApart(bestSan, bestUci, san)}${reason}`;
@@ -144,8 +159,9 @@ function yourMistake(game: TalkGame, ply: number, variant: number): Say[] {
 function yourGoodMove(game: TalkGame, ply: number, variant: number): Say[] {
   const move = moveAt(game, ply);
   const top = topBenefit(game, ply, move.uci);
+  const rescue = rescueAt(game, ply, move.uci);
   const pool = move.label === 'good' ? NO_REASON.good : NO_REASON.best;
-  const first = top ? praise(top.benefit, top.mover, variant) : rotate(pool, variant);
+  const first = rescue ? rescuePlayed(rescue) : top ? praise(top.benefit, top.mover, variant) : rotate(pool, variant);
   if (move.label !== 'great') return [say(first)];
   const [, second] = game.lines[ply] ?? [];
   if (!second) return [say(first)];

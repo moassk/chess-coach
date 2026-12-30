@@ -3,13 +3,14 @@ import { DEFAULT_CHOICES, type GameRecord } from '../../src/data/records';
 import { Scene } from '../../src/engine/scene';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
 import { winChance } from '../../src/coach/winChance';
-import { analysesOf, linesOf, USER_A } from '../games';
+import { analysesOf, linesOf, USER_A, USER_B } from '../games';
 import { fenAfter } from '../trial';
 import { readDrills } from './database';
 import { deepenedPositions, expect, savedState, setOpponent, test } from './fixtures';
-import { openScreen } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
 
 /** ما يقوله التمرين بعد الجواب: الأقوى منه، والسبب الكامل، والحكم الثاني. */
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const says = (page: Page) => page.locator('.speech-text');
 const CHOICES = { settings: { ...DEFAULT_CHOICES.settings, confirmMove: false }, welcomed: true };
 const state = (game: GameRecord) => savedState(CHOICES, [game], analysesOf([game]));
@@ -21,6 +22,14 @@ const tap = async (page: Page, uci: string) => {
 async function start(page: Page, path = '/drills') {
   await openScreen(page, path);
   await expect(says(page)).toHaveText(/^دورك/);
+}
+async function fits(page: Page) {
+  expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+  const over = await page.evaluate(() => {
+    const fit = document.querySelector('.fit');
+    return [document.documentElement.scrollHeight - innerHeight, (fit?.scrollHeight ?? 0) - (fit?.clientHeight ?? 0)];
+  });
+  expect(over.every((extra) => extra <= 0)).toBe(true);
 }
 const after = (game: GameRecord, ply: number, uci: string) => fenAfter([...game.moves.slice(0, ply), uci]);
 /** تقييم الموقف بعد جوابي، بفرق loss بالمئة عن الأفضل، من جهة الخصم. */
@@ -79,3 +88,43 @@ test.describe('مباراة أ، بالأسود', () => {
     expect(await deepenedPositions(page)).toEqual([]);
   });
 });
+
+for (const [name, game, ply, take, answer, right] of [
+  ['بالأسود', USER_A, 15, 'e5f6', 'حصانك كان بيروح. الأفضل الحصان إلى h5: ينقذه ويهدد وزيري على f4.', 'حصانك كان بيروح. أنقذته وهددت وزيري على f4.'],
+  ['بالأبيض', USER_B, 46, 'g4d1', 'قلعتك كانت بتروح. الأفضل القلعة إلى e1: تنقذها.', 'قلعتك كانت بتروح. أنقذتها.'],
+] as const) {
+  test.describe(`السبب الكامل ${name}`, () => {
+    test.use({ storageState: state(game) });
+    const idle = new Scene(fenAfter(game.moves.slice(0, ply))).pass()?.fen ?? '';
+    const [quiet = ''] = new Scene(idle).after(take)?.replies() ?? [];
+    const probes = { [idle]: [{ score: { cp: 700 }, pv: [take, quiet] }] };
+    const best = linesOf(game)[ply]?.[0]?.pv[0] ?? '';
+
+    test('للجواب الصحيح، وللجواب بعد غلطتين', async ({ page }, info) => {
+      await setOpponent(page, { probes });
+      await start(page, '/drills?kind=ignored-threat');
+      await expect(page.locator('.drill-count')).toHaveText('1 من 1');
+      await tap(page, best);
+      await expect(says(page)).toHaveText(`صح عليك، هذي هي. ${right}`);
+      await fits(page);
+      await start(page, '/drills?kind=ignored-threat');
+      for (let i = 0; i < 2; i += 1) {
+        await expect(page.locator('.board')).toHaveAttribute('data-fen', fenAfter(game.moves.slice(0, ply)), { timeout: 6000 });
+        await tap(page, game.moves[ply] ?? '');
+        await expect(button(page, 'لمّح لي')).toBeDisabled();
+      }
+      await expect(says(page)).toHaveText(answer, { timeout: 6000 });
+      await fits(page);
+      await page.screenshot({ path: `screenshots/${info.project.name}/drill-reason-${game.playerColor}.png` });
+    });
+
+    test('في المراجعة، جهة «الأفضل»', async ({ page }) => {
+      await setOpponent(page, { probes });
+      await openScreen(page, `/review?view=all&at=${ply + 1}`);
+      await page.locator('.talk').waitFor();
+      await button(page, 'الأفضل').click();
+      await expect(page.locator('.talk p')).toContainText(answer);
+      expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
+    });
+  });
+}

@@ -11,7 +11,8 @@ import { by, mine, yourName, yours } from '../pieceText';
 import { mateThreats, threatenedPieces, type Threatened } from '../threats';
 import { moveBenefits } from './benefit';
 import { say, type Say, type TalkGame } from './game';
-import { findingAt, mateBefore, moveAt, threatOfReply, threatsBefore } from './moveTalk';
+import { rescuePlayed } from './rescue';
+import { findingAt, mateBefore, moveAt, rescueAt, threatOfReply, threatsBefore } from './moveTalk';
 import { benefitPhrase, missedHint, rotate, strongestText, VOICES } from './words';
 
 /** جوابك على «وش كان في بالك؟». skip: تخطّيت السؤال هذه الزيارة، ولا يُحفظ. */
@@ -236,7 +237,8 @@ export function commentOnTry(
   const line = before.find(({ pv }) => pv[0] === uci) ?? null;
   const [benefit] = moveBenefits(scene, uci, line);
   const mover = next?.at(uci.slice(2, 4));
-  const why = benefit && mover ? ` ${benefitPhrase(benefit, mover)}.` : '';
+  const rescue = rescueAt(game, ply, uci);
+  const why = rescue ? ` ${rescuePlayed(rescue)}` : benefit && mover ? ` ${benefitPhrase(benefit, mover)}.` : '';
   if (uci === bestUci || next?.isCheckmate) {
     return { verdict: 'best', say: say(rotate(voice.solved, variant) + why) };
   }

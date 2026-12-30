@@ -5,12 +5,16 @@ import { pickSession, readyDrills } from '../coach/drills/session';
 import type { ReasonKind } from '../coach/explain';
 import { Backlog, type BacklogState } from '../data/backlog';
 import { DrillBook, type DrillShelf } from '../data/drillBook';
+import type { PositionLines } from '../engine/stockfish/lines';
 import { useAnalyses } from './analyses';
 import { useLocalData, useSavedData } from './data';
 
 /** كيف انتهى تمرين في هذه الجلسة. uci جوابك الصحيح، أو null: ظهر الجواب. */
 export interface DrillEnd {
   uci: string | null;
+  /** تحليل ما بعد جوابك، و«لو مرّرت دورك»: لنقول الكلام نفسه إذا رجعت له */
+  after: PositionLines;
+  pass: PositionLines | null;
 }
 
 export interface DrillSession {

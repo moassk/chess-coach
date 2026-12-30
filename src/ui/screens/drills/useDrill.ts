@@ -7,6 +7,7 @@ import {
   HINT_PIECE,
   hintQuestion,
   NO_VERDICT,
+  passNeeded,
   punishment,
   rightSay,
   THINKING,
@@ -75,7 +76,10 @@ export function useDrill(input: DrillInput): DrillState {
 
   const [phase, setPhase] = useState<Phase>(ended ? (ended.uci ? 'right' : 'answer') : 'ask');
   const [uci, setUci] = useState<string | null>(ended?.uci ?? null);
-  const [after, setAfter] = useState<PositionLines>([]);
+  const [after, setAfter] = useState<PositionLines>(ended?.after ?? []);
+  const [pass, setPass] = useState<PositionLines | null>(ended?.pass ?? null);
+  /** يُطلب من أول الموقف، فيجهز قبل الجواب */
+  const passing = useRef<Promise<PositionLines | null> | null>(null);
   const [tries, setTries] = useState(0);
   const [hints, setHints] = useState(0);
   /** آخر ما قيل في السؤال: العقاب يبقى إلى المحاولة الثانية */
@@ -85,7 +89,14 @@ export function useDrill(input: DrillInput): DrillState {
 
   const { position } = start;
   const inGame = game.moves[ply] ?? '';
-  const drillMove = (move: string, then: PositionLines): DrillMove => ({ ...base, uci: move, after: then });
+  const drillMove = (move: string, then: PositionLines): DrillMove => ({ ...base, uci: move, after: then, pass });
+
+  useEffect(() => {
+    if (ended) return;
+    const idle = passNeeded(position.fen, best);
+    passing.current = idle ? within(probe(idle), ENGINE_WAIT_MS) : Promise.resolve(null);
+    void passing.current.then(setPass);
+  }, []);
 
   const answer = async (move: string) => {
     const id = (latest.current += 1);
@@ -108,6 +119,7 @@ export function useDrill(input: DrillInput): DrillState {
         then = second;
       }
     }
+    const idle = await passing.current;
     if (latest.current !== id) return;
     if (verdict === 'unknown') {
       setUci(null);
@@ -118,7 +130,7 @@ export function useDrill(input: DrillInput): DrillState {
     settle(verdict === 'right' && tries === 0 && hints === 0);
     setAfter(then ?? []);
     if (verdict === 'right') {
-      onEnd({ uci: move });
+      onEnd({ uci: move, after: then ?? [], pass: idle });
       setPhase('right');
       return;
     }
@@ -133,7 +145,7 @@ export function useDrill(input: DrillInput): DrillState {
     const timer = setTimeout(() => {
       setUci(null);
       if (tries < MOST_TRIES) return setPhase('ask');
-      onEnd({ uci: null });
+      onEnd({ uci: null, after: [], pass });
       setPhase('answer');
     }, PUNISH_MS);
     return () => clearTimeout(timer);
@@ -152,12 +164,16 @@ export function useDrill(input: DrillInput): DrillState {
 
   const solution = useMemo(
     () => (phase === 'answer' ? answerSay(drillMove(inGame, lines[ply + 1] ?? [])) : null),
-    [phase, inGame],
+    [phase, inGame, pass],
+  );
+  const right = useMemo(
+    () => (phase === 'right' && uci ? rightSay(drillMove(uci, after), variant) : null),
+    [phase, uci, after, pass],
   );
   const text = () => {
     if (phase === 'thinking') return THINKING;
     if (phase === 'answer') return solution?.say.text ?? '';
-    if (phase === 'right' && uci) return rightSay(drillMove(uci, after), variant).text;
+    if (right) return right.say.text;
     return said ?? askDrill(position.turn);
   };
 

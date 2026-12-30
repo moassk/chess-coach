@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import { dayOf } from '../../src/coach/drills/schedule';
-import { answerSay, punishment, rightSay } from '../../src/coach/drills/words';
+import { answerSay, passNeeded, punishment, rightSay } from '../../src/coach/drills/words';
 import { DEFAULT_CHOICES, type GameRecord } from '../../src/data/records';
 import { Game } from '../../src/engine/game';
+import { Scene } from '../../src/engine/scene';
 import { analysesOf, GAME_LINES, linesOf, USER_A, USER_B, USER_C } from '../games';
 import { fakeLines, fenAfter } from '../trial';
 import { readDatabase, readDrills } from './database';
@@ -289,8 +290,19 @@ test('كل جمل التمارين سطران أو أقل: العقاب والج
       if (ply % 2 === (moves.length % 4 < 2 ? 0 : 1)) continue;
       const [before, after] = [lines[ply] ?? [], lines[ply + 1] ?? []];
       const answer = before[0]?.pv[0] ?? '';
-      const base = { moves: moves.slice(0, ply), previous: lines[ply - 1], before, coachId: 'abu-saleh' as const };
-      for (const variant of [0, 1]) texts.add(rightSay({ ...base, uci: answer, after: [] }, variant).text);
+      const base = { moves: moves.slice(0, ply), previous: lines[ply - 1], before, pass: null, coachId: 'abu-saleh' as const };
+      for (const variant of [0, 1]) texts.add(rightSay({ ...base, uci: answer, after: [] }, variant).say.text);
+      // السبب الكامل: بتمرير مكتوب يبدأ بأخذ القطعة
+      const scene = new Scene(new Game(base.moves).position.fen);
+      const idle = passNeeded(scene.fen, answer) ? scene.pass() : null;
+      const [taker] = idle?.capturers(answer.slice(0, 2)) ?? [];
+      const take = taker ? `${taker.square}${answer.slice(0, 2)}` : '';
+      const [quiet] = (take && idle?.after(take)?.replies()) || [];
+      const pass = quiet ? [{ score: { cp: 1500 }, pv: [take, quiet] }] : null;
+      if (pass) {
+        texts.add(rightSay({ ...base, uci: answer, after: [], pass }, 0).say.text);
+        texts.add(answerSay({ ...base, uci, after, pass }).say.text);
+      }
       if (uci === answer) continue;
       for (const variant of [0, 1]) texts.add(punishment({ ...base, uci, after }, variant).text);
       const { say, steps } = answerSay({ ...base, uci, after });
@@ -298,6 +310,8 @@ test('كل جمل التمارين سطران أو أقل: العقاب والج
     }
   }
   expect(texts.size).toBeGreaterThan(400);
+  const kinds = [/^\S+ (كان بيروح|كانت بتروح)\. الأفضل/, /أنقذته[ا]? وأخذت/];
+  for (const kind of kinds) expect([...texts].some((text) => kind.test(text)), String(kind)).toBe(true);
   await setOpponent(page, {});
   await openScreen(page, '/drills');
   await page.evaluate(() => document.fonts.ready.then(() => true));
