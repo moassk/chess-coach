@@ -122,7 +122,7 @@ export class WinStore {
   play(uci: string): void {
     if (this.#view.phase !== 'mine') throw new Error('ليس دور اللاعب');
     const before = this.#before;
-    this.#add(uci);
+    this.#advance(uci);
     this.#update({ phase: 'judging', position: this.#game.position, hasPlayed: true });
     void this.#judge(uci, before);
   }
@@ -150,7 +150,7 @@ export class WinStore {
     this.#listeners.clear();
   }
 
-  #add(uci: string): void {
+  #advance(uci: string): void {
     this.#game.play(uci);
     this.#moves = [...this.#moves, uci];
   }
@@ -215,7 +215,7 @@ export class WinStore {
       const asked = opponent.choose({ fen: this.#game.position.fen, strength, playerPoints });
       const [uci] = await Promise.all([asked, wait(MINIMUM_REPLY_MS)]);
       if (turn !== this.#turn) return;
-      this.#add(uci);
+      this.#advance(uci);
     } catch {
       if (turn === this.#turn) this.#update({ phase: 'failed', download: null });
       return;

@@ -33,9 +33,9 @@ function blowOf(start: Scene, line: EngineLine): MistakeReason | null {
   return allowedBlow(facts as unknown as Facts);
 }
 
-/** «غلطت: سمحت لك بشوكة: …» يصير «شوكة: …»: الكلام هنا عن نقلتك. */
+/** «غلطت: سمحت لك بشوكة: …» يصير «شوكة: …»: الكلام هنا عن نقلتك. والقطعة التي تحمي اثنتين: بلا مربعيهما، حتى تكفي سطرين. */
 const blowText = (blow: MistakeReason): string | null =>
-  ownMistake(blow)?.replace(/^غلطت: (سمحت لك ب)?/, '').replace('مع بعض', 'سوا') ?? null;
+  ownMistake(blow)?.replace(/^غلطت: (سمحت لك ب)?/, '').replace(/ على \S\S و(\S+) على \S\S مع بعض/, ' و$1 سوا') ?? null;
 
 /** ضربة تأتي بعد النقلة الأولى: الشوكة باسميها فقط، وغيرها يقوله ما أُكل. التفصيل في «ورّني وش يصير». */
 const laterFork = (blow: MistakeReason | null): string | null =>
