@@ -1,6 +1,7 @@
 import { movesText } from './countText';
 import type { CoachFinding, HisMove, MissedGain, ThreatCost } from './findings';
 import type { Benefit, Improvement, Think } from './improve';
+import type { ShortMate } from './mates';
 import { describeMove } from './moves';
 import type { AskedThreat } from './stops';
 import type { Mate } from './threats';
@@ -290,17 +291,52 @@ export const MATE_WORDS = {
     more: 'اضغط القطعة أو المربع',
   }),
   right: (): Speech => ({ text: 'صح عليك. من هنا أهدد بكش مات.', more: STOP_IT }),
-  explain: ({ threats: [first] }: Pick<Finding<'mate-threat'>, 'threats'>): Speech => ({
-    text: `لو تركتني: ${describeMove((first as Mate).san)}، كش مات.`,
+  explain: ({ threats: [first], deep }: Pick<Finding<'mate-threat'>, 'threats' | 'deep'>): Speech => ({
+    text: `لو تركتني: ${describeMove((first as Mate).san)}، ${deep ? THEN_MATE : 'كش مات'}.`,
     more: STOP_IT,
   }),
+};
+const THEN_MATE = 'وبعدها كش مات مهما رديت';
+/** في نقلتين: الجواب من وين يبدأ. */
+const DEEP_MATE_WORDS = {
+  ask: (): Speech => ({
+    text: 'انتبه لملكك. أهدد بكش مات في نقلتين. من وين أبدأ؟',
+    more: 'اضغط القطعة أو المربع',
+  }),
+  wrong: (): Speech => ({
+    text: 'مو من هنا. دوّر نقلة لي تحاصر ملكك.',
+    more: 'اضغط القطعة أو المربع',
+  }),
+  right: (): Speech => ({ text: 'صح عليك. من هنا أبدأ كش مات في نقلتين.', more: STOP_IT }),
+};
+
+/** كش مات عندك وما لعبته: يرجّع نقلتك مرة، وبعدها يخيّرك. جمود وأنت متقدم: يرجّعها. */
+export const ALARM_WORDS = {
+  // نقلتان تبدآن بنقلة هادية: «شوف كل كش» تضلّلك
+  mate: ({ checks }: ShortMate): Speech => ({
+    text: `لحظة، عندك أقوى بكثير. ${checks ? 'شوف كل كش عندك' : 'شوف كل نقلة تحبس ملكي'}.`,
+  }),
+  choose: ({ mate }: ShortMate): Speech => ({
+    text: `ما زال عندك كش مات في ${movesText(mate)}. أورّيك، ولّا تكمّل بنقلتك؟`,
+  }),
+  hint: ({ mate, checks }: ShortMate): Speech =>
+    mate === 1
+      ? MATE_HINT
+      : { text: `عندك كش مات في نقلتين. جرّب كل ${checks ? 'كش' : 'نقلة تحبس ملكي'} بعينك.` },
+  shown: ({ mate }: ShortMate, san: string): Speech => ({
+    text: `${describeMove(san)}، ${mate === 1 ? 'كش مات' : THEN_MATE}. العبها أنت.`,
+  }),
+  stalemate: (): Speech => ({ text: 'انتبه، ملكي ما بقى له نقلة، وهذا تعادل.', more: TRY_ANOTHER }),
 };
 
 /** كلام السؤال المفتوح، على قطعة أو على ملكك. */
 export function askedWords(
   threat: AskedThreat,
 ): Record<'ask' | 'wrong' | 'right' | 'explain', () => Speech> {
-  if (threat.kind === 'mate-threat') return { ...MATE_WORDS, explain: () => MATE_WORDS.explain(threat) };
+  if (threat.kind === 'mate-threat') {
+    const words = threat.deep ? DEEP_MATE_WORDS : MATE_WORDS;
+    return { ...words, explain: () => MATE_WORDS.explain(threat) };
+  }
   return {
     ask: () => THREAT_WORDS.ask(threat),
     wrong: () => THREAT_WORDS.wrong(threat),
@@ -317,6 +353,7 @@ export const TRAINING_WORDS = {
   }),
   resume: { text: 'رجعنا نكمل. طالع الرقعة قبل ما تلعب.' },
   yourTurn: { text: 'دورك.' },
+  kept: { text: 'طيب، نكمل بنقلتك.' },
   undone: { text: 'رجعنا نقلة. خذ وقتك.' },
   over: { text: 'انتهت المباراة. نراجعها في التحليل.' },
   /** المحرك لا يعمل، فلا نعرف شيئًا مثبتًا */
@@ -388,7 +425,11 @@ export const THINK_WORDS = {
   threat: ({ attacker, target }: Attack, right: boolean): Speech => ({
     text: `${right ? 'صح عليك. ' : ''}${mine(attacker)} ${by(attacker, 'يهدد', 'تهدد')} ${yours(target)}. عالجه قبل أي خطة.`,
   }),
-  mate: ({ san }: Mate): Speech => ({ text: `${describeMove(san)}، كش مات لو تركتني. وقّفه قبل أي خطة.` }),
+  mate: ({ san }: Mate, deep: boolean): Speech => ({
+    text: deep
+      ? `لو تركتني: ${describeMove(san)}، ${THEN_MATE}. وقّفه أول.`
+      : `${describeMove(san)}، كش مات لو تركتني. وقّفه قبل أي خطة.`,
+  }),
   rightMate: (): Speech => ({ text: 'صح عليك. من هنا أهدد بكش مات. وقّفه قبل أي خطة.' }),
   wrongMate: (): Speech => ({ text: MATE_WORDS.wrong().text }),
   wrongTarget: (): Speech => ({ text: 'مو هذي. دوّر قطعة لي تقدر تاخذها وتكسب.' }),

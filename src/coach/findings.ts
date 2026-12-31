@@ -98,6 +98,8 @@ export interface Threat {
 /** يهدد بكش مات في نقلة لو مرّرت دورك. كل نقلة منها جواب صحيح. */
 export interface MateThreat {
   kind: 'mate-threat';
+  /** في نقلتين: threats هي النقلات التي تبدأه. mates.ts وحده يرجعها */
+  deep?: true;
   threats: Mate[];
   focus: string[];
 }

@@ -33,7 +33,8 @@ export function stopForLoss(
   { n, uci, finding }: { n: number; uci: string; finding: MistakeReason | YourMove | null },
   limit: number,
 ): Decision {
-  if (!finding || !isBigLoss(finding)) return null;
+  // الجمود له حده وكلامه: alarms.ts
+  if (!finding || !isBigLoss(finding) || finding.kind === 'stalemated') return null;
   const here = stops.findIndex((stop) => stop.kind === 'loss' && stop.n === n);
   const open = stops[here];
   if (open) {

@@ -1,6 +1,7 @@
 import {
   abuSalehExplains,
   abuSalehSays,
+  ALARM_WORDS,
   askedWords,
   BEFORE_FIRST_MOVE,
   MATE_HINT,
@@ -53,6 +54,21 @@ function improvementSpeeches(): Speech[] {
   );
 }
 
+function alarmSpeeches(): Speech[] {
+  const deep: AskedThreat = { kind: 'mate-threat', deep: true, threats: [MATE], focus: [] };
+  return [
+    ...Object.values(askedWords(deep)).map((say) => say()),
+    ...([1, 2] as const).flatMap((mate) =>
+      [true, false].flatMap((checks) => {
+        const found = { mate, checks, pv: [] };
+        const { mate: stop, choose, hint, shown } = ALARM_WORDS;
+        return [stop(found), choose(found), hint(found), shown(found, 'Rd4#'), shown(found, 'Bd4')];
+      }),
+    ),
+    ALARM_WORDS.stalemate(),
+  ];
+}
+
 /** كل ما يقدر أبو صالح يقوله، بكل القطع: لفحص الطول والقص على الشاشة. */
 export function allSpeeches(): Speech[] {
   const findings = allFindings();
@@ -78,8 +94,10 @@ export function allSpeeches(): Speech[] {
     THINK_WORDS.wrongTarget(),
     THINK_WORDS.fairPlace(),
     THINK_WORDS.ask({ step: 1, mates: [], targets: [] }),
-    THINK_WORDS.ask({ step: 1, mates: [MATE], targets: [] }),
-    THINK_WORDS.mate(MATE),
+    THINK_WORDS.ask({ step: 1, mates: [MATE], targets: [], deep: true }),
+    THINK_WORDS.mate(MATE, false),
+    THINK_WORDS.mate(MATE, true),
+    ...alarmSpeeches(),
     THINK_WORDS.rightMate(),
     THINK_WORDS.wrongMate(),
     ...[true, false].flatMap((safe) => [

@@ -1,11 +1,13 @@
 import { Game, type Color, type Step } from '../engine/game';
 import type { MatchView, Referee } from '../engine/match';
-import { FenTrail } from '../engine/replay';
+import { FenTrail, sanOf } from '../engine/replay';
 import { Scene } from '../engine/scene';
 import { WIDE_LIMIT, type PositionLines, type SearchLimit } from '../engine/stockfish/lines';
+import { Alarms, type Alarm, type Attempt } from './alarms';
 import {
   abuSalehExplains,
   abuSalehSays,
+  ALARM_WORDS,
   askedWords,
   BEFORE_FIRST_MOVE,
   MATE_HINT,
@@ -17,8 +19,9 @@ import {
 import { commentOnRound, whyHePlayed, type Chattiness, type Round } from './comment';
 import type { CoachFinding, MistakeReason, YourMove } from './findings';
 import { provenMate } from './explain';
-import { dangerOf, passPosition } from './hisMove';
+import { dangerOf } from './hisMove';
 import { thinkAbout } from './improve';
+import { deepMateThreat } from './mates';
 import {
   answerThreat,
   isThreat,
@@ -84,6 +87,8 @@ export interface TrainerView {
   asking: boolean;
   /** المدرب يعرض العقاب، والرقعة لا تقبل شيئًا */
   showing: boolean;
+  /** نقلتك موقوفة، وتختار: showMate أو keepMove */
+  choosing: boolean;
   demo: Demo | null;
   /** خطوات «وش أسوي؟». تبقى بعد الجواب إلى أن تلعب */
   think: ThinkView | null;
@@ -92,7 +97,9 @@ export interface TrainerView {
 /** المباراة التي يدربها. */
 export interface TrainedMatch {
   readonly view: MatchView;
+  play(uci: string): void;
   undo(): void;
+  resume(): void;
 }
 
 export interface TrainerOptions {
@@ -104,6 +111,8 @@ export interface TrainerOptions {
   log?: TrainingLog;
 }
 
+/** «ورّني»: كم تبقى كل نقلة من كش المات على الرقعة. */
+export const SHOW_STEP_MS = 1100;
 /** كم تبقى نقلتك ظاهرة قبل العقاب، وكم يبقى العقاب قبل أن ترجع. */
 export const SHOW_MOVE_MS = 700;
 export const SHOW_PUNISHMENT_MS = 1600;
@@ -119,6 +128,7 @@ export const ANSWER_AFTER_MS = 400;
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 type OpenQuestion = { threat: AskedThreat; n: number; wrongTaps: number; askedAt: number };
+type Raised = { alarm: Alarm; attempt: Attempt };
 type Loss = { finding: MistakeReason | YourMove; stops: readonly Stop[]; punishment: string | null };
 
 /**
@@ -145,14 +155,20 @@ export class Trainer {
   #loss: Loss | null = null;
   /** رجعت نقلة وننتظر غيرها */
   #returned: Loss | null = null;
+  /** كش مات أو جمود. ينتظر أن تقف المباراة، ثم ما رجع أو ما تختار فيه */
+  readonly #alarms: Alarms;
+  #alarm: Raised | null = null;
+  #raised: Raised | null = null;
+  /** «كمّل بنقلتي» على نقلة لا رد بعدها: تُلعب بلا سؤال */
+  #kept: string | null = null;
   readonly #alerted = new Set<string>();
   readonly #said = new Map<CoachFinding['kind'], number>();
 
   constructor(options: TrainerOptions) {
     this.#options = options;
     this.#log = options.log ?? EMPTY_LOG;
-    const speech = TRAINING_WORDS.greet(options.playerColor === 'w');
-    this.#view = { speech, focus: [], asking: false, showing: false, demo: null, think: null };
+    this.#alarms = new Alarms(this.#log.alerts);
+    this.#view = { ...QUIET, speech: TRAINING_WORDS.greet(options.playerColor === 'w') };
   }
 
   get view(): TrainerView {
@@ -175,19 +191,24 @@ export class Trainer {
     // مباراة محفوظة: نقلته الأخيرة قديمة، فلا يعلّق عليها. جاهزة لزر «ليش؟»
     this.#moves = moves;
     const isYours = match.view.position.turn === this.#options.playerColor;
-    if (isYours) this.#round = this.#readRound(moves);
+    if (isYours) {
+      this.#round = this.#readRound(moves);
+      this.#alarms.resumeAt(numberOf(moves.length), match.view.position.fen);
+    }
     this.#update({ speech: TRAINING_WORDS.resume });
     if (isYours) void this.#reopenQuestion(numberOf(moves.length));
   }
 
   /** أُغلق التطبيق وسؤال التهديد مفتوح: يرجع مفتوحًا، لأنه محسوب من التوقفات وبلا جواب. */
   async #reopenQuestion(n: number): Promise<void> {
-    const { stops, questions } = this.#log;
+    const { stops, questions, alerts = [] } = this.#log;
+    const isDeep = alerts.some((one) => one.kind === 'mate-threat' && one.n === n);
     const last = stops[stops.length - 1];
-    if (last?.kind !== 'threat' || last.n !== n || questions.some((one) => one.n === n)) return;
+    const isOpen = isDeep || (last?.kind === 'threat' && last.n === n);
+    if (!isOpen || questions.some((one) => one.n === n)) return;
     const turn = this.#turn;
     const round = await this.#round;
-    const threat = round && whyHePlayed(round);
+    const threat = round && (isDeep ? deepThreatIn(round) : whyHePlayed(round));
     if (turn !== this.#turn || !threat || !isThreat(threat) || this.#thinking) return;
     this.#ask(threat, n);
   }
@@ -196,6 +217,14 @@ export class Trainer {
   readonly judge: Referee = async (moves) => {
     const ply = moves.length;
     this.#loss = null;
+    this.#alarm = null;
+    this.#yours = null;
+    const kept = this.#kept;
+    this.#kept = null;
+    if (kept !== null && kept === moves[ply - 1]) return false;
+    // كش المات ثم الجمود قبل كل توقف: واحد في النقلة الواحدة
+    this.#alarm = await this.#alarmFor(moves, ply);
+    if (this.#alarm) return true;
     const input = await this.#inputFor(moves, ply);
     this.#yours = input;
     if (!input) return false;
@@ -219,7 +248,11 @@ export class Trainer {
       return;
     }
     if (view.stopped) {
-      if (this.#loss && !this.#view.showing) void this.#punish(this.#loss);
+      if (this.#view.showing) return;
+      // قرار تأخر عن نقلة سابقة لا يُعتمد هنا
+      const alarm = this.#alarm?.attempt.uci === view.moves[view.moves.length - 1] ? this.#alarm : null;
+      if (alarm) void this.#raise(alarm);
+      else if (this.#loss) void this.#punish(this.#loss);
       return;
     }
     if (view.moves.join() === this.#moves.join()) return;
@@ -228,7 +261,10 @@ export class Trainer {
     this.#turn += 1;
     this.#question = null;
     this.#thinking = null;
-    if (!wentBack) this.#returned = null;
+    if (!wentBack) {
+      this.#returned = null;
+      this.#raised = null;
+    }
     if (view.position.turn !== this.#options.playerColor) {
       // لعبت: ما كان ملوّنًا أو مسؤولًا عنه يخص الموقف القديم. الكلام يبقى إلى أن يرد
       this.#update({ ...QUIET });
@@ -257,9 +293,14 @@ export class Trainer {
 
   /** «ليش؟»: السؤال المفتوح، أو النقلة التي رجعت، أو نقلته الأخيرة. */
   async why(): Promise<void> {
-    if (this.#view.showing) return;
+    if (this.#view.showing || this.#view.choosing) return;
     if (this.#thinking?.state.asking) return this.#showThinking(this.#thinking.explain());
     if (this.#question) return this.#closeQuestion(null);
+    if (this.#raised) {
+      const { alarm } = this.#raised;
+      const isMate = alarm.kind === 'missed-mate';
+      return this.#update({ speech: isMate ? ALARM_WORDS.hint(alarm.found) : ALARM_WORDS.stalemate(), focus: [] });
+    }
     if (this.#returned) {
       const { finding } = this.#returned;
       const speech = { text: abuSalehSays(finding), more: TRY_ANOTHER };
@@ -305,14 +346,81 @@ export class Trainer {
     if (this.#view.showing) return;
     this.#question = null;
     this.#returned = null;
+    this.#raised = null;
     this.#match?.undo();
     this.#update({ ...QUIET, speech: TRAINING_WORDS.undone });
+  }
+
+  /** «ورّني»: كش المات على الرقعة نقلة نقلة، ثم ترجع لموقفك وتلعبه أنت. */
+  async showMate(): Promise<void> {
+    const raised = this.#view.choosing ? this.#raised : null;
+    if (!raised || raised.alarm.kind !== 'missed-mate') return;
+    const { found } = raised.alarm;
+    const { fen } = raised.attempt.before;
+    const first = found.pv[0] as string;
+    const turn = (this.#turn += 1);
+    const speech = ALARM_WORDS.shown(found, sanOf(fen, first));
+    this.#update({ ...QUIET, speech, showing: true });
+    const game = new Game([], fen);
+    for (const uci of found.pv) {
+      game.play(uci);
+      const { fen: shown, lastSteps: steps } = game.position;
+      this.#update({ demo: { fen: shown, steps } });
+      await wait(SHOW_STEP_MS);
+      if (turn !== this.#turn) return;
+    }
+    this.#match?.undo();
+    this.#update({ ...QUIET, speech, focus: squaresOf(first) });
+  }
+
+  /** «كمّل بنقلتي»: تبقى نقلتك ويظهر رده. */
+  keepMove(): void {
+    const raised = this.#view.choosing ? this.#raised : null;
+    const match = this.#match;
+    if (!raised || !match) return;
+    this.#raised = null;
+    this.#update({ ...QUIET, speech: TRAINING_WORDS.kept });
+    match.resume();
+    if (!match.view.stopped) return;
+    // نقلتك جمود، فلا رد بعدها: تُلعب من جديد وتنتهي بها المباراة
+    this.#kept = raised.attempt.uci;
+    match.undo();
+    match.play(raised.attempt.uci);
   }
 
   /** ترك المباراة: أي جواب قادم يُهمل. */
   close(): void {
     this.#turn += 1;
     this.#listeners.clear();
+  }
+
+  async #alarmFor(moves: readonly string[], ply: number): Promise<Raised | null> {
+    const uci = moves[ply - 1];
+    const lines = uci ? await this.#options.engine.position(ply - 1) : null;
+    if (!uci || !lines?.length) return null;
+    const before = new Scene(this.#fens.at(moves, ply - 1));
+    const attempt = { n: numberOf(ply - 1), before, uci, lines };
+    const alarm = this.#alarms.judge(attempt);
+    return alarm && { alarm, attempt };
+  }
+
+  /** كش مات فاتك أو جمود: يقول ويرجّع نقلتك، أو يخيّرك وهي مكانها. */
+  async #raise(raised: Raised): Promise<void> {
+    const { alarm, attempt } = raised;
+    const turn = (this.#turn += 1);
+    this.#alarm = null;
+    this.#raised = raised;
+    this.#alarms.commit(alarm, attempt);
+    this.#log = { ...this.#log, alerts: this.#alarms.alerts };
+    if (alarm.kind === 'missed-mate' && alarm.choose) {
+      return this.#update({ ...QUIET, speech: ALARM_WORDS.choose(alarm.found), choosing: true });
+    }
+    const speech = alarm.kind === 'missed-mate' ? ALARM_WORDS.mate(alarm.found) : ALARM_WORDS.stalemate();
+    this.#update({ ...QUIET, speech, showing: true });
+    await wait(SHOW_PUNISHMENT_MS);
+    if (turn !== this.#turn) return;
+    this.#match?.undo();
+    this.#update({ ...QUIET, speech });
   }
 
   /** يعرض نقلتك، ثم عقابها، ثم يرجّعها. */
@@ -348,8 +456,13 @@ export class Trainer {
     const alert = comment?.kind === 'mate-in-one';
     if (alert) this.#alerted.add(fenAfter(round));
     const threat = whyHePlayed(round);
+    const n = numberOf(this.#moves.length);
+    const deep = alert || threat.kind === 'mate-threat' ? null : deepThreatIn(round);
+    if (deep && this.#alarms.askMate(n)) {
+      this.#log = { ...this.#log, alerts: this.#alarms.alerts };
+      return this.#ask(deep, n);
+    }
     if (!alert && isThreat(threat)) {
-      const n = numberOf(this.#moves.length);
       const stops = stopForThreat(this.#log.stops, { n, finding: threat }, this.#options.limit());
       if (stops) {
         this.#log = { ...this.#log, stops };
@@ -422,8 +535,9 @@ export class Trainer {
     const now = await engine.position(ply);
     if (!now?.length) return null;
     const his = { fenBefore: this.#fens.at(moves, ply - 1), uci };
-    const pass = passPosition({ ...his, yours });
-    const ifPass = pass === null ? null : await engine.probe(pass);
+    // دائمًا: كش مات في نقلتين لا يظهر على الرقعة. وفي الكش لا تمرير، والمات في نقلة تثبته الرقعة
+    const idle = new Scene(his.fenBefore).after(uci)?.pass() ?? null;
+    const ifPass = !idle || idle.matesInOne ? null : await engine.probe(idle.fen);
     return { yours, his, now, ifPass };
   }
 
@@ -440,7 +554,9 @@ export class Trainer {
     const passed = idle && !idle.matesInOne ? idle.fen : null;
     const ifPass = passed === null ? null : await engine.probe(passed);
     if (passed !== null && !ifPass) return null;
-    const danger = dangerOf(position, wide, ifPass);
+    const deep = deepMateThreat(position, wide, ifPass);
+    const known = dangerOf(position, wide, ifPass);
+    const danger = deep ? { ...known, mates: [...deep.threats], deep: true as const } : known;
     const last = await this.#round;
     const taken = last && new Scene(last.his.fenBefore).captured(last.his.uci);
     const takenOn = taken ? taken.square : null;
@@ -461,12 +577,16 @@ export class Trainer {
   }
 }
 
-const QUIET = { focus: [], asking: false, showing: false, demo: null, think: null } as const;
+const QUIET = { focus: [], asking: false, showing: false, choosing: false, demo: null, think: null } as const;
 
 /** رقم نقلتك التي تأتي بعد ply نقلة: الأولى بعد 0 أو 1. */
 const numberOf = (ply: number) => Math.floor(ply / 2) + 1;
 const squaresOf = (uci: string): [from: string, to: string] => [uci.slice(0, 2), uci.slice(2, 4)];
 const fenAfter = ({ his }: Round) => new Scene(his.fenBefore).after(his.uci)?.fen ?? '';
+const deepThreatIn = ({ his, now, ifPass }: Round) => {
+  const position = new Scene(his.fenBefore).after(his.uci);
+  return position && deepMateThreat(position, now, ifPass);
+};
 const focusOf = ({ focus }: CoachFinding) => focus;
 
 /** أول نقلة في عقابك: القطعة التي تأخذ، أو أول نقلة إلى المات. null للجمود. */

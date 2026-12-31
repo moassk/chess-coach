@@ -86,7 +86,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit, onNewGame 
   const move = usePlayerMove(match, view, settings.confirmMove);
   const [leaving, setLeaving] = useState(false);
   const { position, outcome } = view;
-  const { speech, asking, showing, think } = coach;
+  const { speech, asking, showing, choosing, think } = coach;
   const isOff = isVoided({ moves: view.moves, outcome, playerColor: match.playerColor });
   const more = speech.more ?? (saveFailed ? SAVE_FAILED_NOTE : undefined);
 
@@ -95,7 +95,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit, onNewGame 
     playerColor: match.playerColor,
     move,
     // كل سؤال جديد، والعقاب، و«وش أسوي؟»: على الجوال خطواته مكان زر «أسهم» نفسه
-    needsYou: asking || think ? `سؤال ${think?.current ?? ''}` : showing ? 'عقاب' : null,
+    needsYou: asking || think ? `سؤال ${think?.current ?? ''}` : showing || choosing ? 'توقف' : null,
   });
 
   // سؤال المدرب يصل بعد رده بلحظة، وقد تكون اخترت قطعة. الضغطة صارت جوابًا، لا نقلة
@@ -111,6 +111,15 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit, onNewGame 
         أكمّلها بعدين
       </Button>
       <Button onClick={() => match.resign()}>{isVoid ? VOIDED.action : 'أنهيها'}</Button>
+    </div>
+  );
+  // كش مات فاتك مرتين: نقلتك واقفة وتختار
+  const choice = choosing && (
+    <div className="page-end play-slot play-slot--leave">
+      <Button look="primary" onClick={() => void trainer.showMate()}>
+        ورّني
+      </Button>
+      <Button onClick={() => trainer.keepMove()}>كمّل بنقلتي</Button>
     </div>
   );
   // وأنت تتفرج: كلامه عن الموقف الحالي، لا عن الذي على الرقعة
@@ -175,7 +184,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit, onNewGame 
             onPick={table.browse.goTo}
           />
         )}
-        {question || (
+        {question || choice || (
           <PlaySlot
             mode="training"
             view={view}

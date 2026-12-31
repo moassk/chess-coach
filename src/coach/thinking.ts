@@ -178,7 +178,7 @@ export class ThinkSession {
     if (!mate) return this.#state;
     this.#result = { right: right !== null, wrongTaps: this.#wrongTaps };
     if (right) return this.#end(THINK_WORDS.rightMate(), 'نعم', [right]);
-    return this.#end(THINK_WORDS.mate(mate), 'نعم', [mate.attacker.square, mate.to]);
+    return this.#end(THINK_WORDS.mate(mate, think.step === 1 && think.deep === true), 'نعم', [mate.attacker.square, mate.to]);
   }
 
   #endThreat({ piece, attacker }: Threatened, right: boolean): ThinkState {
