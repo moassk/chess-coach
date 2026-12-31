@@ -19,7 +19,7 @@ import { DrillFrame } from '../drills/DrillFrame';
 import { useShow } from '../talk/useShow';
 import { leaveWins, WINS_TITLE } from './puzzleNames';
 import { useWinView } from './useWin';
-import type { WinStore } from './winStore';
+import { RETRIES, type WinStore } from './winStore';
 
 interface WinViewProps {
   store: WinStore;
@@ -61,7 +61,7 @@ export function WinView({ store, game, onNext }: WinViewProps) {
     if (step) return step.text;
     if (loss) return loss.best ? loss.best.text : loss.text;
     if (phase === 'won') return `${WON_TITLE}. زين عليك.`;
-    return view.hasPlayed || view.retriesLeft < 3 ? PLAY_ON : introText(position.fen, color);
+    return view.hasPlayed || view.retriesLeft < RETRIES ? PLAY_ON : introText(position.fen, color);
   };
 
   const notice = (title: string, note: string, button: { name: string; onClick: () => void }) => (

@@ -63,8 +63,12 @@ export function usePuzzle({ puzzle, coachId, confirmFirst, probe, settle, finish
   // تحليل الموقف يجهز قبل الجواب، ومنه سبب الغلط
   const analysis = useRef<Promise<PositionLines | null>>(Promise.resolve(null));
   const isAsking = phase === 'ask';
+  const analyzed = useRef('');
   useEffect(() => {
-    if (isAsking && tries === 0) analysis.current = within(probe(position.fen), ENGINE_WAIT_MS);
+    // مرة لكل موقف: الرجوع بعد غلطة لا يعيده
+    if (!isAsking || analyzed.current === position.fen) return;
+    analyzed.current = position.fen;
+    analysis.current = within(probe(position.fen), ENGINE_WAIT_MS);
   }, [position.fen, isAsking]);
 
   const mistake = async (uci: string) => {
