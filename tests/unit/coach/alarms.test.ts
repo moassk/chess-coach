@@ -158,7 +158,7 @@ describe('في مباراة التدريب', () => {
       await play(tries[1]);
       expect(match.view.stopped).toBe(true);
       expect(trainer.view).toMatchObject({ choosing: true, showing: false });
-      expect(trainer.view.speech.text).toBe('ما زال عندك كش مات في نقلة وحدة. أورّيك، ولّا تكمّل بنقلتك؟');
+      expect(trainer.view.speech.text).toBe('ما زال عندك كش مات في نقلة وحدة. أورّيك، أو تكمّل بنقلتك؟');
       const showing = trainer.showMate();
       expect(trainer.view).toMatchObject({ choosing: false, showing: true });
       expect(trainer.view.demo?.steps[0]).toEqual({ from: mate.slice(0, 2), to: mate.slice(2) });

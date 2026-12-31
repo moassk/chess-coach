@@ -16,12 +16,13 @@ import {
   TRY_ANOTHER,
   type Speech,
 } from './abuSaleh';
-import { commentOnRound, whyHePlayed, type Chattiness, type Round } from './comment';
+import { commentOnRound, isLight, whyHePlayed, type Chattiness, type Round } from './comment';
 import type { CoachFinding, MistakeReason, YourMove } from './findings';
 import { provenMate } from './explain';
 import { dangerOf } from './hisMove';
 import { thinkAbout } from './improve';
 import { deepMateThreat } from './mates';
+import { Planner } from './plan/planner';
 import {
   answerThreat,
   isThreat,
@@ -92,6 +93,8 @@ export interface TrainerView {
   demo: Demo | null;
   /** خطوات «وش أسوي؟». تبقى بعد الجواب إلى أن تلعب */
   think: ThinkView | null;
+  /** «خطتك: قلعة على عمود d». null: لا خطة الآن */
+  plan: string | null;
 }
 
 /** المباراة التي يدربها. */
@@ -161,6 +164,7 @@ export class Trainer {
   #raised: Raised | null = null;
   /** «كمّل بنقلتي» على نقلة لا رد بعدها: تُلعب بلا سؤال */
   #kept: string | null = null;
+  readonly #planner: Planner;
   readonly #alerted = new Set<string>();
   readonly #said = new Map<CoachFinding['kind'], number>();
 
@@ -168,7 +172,8 @@ export class Trainer {
     this.#options = options;
     this.#log = options.log ?? EMPTY_LOG;
     this.#alarms = new Alarms(this.#log.alerts);
-    this.#view = { ...QUIET, speech: TRAINING_WORDS.greet(options.playerColor === 'w') };
+    this.#planner = new Planner(options.playerColor, (fen, limit) => options.engine.probe(fen, limit), this.#log.plans);
+    this.#view = { ...QUIET, speech: TRAINING_WORDS.greet(options.playerColor === 'w'), plan: null };
   }
 
   get view(): TrainerView {
@@ -190,6 +195,7 @@ export class Trainer {
     if (moves.length === 0) return;
     // مباراة محفوظة: نقلته الأخيرة قديمة، فلا يعلّق عليها. جاهزة لزر «ليش؟»
     this.#moves = moves;
+    this.#planner.restore(moves);
     const isYours = match.view.position.turn === this.#options.playerColor;
     if (isYours) {
       this.#round = this.#readRound(moves);
@@ -258,6 +264,10 @@ export class Trainer {
     if (view.moves.join() === this.#moves.join()) return;
     const wentBack = view.moves.length < this.#moves.length;
     this.#moves = view.moves;
+    if (wentBack) {
+      this.#planner.restore(view.moves);
+      this.#logPlans();
+    }
     this.#turn += 1;
     this.#question = null;
     this.#thinking = null;
@@ -269,6 +279,10 @@ export class Trainer {
       // لعبت: ما كان ملوّنًا أو مسؤولًا عنه يخص الموقف القديم. الكلام يبقى إلى أن يرد
       this.#update({ ...QUIET });
       return;
+    }
+    if (!wentBack) {
+      this.#planner.follow(view.moves);
+      this.#logPlans();
     }
     this.#round = this.#readRound(view.moves);
     // بعد «تراجع» أو رجوع نقلتك، الكلام عن نقلته قيل من قبل. نجهزه لزر «ليش؟» فقط
@@ -469,6 +483,11 @@ export class Trainer {
         return this.#ask(threat, n);
       }
     }
+    // الخطة بعد كل ما ينبّهك، ومكان التعليق الخفيف
+    const planned = isLight(comment) ? await this.#planner.speak(this.#moves, () => turn !== this.#turn) : null;
+    if (turn !== this.#turn) return;
+    this.#logPlans();
+    if (planned) return this.#update({ ...QUIET, speech: { text: planned } });
     const speech = comment ? { text: this.#say(comment) } : TRAINING_WORDS.yourTurn;
     this.#update({ ...QUIET, speech });
   }
@@ -561,7 +580,13 @@ export class Trainer {
     const taken = last && new Scene(last.his.fenBefore).captured(last.his.uci);
     const takenOn = taken ? taken.square : null;
     const think = thinkAbout(position, wide, danger, takenOn);
-    return { position, wide, threats: danger.pieces, think };
+    const plan = this.#planner.isUseful(position, wide) ? this.#planner.goal : null;
+    return { position, wide, threats: danger.pieces, think, plan };
+  }
+
+  #logPlans(): void {
+    const { plans } = this.#planner;
+    if (JSON.stringify(plans) !== JSON.stringify(this.#log.plans ?? [])) this.#log = { ...this.#log, plans };
   }
 
   /** صيغة مختلفة كل مرة يتكرر فيها النوع نفسه. */
@@ -572,7 +597,7 @@ export class Trainer {
   }
 
   #update(change: Partial<TrainerView>): void {
-    this.#view = { ...this.#view, ...change };
+    this.#view = { ...this.#view, ...change, plan: this.#planner.line };
     for (const listener of this.#listeners) listener();
   }
 }

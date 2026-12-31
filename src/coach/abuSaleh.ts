@@ -317,7 +317,7 @@ export const ALARM_WORDS = {
     text: `لحظة، عندك أقوى بكثير. ${checks ? 'شوف كل كش عندك' : 'شوف كل نقلة تحبس ملكي'}.`,
   }),
   choose: ({ mate }: ShortMate): Speech => ({
-    text: `ما زال عندك كش مات في ${movesText(mate)}. أورّيك، ولّا تكمّل بنقلتك؟`,
+    text: `ما زال عندك كش مات في ${movesText(mate)}. أورّيك، أو تكمّل بنقلتك؟`,
   }),
   hint: ({ mate, checks }: ShortMate): Speech =>
     mate === 1

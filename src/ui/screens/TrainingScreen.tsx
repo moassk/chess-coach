@@ -88,7 +88,9 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit, onNewGame 
   const { position, outcome } = view;
   const { speech, asking, showing, choosing, think } = coach;
   const isOff = isVoided({ moves: view.moves, outcome, playerColor: match.playerColor });
-  const more = speech.more ?? (saveFailed ? SAVE_FAILED_NOTE : undefined);
+  // الخطة تبقى في السطر الصغير، إلا إذا احتاجه المدرب لحظة
+  const plan = outcome ? undefined : (coach.plan ?? undefined);
+  const more = speech.more ?? (saveFailed ? SAVE_FAILED_NOTE : plan);
 
   const { table, isBrowsing, boardOver } = useTable({
     moves: view.moves,

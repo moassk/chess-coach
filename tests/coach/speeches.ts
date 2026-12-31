@@ -9,6 +9,9 @@ import {
   TRAINING_WORDS,
   type Speech,
 } from '../../src/coach/abuSaleh';
+import type { Goal } from '../../src/coach/plan/goal';
+import type { VoidReason } from '../../src/coach/plan/progress';
+import { PLAN_WORDS, planText, VOID_TEXT } from '../../src/coach/plan/words';
 import { isThreat, type AskedThreat } from '../../src/coach/stops';
 import type { HisMove } from '../../src/coach/findings';
 import type { Benefit, Improvement } from '../../src/coach/improve';
@@ -54,6 +57,36 @@ function improvementSpeeches(): Speech[] {
   );
 }
 
+/** كل خطة بكل قطعة، بأطول مربعاتها. */
+export function allGoals(): Goal[] {
+  const own = (['q', 'r', 'b', 'n'] as const).map(piece);
+  return [
+    ...own.flatMap((one): Goal[] => [
+      { kind: 'develop', piece: one },
+      ...[0, 1, 2, 4].map((moves): Goal => ({ kind: 'improve', piece: one, moves })),
+      ...(['opens', 'kicks'] as const).map((gain): Goal => ({ kind: 'push', pawn: piece('p'), to: 'd5', gain, other: one })),
+    ]),
+    { kind: 'push', pawn: piece('p'), to: 'd5', gain: 'center', other: piece('p') },
+    { kind: 'castle' },
+    ...[true, false].map((open): Goal => ({ kind: 'rook-file', file: 'd', open })),
+    { kind: 'weak-pawn', pawn: piece('p') },
+    { kind: 'trade' },
+    ...[0, 1].map((shield): Goal => ({ kind: 'king', shield })),
+  ];
+}
+
+const planSpeeches = (): Speech[] =>
+  [
+    ...allGoals().flatMap((goal) => [
+      `خطتك: ${planText(goal)}`,
+      PLAN_WORDS.done(goal),
+      ...(Object.keys(VOID_TEXT) as VoidReason[]).map((reason) => PLAN_WORDS.void(goal, reason)),
+      ...[true, false].flatMap((safe) => [true, false].map((asks) => PLAN_WORDS.remind(goal, safe, asks))),
+    ]),
+    PLAN_WORDS.none(true),
+    PLAN_WORDS.none(false),
+  ].map((text) => ({ text }));
+
 function alarmSpeeches(): Speech[] {
   const deep: AskedThreat = { kind: 'mate-threat', deep: true, threats: [MATE], focus: [] };
   return [
@@ -98,6 +131,7 @@ export function allSpeeches(): Speech[] {
     THINK_WORDS.mate(MATE, false),
     THINK_WORDS.mate(MATE, true),
     ...alarmSpeeches(),
+    ...planSpeeches(),
     THINK_WORDS.rightMate(),
     THINK_WORDS.wrongMate(),
     ...[true, false].flatMap((safe) => [

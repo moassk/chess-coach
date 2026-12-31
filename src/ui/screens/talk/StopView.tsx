@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { MOVE_LABELS } from '../../../coach/moves';
 import { isMistake } from '../../../coach/gameReview';
+import type { GamePlan } from '../../../coach/plan/review';
 import { closingTalk, openingTalk } from '../../../coach/talk/gameTalk';
 import type { Say } from '../../../coach/talk/game';
 import { bestTalk, moveAt, playedTalk, secondBest } from '../../../coach/talk/moveTalk';
@@ -33,6 +34,8 @@ import { useTrial } from './useTrial';
 
 interface StopViewProps extends TalkViewProps {
   stop: Stop;
+  /** خطة نهاية الافتتاح، إذا كان هذا مكانها */
+  plan: GamePlan | null;
   variant: number;
   /** لحظة فيها خطأ لك: يسأل قبل أن يكشف */
   asks: boolean;
@@ -53,7 +56,7 @@ type Phase = 'ask' | 'reply' | 'try' | 'explain';
 
 /** مكان واحد في المراجعة. الرقعة والأسهم والكلام من حالة واحدة، فلا يبقى كلام نقلة فوق رقعة ثانية. */
 export function StopView(props: StopViewProps) {
-  const { game, record, stop, variant, asks, moves, onAnswer, onSkip, onDone, probe, map, headerSlot } = props;
+  const { game, record, stop, plan, variant, asks, moves, onAnswer, onSkip, onDone, probe, map, headerSlot } = props;
   const answers = realAnswers(record.answers);
   const move = typeof stop === 'number' ? moveAt(game, stop) : null;
   const known = move && answers.find(({ n }) => n === move.n);
@@ -86,8 +89,9 @@ export function StopView(props: StopViewProps) {
     if (stop === 'end') return closingTalk(game, answers, record.times);
     if (phase === 'ask') return [askAbout(game, variant)];
     if (phase === 'reply') return reply(game, stop, intent, variant);
-    return side === 'best' ? bestTalk(game, stop, variant) : playedTalk(game, stop, variant);
-  }, [game, stop, phase, intent, side, step, variant, answers.length, tested]);
+    if (side === 'best') return bestTalk(game, stop, variant);
+    return [...(plan?.says ?? []), ...playedTalk(game, stop, variant)];
+  }, [game, stop, phase, intent, side, step, variant, answers.length, tested, plan]);
   const pages = useTalkPages(says, phase !== 'try');
 
   const explain = (next: TalkSide = 'played') => {
