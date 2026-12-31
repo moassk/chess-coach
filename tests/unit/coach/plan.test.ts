@@ -238,9 +238,25 @@ it('حساب الخطة تأخر: لا يبقى كلام عن نقلة قديم�
   const script = asMaps(one.script);
   const { trainer, match, pass } = training({ moves: one.moves, playerColor: 'w', replies: [...one.replies], script, probeDelay: 1000 });
   match.play(one.castles);
-  await pass(MINIMUM_REPLY_MS + 1010 + 400);
+  // «لو مرّرت» 1000 ثم الخطة 1000. «دورك» بعد 300 من رده، وتبقى إلى الخطة
+  await pass(MINIMUM_REPLY_MS + 310);
   expect(trainer.view.speech.text).toBe('دورك.');
   await pass(1000);
+  expect(trainer.view.speech.text).toBe('دورك.');
+  await pass(1000);
+  expect(trainer.view.speech.text).toBe(one.text);
+  vi.useRealTimers();
+});
+
+it('تحليل نقلته ثم الخطة: مهلة واحدة للاثنين، لا مهلتان', async () => {
+  vi.useFakeTimers();
+  const one = PLANS[0]!;
+  const { trainer, match, pass } = training({ moves: one.moves, playerColor: 'w', replies: [...one.replies], script: asMaps(one.script), probeDelay: 200 });
+  match.play(one.castles);
+  // 200 لنقلته و200 للخطة: عند 310 لا كلام قديم
+  await pass(MINIMUM_REPLY_MS + 310);
+  expect(trainer.view.speech.text).toBe('دورك.');
+  await pass(200);
   expect(trainer.view.speech.text).toBe(one.text);
   vi.useRealTimers();
 });

@@ -487,9 +487,8 @@ export class Trainer {
     }
     // الخطة بعد كل ما ينبّهك، ومكان التعليق الخفيف
     const speaking = isLight(comment) ? this.#planner.speak(this.#moves, () => turn !== this.#turn) : Promise.resolve(null);
-    // حساب الخطة قد يطول: لا يبقى كلام عن نقلة قديمة
-    const slow = wait(STALE_MS).then(() => 'late' as const);
-    if ((await Promise.race([speaking, slow])) === 'late' && turn === this.#turn) {
+    // حساب الخطة قد يطول: المهلة نفسها من أول رده، لا مهلة ثانية
+    if ((await Promise.race([speaking, late])) === 'late' && turn === this.#turn) {
       this.#update({ ...QUIET, speech: TRAINING_WORDS.yourTurn });
     }
     const planned = await speaking;

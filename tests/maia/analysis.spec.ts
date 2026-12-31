@@ -78,7 +78,11 @@ for (const [name, color, before] of [
       await page.getByRole('button', { name: /^كل النقلات/ }).click();
       for (const [ply, move] of talk.review.moves.entries()) {
         await page.keyboard.press('ArrowLeft');
-        await expect(says).toContainText(playedTalk(talk, ply)[0]?.text ?? '');
+        // عند نهاية الافتتاح تسبقه الخطة، وهو بعد «المزيد»
+        const usual = playedTalk(talk, ply)[0]?.text ?? '';
+        await expect(says).toContainText(new RegExp(`${usual.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}|^هنا كانت خطتك`));
+        for (let i = 0; i < 6 && !((await says.textContent()) ?? '').includes(usual); i += 1) await page.locator('.talk-turn').click();
+        await expect(says).toContainText(usual);
         await expect(page.locator('.board')).toHaveAttribute('data-fen', move.fenAfter);
         const [best] = bestTalk(talk, ply);
         if (!best) continue;
