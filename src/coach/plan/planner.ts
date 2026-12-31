@@ -64,7 +64,6 @@ export class Planner {
 
   /** مباراة محفوظة، أو «تراجع»: ما قيل بعد هذا الموقف يُنسى، وما انتهى بعده يرجع مفتوحًا. */
   restore(moves: readonly string[]): void {
-    const n = moveNumber(moves.length);
     this.#plans = this.#plans
       .filter(({ from }) => this.#plyOf(from) <= moves.length)
       .map((plan) => (plan.to !== null && this.#plyOf(plan.to) > moves.length ? { ...plan, to: null } : plan));
@@ -74,17 +73,24 @@ export class Planner {
     this.#searched = last ? last.from : null;
     if (last && last.to === null) {
       const ply = this.#plyOf(last.from);
-      const goal = goalFrom(last.kind, new Scene(this.#fens.at(moves, ply)));
-      if (goal) this.#current = { goal, ply };
-      // بعد «تراجع» قد تكون تحققت قبل هذا الموقف
-      this.#settle(moves, n);
-      this.#news = null;
+      const start = new Scene(this.#fens.at(moves, ply));
+      const goal = goalFrom(last.kind, start);
+      const now = new Scene(this.#fens.at(moves, moves.length));
+      // سجل من نسخة ثانية قد يقول إنها مفتوحة وهي متحققة: يبقى كما هو، ولا نعرضها
+      if (goal && planState(goal, start, moves.slice(ply), now).state === 'open') this.#current = { goal, ply };
     }
   }
 
   /** بعد رد الخصم والدور لك: هل تحققت أو بطلت؟ */
   follow(moves: readonly string[]): void {
-    this.#settle(moves, moveNumber(moves.length));
+    if (!this.#current) return;
+    const { goal, ply } = this.#current;
+    const start = new Scene(this.#fens.at(moves, ply));
+    const found = planState(goal, start, moves.slice(ply), new Scene(this.#fens.at(moves, moves.length)));
+    if (found.state === 'open') return;
+    this.#close(moveNumber(moves.length));
+    if (found.state === 'void') this.#searched = null;
+    this.#news = found.state === 'done' ? PLAN_WORDS.done(goal) : PLAN_WORDS.void(goal, found.reason);
   }
 
   /** خطتك القائمة لها نقلة تحققها وقريبة من الأفضل الآن. */
@@ -97,17 +103,6 @@ export class Planner {
       if (!uci || !after || winChance(best.score) - winChance(score) >= LIMITS.weak) return false;
       return planState(goal, position, [uci], after).state === 'done';
     });
-  }
-
-  #settle(moves: readonly string[], n: number): void {
-    if (!this.#current) return;
-    const { goal, ply } = this.#current;
-    const start = new Scene(this.#fens.at(moves, ply));
-    const found = planState(goal, start, moves.slice(ply), new Scene(this.#fens.at(moves, moves.length)));
-    if (found.state === 'open') return;
-    this.#close(n);
-    if (found.state === 'void') this.#searched = null;
-    this.#news = found.state === 'done' ? PLAN_WORDS.done(goal) : PLAN_WORDS.void(goal, found.reason);
   }
 
   #close(n: number): void {

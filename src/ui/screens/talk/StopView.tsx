@@ -260,7 +260,7 @@ export function StopView(props: StopViewProps) {
         stop === 'start' &&
         opening && (
           <div className="talk-tools">
-            <Button onClick={() => navigate(`/openings/learn?line=${opening.line}`)}>راجع الافتتاحية</Button>
+            <Button className="talk-show" onClick={() => navigate(`/openings/learn?line=${opening.line}`)}>راجع الافتتاحية</Button>
           </div>
         )
       ) : (

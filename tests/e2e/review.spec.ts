@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { MOVE_LABELS } from '../../src/coach/moves';
 import type { Say } from '../../src/coach/talk/game';
+import { reviewOpening } from '../../src/coach/openings/review';
 import { closingTalk, openingTalk, turningPoint } from '../../src/coach/talk/gameTalk';
 import { bestTalk, moveAt, playedTalk, secondBest, talkAbout } from '../../src/coach/talk/moveTalk';
 import { askAbout, INTENT_TEXT, INTENTS, mainPoint, reply } from '../../src/coach/talk/question';
@@ -278,7 +279,8 @@ test.describe('المناقشة من أولها إلى آخرها', () => {
     await expect(title(page)).toHaveText('نظرة على المباراة');
     const place = await boardAt(page);
     const chart = await page.locator('.chart').boundingBox();
-    await expectSays(page, openingTalk(talk, USER_A.outcome));
+    // وبعدها الافتتاحية: مباراته بدأت بواحدة من الثلاث
+    await expectSays(page, [...openingTalk(talk, USER_A.outcome), ...(reviewOpening(USER_A.moves, 'b')?.says ?? [])]);
     // الرقعة على مكان الانقلاب، والجدول على الكمبيوتر يعلّم النقلة نفسها
     const turn = moveAt(talk, turningPoint(talk) ?? 0);
     await expect(page.locator('.board')).toHaveAttribute('data-fen', turn.fenAfter);
