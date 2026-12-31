@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import type { GameRecord, PlayMode } from '../../src/data/records';
+import { Game } from '../../src/engine/game';
 import { ANALYSIS_ENGINE } from '../../src/engine/stockfish/lines';
 import { analysesOf, UNFINISHED, USER_A, USER_B, voided } from '../games';
 import { trainingGame } from '../training';
@@ -81,6 +82,25 @@ for (const [name, playerColor] of COLORS) {
       });
     }
   }
+}
+
+for (const mode of ['free', 'training'] as const) {
+  test.describe(`ناقصة أقدم في الوضع نفسه، ${mode}`, () => {
+    // رجعت من نسخة احتياطية مثلًا
+    const older = { ...openGame(mode, 'w', 6), id: 'older', startedAt: '2026-11-01T09:00:00.000Z' };
+    const game = openGame(mode, 'w', 2);
+    test.use({ storageState: savedState(CHOICES, [older, game]) });
+    test('«لعبة جديدة» بعد الإلغاء ترجع لها، ولا تنهيها بلا سؤال', async ({ page }) => {
+      await setOpponent(page, {});
+      await openScreen(page, `/play/${mode}`);
+      await button(page, mode === 'training' ? 'خروج' : 'استسلام').click();
+      await page.waitForTimeout(450);
+      await button(page, /^تُلغى ولا تُحسب/).click();
+      await button(page, 'لعبة جديدة').click();
+      await expect(page.locator('.board')).toHaveAttribute('data-fen', new Game(older.moves).position.fen);
+      expect((await readDatabase(page)).find(({ id }) => id === 'older')).toEqual(older);
+    });
+  });
 }
 
 for (const [name, playerColor] of COLORS) {

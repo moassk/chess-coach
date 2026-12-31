@@ -47,7 +47,8 @@ export function TrainingScreen() {
         navigate('/');
         store.leave();
       }}
-      onNewGame={() => store.startNew({ mode: 'training', coachId: TRAINING_COACH, strength })}
+      // open لا startNew: ناقصة أقدم في الوضع نفسه تُكمل، ولا تُنهى بلا سؤال
+      onNewGame={() => store.open({ mode: 'training', coachId: TRAINING_COACH, strength })}
     />
   );
 }

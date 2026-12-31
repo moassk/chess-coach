@@ -41,7 +41,8 @@ export function QuietMatch({ mode }: { mode: 'free' | 'rated' }) {
         navigate('/');
         store.leave();
       }}
-      onNewGame={() => store.startNew({ mode, coachId, strength })}
+      // open لا startNew: ناقصة أقدم في الوضع نفسه تُكمل، ولا تُنهى بلا سؤال
+      onNewGame={() => store.open({ mode, coachId, strength })}
     />
   );
 }
