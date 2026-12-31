@@ -98,6 +98,8 @@ test.describe('50 مباراة', () => {
   test('القائمة تتمرر داخل مكانها، والسجلات كما هي', async ({ page }) => {
     await openScreen(page, '/games');
     await expect(rows(page)).toHaveCount(50);
+    // «أكثر أخطائك» يكبر لما يكتمل حسابه، فتنزل القائمة تحته. التمرير بعده
+    await expect(page.locator('.tally-waiting')).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
     expect(overflow).toBe(0);
     await rows(page).last().scrollIntoViewIfNeeded();
