@@ -1,4 +1,4 @@
-/* كمّل الفوز */
-.win-play {
-  gap: 12px;
+/* مكان الأزرار محفوظ وهي غير موجودة، فلا تتحرك الرقعة */
+.win-quiet {
+  min-height: var(--button-height);
 }
