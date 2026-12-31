@@ -39,6 +39,13 @@ async function giveUp(page: Page, mode: PlayMode) {
   await button(page, 'متأكد؟').click();
 }
 
+async function playOpening(page: Page) {
+  for (let ply = 0; ply < OPENING.length; ply += 2) {
+    await tapMove(page, OPENING[ply] ?? '');
+    await expect.poll(async () => (await readDatabase(page))[0]?.moves.length).toBe(ply + 2);
+  }
+}
+
 /** أربع نقلات وردودها، ثم استسلام، وتبقى الرقعة على الموقف الأخير. */
 async function playAndGiveUp(page: Page, mode: PlayMode) {
   await setOpponent(page, {
@@ -48,10 +55,7 @@ async function playAndGiveUp(page: Page, mode: PlayMode) {
   });
   await openScreen(page, '/');
   await startGame(page, mode);
-  for (let ply = 0; ply < OPENING.length; ply += 2) {
-    await tapMove(page, OPENING[ply] ?? '');
-    await expect.poll(async () => (await readDatabase(page))[0]?.moves.length).toBe(ply + 2);
-  }
+  await playOpening(page);
   await giveUp(page, mode);
   await expect(button(page, 'شوف النتيجة')).toBeVisible();
 }
@@ -108,11 +112,10 @@ test.describe('استرجاع نسخة فيها المباراة المفتوح�
   test.use({ storageState: savedState(QUICK) });
   for (const [mode, name] of MODES) {
     test(name, async ({ page }) => {
-      await setOpponent(page, { replies: ['e7e5', 'd2d4', 'd2d4'] });
+      await setOpponent(page, { replies: [...OPENING.filter((_, i) => i % 2 === 1), 'd2d4', 'd2d4'] });
       await openScreen(page, '/');
       await startGame(page, mode);
-      await tapMove(page, 'e2e4');
-      await expect.poll(async () => (await readDatabase(page))[0]?.moves.length).toBe(2);
+      await playOpening(page);
       // يترك المباراة مفتوحة في الذاكرة، ويروح للإعدادات من المتصفح
       await page.goBack();
       await button(page, 'خروج').click();
