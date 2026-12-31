@@ -33,6 +33,7 @@ const CALM: ReadonlySet<CoachFinding['kind']> = new Set([
   'pinned',
   'overloaded',
   'check-wins',
+  'trapped',
   'missed-mate',
   'missed-capture',
   'missed-fork',
@@ -61,6 +62,7 @@ const WHEN_DECIDED: ReadonlySet<CoachFinding['kind']> = new Set([
   'pinned',
   'overloaded',
   'check-wins',
+  'trapped',
   'missed-mate',
   'still-there',
 ]);

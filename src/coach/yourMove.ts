@@ -85,6 +85,7 @@ const LOSSES = new Set([
   'pinned',
   'overloaded',
   'check-wins',
+  'trapped',
 ]);
 /** يخسّرك قطعة أو المباراة: التدريب يرجّعه. البيدق تكفيه جملة. */
 export const isBigLoss = ({ kind }: { kind: string }): boolean => LOSSES.has(kind);
@@ -149,6 +150,7 @@ export function stillTrue(finding: MistakeReason | YourMove, now: Scene): boolea
     case 'pinned':
     case 'overloaded':
     case 'check-wins':
+    case 'trapped':
       return false;
     default:
       return true;

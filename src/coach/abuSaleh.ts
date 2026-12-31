@@ -97,6 +97,11 @@ const COMMENTS: Wordings = {
     ({ san, lost }) => `هذي تسمح لي بكش يكسب: ${describeMove(san)}، وبعدها آخذ ${yours(lost)}.`,
     ({ san, lost }) => `${describeMove(san)} كش، وأنت تحمي ملكك آخذ ${yours(lost)}.`,
   ],
+  trapped: [
+    ({ san, attacker, lost }) =>
+      `بعدها ${describeMove(san)} ${by(attacker, 'يهاجم', 'تهاجم')} ${yours(lost)}، وما ${by(lost, 'له', 'لها')} مهرب.`,
+    ({ san, lost }) => `${yours(lost)} ${by(lost, 'محبوس', 'محبوسة')}: ${describeMove(san)}، وآخذ${it(lost)} مهما رديت.`,
+  ],
   // فرصة راحت: الكلام عن الماضي
   'missed-mate': [
     (m) => `كان عندك كش مات في ${mateIn(m)}.`,

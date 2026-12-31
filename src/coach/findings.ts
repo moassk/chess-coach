@@ -30,6 +30,8 @@ export type MistakeReason = { focus: string[] } & (
   | { kind: 'overloaded'; guard: ScenePiece; first: ScenePiece; second: ScenePiece }
   /** لازم ترد على الكش، وبعدها يأخذ lost */
   | { kind: 'check-wins'; san: string; lost: ScenePiece }
+  /** attacker في مكانها بعد رده san، وlost تروح مهما رددت */
+  | { kind: 'trapped'; san: string; attacker: ScenePiece; lost: ScenePiece }
   | { kind: 'missed-capture'; target: ScenePiece; taker: ScenePiece }
   /** piece في مكانها بعد النقلة التي فاتت */
   | { kind: 'missed-fork'; piece: ScenePiece; targets: [ScenePiece, ScenePiece] }

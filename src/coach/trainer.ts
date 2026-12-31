@@ -632,6 +632,7 @@ function punishmentOf(input: YourMoveInput, finding: CoachFinding): string | nul
     case 'pinned':
     case 'overloaded':
     case 'check-wins':
+    case 'trapped':
       return input.after[0]?.pv[0] ?? null;
     default:
       return null;
