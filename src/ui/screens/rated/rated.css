@@ -1,0 +1,45 @@
+.rated {
+  gap: 16px;
+}
+
+.rated-opponent,
+.rated-test,
+.rated > .save-warning,
+.rated-actions {
+  margin-inline: var(--page-x);
+}
+
+.rated-opponent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.rated-opponent > p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.rated-strength {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+/* «اعرف مستواي» لمن لم يختبر، أو كمّله */
+.rated-test {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-block: 1px solid var(--surface-2);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.rated-actions {
+  display: grid;
+}

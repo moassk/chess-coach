@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { EMPTY_LOG } from '../../src/coach/trainer';
 import { analysesOf, LONG_GAME, longGame, LOST, WON } from '../games';
 import { expect, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, RESUME, startGame } from './inspect';
 import { DEV_SITE } from './urls';
 
 /** نوافذ الكمبيوتر المعتادة، ومنها القصيرة بعد أشرطة المتصفح. */
@@ -61,7 +61,8 @@ for (const viewport of WINDOWS) {
         const next = LONG_GAME.slice(count * 2, count * 2 + 4);
         await setOpponent(page, { replies: next.filter((_, i) => i % 2 === 1) });
         await openScreen(page, '/');
-        await page.getByRole('button', { name: count > 0 ? /^كمّل مباراتك/ : /^لعب حر/ }).click();
+        if (count > 0) await page.getByRole('button', { name: RESUME.free }).click();
+        else await startGame(page, 'free');
         await expect(page.getByText('دورك')).toBeVisible();
         await expectFits(page);
         await expectLastMoveShown(page, count);

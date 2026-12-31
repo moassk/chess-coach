@@ -30,7 +30,7 @@ test('بلا مباريات: لا حكم على أي مهارة', async ({ page 
   for (const name of NAMES) await expect(skill(page, name)).toContainText(WAIT);
   await expect(page.locator('.skill-bar')).toHaveCount(0);
   expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
-  // نقاطك والمهارات والاختبار والأوضاع الثلاثة: كلها ظاهرة بلا تمرير في كل مقاس
+  // نقاطك والمهارات والاختبار والخانات الثلاث: كلها ظاهرة بلا تمرير في كل مقاس
   const overflow = await page.evaluate(
     () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
   );

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, setOpponent, test, type FakeOpponent } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, RESUME, startGame, watchErrors } from './inspect';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const square = (page: Page, name: string) => page.locator(`[data-square="${name}"]`);
@@ -12,7 +12,7 @@ async function openGame(page: Page, opponent: FakeOpponent, confirmMoves = true)
   await openScreen(page, '/settings');
   if (!confirmMoves) await page.getByRole('switch', { name: 'أكّد النقلة قبل اللعب' }).click();
   await button(page, 'رجوع').click();
-  await page.getByRole('button', { name: /^لعب حر/ }).click();
+  await startGame(page, 'free');
   await expect(board(page)).toBeVisible();
 }
 
@@ -140,7 +140,7 @@ test('المات: مربع الملك بلون التهديد، والنتيجة
   await openGame(page, { replies: ['e7e5', 'd8h4', 'e2e4'] }, false);
   await playAll(page, ['f2f3', 'g2g4']);
   await expect(page.getByText('خسرت بكش مات')).toBeVisible();
-  await expect(page.getByText('نقلتين، لعب حر')).toBeVisible();
+  await expect(page.getByText('نقلتين، تدريب هادي')).toBeVisible();
   await expect(square(page, 'e1')).toHaveClass(/square--check/);
   await expect(button(page, 'استسلام')).toHaveCount(0);
   await expect(page.getByText('دورك')).toHaveCount(0);
@@ -179,8 +179,9 @@ test('جمود: تعادل', async ({ page }) => {
 test('الاستسلام: ضغطتان، والمزدوجة بالغلط لا تكفي، وبعد 3 ثوان يرجع الزر', async ({
   page,
 }, info) => {
-  await openGame(page, { replies: ['e7e5'] }, false);
-  await tapMove(page, 'e2e4');
+  // 4 نقلات لك: أقل منها تُلغى، ولها اختبارها في voided.spec.ts
+  await openGame(page, { replies: ['e7e5', 'b8c6', 'f8c5', 'g8f6'] }, false);
+  await playAll(page, ['e2e4', 'g1f3', 'f1c4', 'd2d3']);
   await myTurn(page);
   await button(page, 'استسلام').dblclick();
   await expect(button(page, 'متأكد؟')).toBeVisible();
@@ -199,8 +200,8 @@ test('الرجوع بالمتصفح في نص المباراة لا يضيّعه
   await myTurn(page);
   const fen = await fenOf(page);
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();
-  await page.getByRole('button', { name: /^كمّل مباراتك/ }).click();
+  await expect(page.getByRole('heading', { name: 'تدريب', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: RESUME.free }).click();
   expect(await fenOf(page)).toBe(fen);
   await myTurn(page);
 });
@@ -237,11 +238,12 @@ test('امسح التقدم: ضغطتان، وترجع كل الاختيارات
   await myTurn(page);
   await page.goBack();
   await page.getByRole('slider').fill('1200');
+  await button(page, 'خروج').click();
   await button(page, 'الإعدادات').click();
   await button(page, 'امسح التقدم وابدأ من جديد').click();
   await page.waitForTimeout(450);
   await button(page, 'متأكد؟').click();
-  await page.getByRole('button', { name: /العب حر الآن/ }).click();
+  await page.getByRole('button', { name: /^العب الآن/ }).click();
   await expect(page.locator('.opponent')).toContainText('700');
   await expect(page.locator('.square-file').first()).toHaveText('a');
   // رجع إعداد التأكيد

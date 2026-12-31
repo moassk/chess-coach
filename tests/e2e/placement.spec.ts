@@ -7,7 +7,7 @@ import { manyGames, FORTY_MOVES, WON } from '../games';
 import { measured, placement } from '../placement';
 import { readDatabase, readPlacements } from './database';
 import { expect, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, startGame, watchErrors } from './inspect';
 
 const ITEMS = bank as unknown as PlacementItem[];
 const button = (page: Page, name: string | RegExp) =>
@@ -85,8 +85,9 @@ test.describe('أول مرة', () => {
       if (n === 8) {
         expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
         await shot('game');
-        // خروج في نص المباراة، والرئيسية ترجّعك لمكانك
+        // خروج في نص المباراة، وخانة «مصنّف» ترجّعك لمكانك
         await button(page, 'خروج').click();
+        await button(page, /^مصنّف/).click();
         await expect(page.getByText(/واقف عند المباراة القصيرة/)).toBeVisible();
         await button(page, 'كمّله').click();
         await expect(page.getByText('دورك')).toBeVisible();
@@ -165,13 +166,15 @@ test.describe('لاعب من قبل الخطوة 7', () => {
   const games = [WON, ...manyGames(5).map((game) => ({ ...game, id: `old-${game.id}` }))];
   test.use({ storageState: savedState({ welcomed: true }, games, [], { version: 2 }) });
 
-  test('مبارياته كما هي، والاختبار معروض في الرئيسية بلا إجبار', async ({ page }) => {
+  test('مبارياته كما هي، والاختبار معروض في «مصنّف» بلا إجبار', async ({ page }) => {
     await openScreen(page, '/');
     await expect(points(page)).toHaveText('700؟');
+    await button(page, /^مصنّف/).click();
     await expect(button(page, 'اعرف مستواي')).toBeVisible();
+    await button(page, 'خروج').click();
     const byId = (all: { id: string }[]) => [...all].sort((a, b) => a.id.localeCompare(b.id));
     expect(byId(await readDatabase(page))).toEqual(byId(games));
-    await button(page, /^لعب حر/).click();
+    await startGame(page, 'free');
     await expect(page.locator('.board')).toBeVisible();
     expect(await readPlacements(page)).toEqual([]);
   });
@@ -193,7 +196,7 @@ test.describe('إعادة الاختبار', () => {
   test.describe('بعد 10 مصنفات', () => {
     test.use({ storageState: savedState({ welcomed: true }, rated, [], { placements: [first] }) });
     test('تُعرض للمقارنة', async ({ page }) => {
-      await openScreen(page, '/');
+      await openScreen(page, '/rated');
       await expect(page.getByText('لعبت 10 مصنفة بعد اختبارك. قارن نفسك')).toBeVisible();
       await button(page, 'اختبار جديد').click();
       await expect(page.getByRole('heading', { name: 'كم تلعب شطرنج؟' })).toBeVisible();
@@ -207,7 +210,8 @@ test.describe('إعادة الاختبار', () => {
     test('تقارنك بنفسك ولا تغيّر نقاطك', async ({ page }) => {
       await openScreen(page, '/');
       const before = await points(page).textContent();
-      await expect(page.locator('.home-test')).toHaveCount(0);
+      await openScreen(page, '/rated');
+      await expect(page.locator('.rated-test')).toHaveCount(0);
       await openScreen(page, '/test?result=again');
       await expect(points(page)).toHaveText('1040');
       await expect(page.getByText('الاختبار اللي قبله: 900')).toBeVisible();

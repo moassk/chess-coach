@@ -1,0 +1,9 @@
+.drill-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}

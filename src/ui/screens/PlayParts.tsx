@@ -3,7 +3,7 @@ import type { Coach } from '../../coach/coaches';
 import { pointsText } from '../../coach/rating';
 import { useSavedData } from '../data';
 
-/** اسم المدرب وقوته، في التدريب واللعب الحر والمصنفة. */
+/** اسم المدرب وقوته، في التدريب والتدريب الهادي والمصنفة. */
 export function CoachName({ coach, strength }: { coach: Coach; strength: number }) {
   return (
     <div className="play-name">

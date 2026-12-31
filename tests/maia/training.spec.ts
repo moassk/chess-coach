@@ -10,13 +10,7 @@ import { legalMoves } from '../../src/engine/rules';
 import { Scene } from '../../src/engine/scene';
 import { readDatabase } from '../e2e/database';
 import { savedState } from '../e2e/fixtures';
-import {
-  inspectLayout,
-  NO_PROBLEMS,
-  openScreen,
-  reloadScreen,
-  watchErrors,
-} from '../e2e/inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, RESUME, watchErrors } from '../e2e/inspect';
 import { loadStockfish } from '../engine/stockfish';
 import { WON } from '../games';
 import { trainingGame } from '../training';
@@ -256,7 +250,7 @@ for (const [name, player, before] of [
           const fen = await fenOf(page);
           await button(page, 'خروج').click();
           await button(page, 'أكمّلها بعدين').click();
-          await page.getByRole('button', { name: /^كمّل التدريب/ }).click();
+          await page.getByRole('button', { name: RESUME.training }).click();
           await expect.poll(() => fenOf(page)).toBe(fen);
           bot.did.push('خروج ورجوع');
         }

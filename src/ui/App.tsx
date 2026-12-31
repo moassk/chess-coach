@@ -12,11 +12,18 @@ import { DrillsProvider } from './drills';
 import { DrillsScreen } from './screens/drills/DrillsScreen';
 import { GamesScreen } from './screens/GamesScreen';
 import { HomeScreen } from './screens/HomeScreen';
+import { OpeningLearnScreen } from './screens/openings/OpeningLearnScreen';
+import { OpeningsScreen } from './screens/openings/OpeningsScreen';
 import { PlacementScreen } from './screens/placement/PlacementScreen';
+import { PuzzlePlayScreen } from './screens/puzzles/PuzzlePlayScreen';
+import { PuzzlesScreen } from './screens/puzzles/PuzzlesScreen';
+import { WinPlayScreen } from './screens/puzzles/WinPlayScreen';
+import { RatedScreen } from './screens/rated/RatedScreen';
 import { ResultScreen } from './screens/ResultScreen';
 import { ReviewScreen } from './screens/ReviewScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { SpeedScreen } from './screens/SpeedScreen';
+import { TrainScreen } from './screens/train/TrainScreen';
 import { TrainingScreen } from './screens/TrainingScreen';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 // بعد الشاشات، لأنها تعدّل فراغاتها
@@ -25,9 +32,16 @@ import './styles/stages.css';
 const SCREENS: Record<Route, ReactNode> = {
   '/': <HomeScreen />,
   '/welcome': <WelcomeScreen />,
+  '/train': <TrainScreen />,
   '/play/free': <QuietMatch key="free" mode="free" />,
+  '/rated': <RatedScreen />,
   '/play/rated': <QuietMatch key="rated" mode="rated" />,
   '/play/training': <TrainingScreen />,
+  '/puzzles': <PuzzlesScreen />,
+  '/puzzles/play': <PuzzlePlayScreen />,
+  '/puzzles/win': <WinPlayScreen />,
+  '/openings': <OpeningsScreen />,
+  '/openings/learn': <OpeningLearnScreen />,
   '/test': <PlacementScreen />,
   '/result': <ResultScreen />,
   '/review': <ReviewScreen />,

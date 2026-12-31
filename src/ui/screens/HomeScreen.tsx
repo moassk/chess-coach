@@ -1,25 +1,39 @@
-import { COACHES } from '../../coach/coaches';
 import { pointsText, settleText } from '../../coach/rating';
-import { MODES } from '../../data/modes';
-import { Avatar } from '../components/Avatar';
+import { MODES, SLOTS, type Slot } from '../../data/modes';
 import { ChoiceButton, SmallButton } from '../components/Button';
-import { Skills } from '../components/Skills';
-import { StrengthSlider } from '../components/StrengthSlider';
-import { SettingsButton } from '../components/TopBar';
 import { SaveWarning } from '../components/SaveWarning';
-import { DrillRow } from './DrillRow';
-import { TestRow } from './TestRow';
+import { Skills } from '../components/Skills';
+import { SettingsButton } from '../components/TopBar';
 import { useSavedData } from '../data';
 import { navigate } from '../router';
-import { useAppState } from '../state';
 import { unfinishedNote } from '../unfinishedNote';
 import './home.css';
 
+/**
+ * زر الخانة. فيها مباراة ناقصة: «كمّل…» يفتحها مباشرة، واسم الخانة جنبه يفتح شاشتها.
+ * ناقصتان في الخانة: آخر واحدة لعبتها، والاثنتان في شاشتها.
+ */
+function SlotButton({ slot, primary }: { slot: Slot; primary: boolean }) {
+  const { unfinished } = useSavedData();
+  const [game] = slot.modes
+    .flatMap((mode) => unfinished[mode] ?? [])
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  if (!game) {
+    return <ChoiceButton primary={primary} title={slot.name} note={slot.homeLine} onClick={() => navigate(slot.path)} />;
+  }
+  const mode = MODES[game.mode];
+  return (
+    <div className="home-slot">
+      <ChoiceButton primary={primary} title={mode.resume} note={unfinishedNote(game)} onClick={() => navigate(mode.path)} />
+      <button type="button" className="home-slot-open" onClick={() => navigate(slot.path)}>
+        {slot.name}
+      </button>
+    </div>
+  );
+}
+
 export function HomeScreen() {
-  const { unfinished, rating } = useSavedData();
-  const { coachId } = useAppState();
-  const coach = COACHES[coachId];
-  const modes = Object.values(MODES);
+  const { rating } = useSavedData();
   const settle = settleText(rating.ratedGames);
   return (
     <main className="page home">
@@ -35,36 +49,11 @@ export function HomeScreen() {
         {settle && <p>{settle}</p>}
       </header>
       <Skills />
-      <TestRow />
-      <DrillRow />
-      <section className="home-coach">
-        <div className="coach-line">
-          <Avatar coach={coach} size="medium" />
-          <div className="coach-line-text">
-            <div className="coach-line-name">{coach.name}</div>
-            <div className="coach-line-note">{coach.homeLine}</div>
-          </div>
-          <SmallButton look="outline" onClick={() => navigate('/coaches')}>
-            غيّر
-          </SmallButton>
-        </div>
-        <StrengthSlider coachId={coachId} label={coach.strengthLabel} />
-      </section>
       <SaveWarning />
-      <div className="page-end home-modes">
-        {modes.map((mode) => {
-          const game = unfinished[mode.id];
-          return (
-            <ChoiceButton
-              key={mode.path}
-              // الأول هو الأساسي
-              primary={mode === modes[0]}
-              title={game ? mode.resume : mode.name}
-              note={game ? unfinishedNote(game) : mode.homeLine}
-              onClick={() => navigate(mode.path)}
-            />
-          );
-        })}
+      <div className="page-end home-slots">
+        {Object.values(SLOTS).map((slot) => (
+          <SlotButton key={slot.path} slot={slot} primary={slot === SLOTS.training} />
+        ))}
       </div>
     </main>
   );

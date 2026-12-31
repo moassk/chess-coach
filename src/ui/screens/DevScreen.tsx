@@ -1,3 +1,4 @@
+import { MODES, SLOTS } from '../../data/modes';
 import { hrefOf, navigate } from '../router';
 import './dev.css';
 
@@ -8,9 +9,12 @@ const LINKS: { title: string; items: [text: string, path: string][] }[] = [
     items: [
       ['أول دخول', '/welcome'],
       ['الرئيسية', '/'],
-      ['تدريب', '/play/training'],
-      ['لعب حر', '/play/free'],
-      ['مصنفة', '/play/rated'],
+      ...Object.values(SLOTS).map(({ name, path }): [string, string] => [name, path]),
+      ...Object.values(MODES).map(({ name, path }): [string, string] => [`مباراة ${name}`, path]),
+      ['لغز', '/puzzles/play'],
+      ['كمّل الفوز', '/puzzles/win'],
+      ['تعلّم الافتتاحيات', '/openings'],
+      ['خط الافتتاحية', '/openings/learn'],
       ['اختبار المستوى', '/test'],
       ['نهاية آخر مباراة', '/result'],
       ['مناقشة آخر مباراة', '/review'],

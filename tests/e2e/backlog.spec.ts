@@ -6,12 +6,13 @@ import type { PositionLines } from '../../src/engine/stockfish/lines';
 import { analysesOf, DRAWN, linesOf, UNFINISHED, USER_A, USER_B, USER_C } from '../games';
 import { readDatabase, readStore } from './database';
 import { analyzedPositions, expect, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, RESUME, startGame, watchErrors } from './inspect';
 
 /** مباريات منتهية بلا تحليل محفوظ: «حلّلها» بضغطة، والأحدث أولًا، والخروج يوقفها. */
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
-const row = (page: Page) => page.locator('.home-drills');
+const MISTAKES = '/puzzles?tab=mistakes';
+const row = (page: Page) => page.locator('.drill-offer');
 const CHOICES = { settings: { ...DEFAULT_CHOICES.settings, confirmMove: false }, welcomed: true };
 const withId = (game: GameRecord, n: number): GameRecord => ({
   ...game,
@@ -35,7 +36,7 @@ test.describe('ثلاث مباريات بلا تحليل', () => {
     test.slow();
     const errors = watchErrors(page);
     await setOpponent(page, { positions, analysisDelay: 6 });
-    await openScreen(page, '/');
+    await openScreen(page, MISTAKES);
     await expect(row(page)).toContainText('عندك 3 مباريات ما تحللت');
     await expect(row(page)).not.toContainText('تطلع من مبارياتك');
     // لا يبدأ وحده
@@ -49,7 +50,7 @@ test.describe('ثلاث مباريات بلا تحليل', () => {
       const seen: string[] = [];
       Object.assign(window, { seen });
       new MutationObserver(() => {
-        const now = document.querySelector('.home-drills p')?.textContent ?? '';
+        const now = document.querySelector('.drill-offer p')?.textContent ?? '';
         if (seen.at(-1) !== now) seen.push(now);
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
@@ -74,10 +75,11 @@ test.describe('ثلاث مباريات بلا تحليل', () => {
 
   test('بدء مباراة في النص: يقف فورًا، وما اكتمل محفوظ، والباقي ينتظر بعدده', async ({ page }) => {
     await setOpponent(page, { positions, analysisDelay: 12 });
-    await openScreen(page, '/');
+    await openScreen(page, MISTAKES);
     await button(page, 'حلّلها').click();
     await expect(row(page)).toContainText('2 من 3', { timeout: 15_000 });
-    await button(page, /^لعب حر/).click();
+    await button(page, 'خروج').click();
+    await startGame(page, 'free');
     await expect(page.locator('.board')).toBeVisible();
     await page.waitForTimeout(100);
     const stopped = (await analyzedPositions(page)).length;
@@ -86,8 +88,11 @@ test.describe('ثلاث مباريات بلا تحليل', () => {
     expect((await saved(page)).map(({ id }) => id)).toEqual([C.id]);
     await button(page, 'خروج').click();
     // عنده تمارين جاهزة الآن: زرها كما هو، والباقي في «مبارياتي»
+    await button(page, /^ألغاز/).click();
+    await page.getByRole('tab', { name: 'غلطاتي' }).click();
     await expect(button(page, 'درّبني على غلطاتي')).toBeEnabled();
     await expect(button(page, 'حلّلها')).toHaveCount(0);
+    await button(page, 'خروج').click();
     await button(page, 'مبارياتي').click();
     await expect(page.locator('.tally')).toContainText('عندك مباراتين ما تحللت');
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
@@ -100,7 +105,7 @@ test.describe('ثلاث مباريات بلا تحليل', () => {
 
   test('المحرك تعطل: يقولها، والضغط ثانية يكمل', async ({ page }) => {
     await setOpponent(page, { positions, analysisFailures: 2 });
-    await openScreen(page, '/');
+    await openScreen(page, MISTAKES);
     await button(page, 'حلّلها').click();
     await expect(row(page)).toContainText('ما قدرت أكمّل التحليل. جرّب مرة ثانية');
     await button(page, 'حلّلها').click();
@@ -113,7 +118,7 @@ test.describe('مباراة وحدة، والباقي محلل ولا شيء ج�
   test.use({ storageState: savedState(CHOICES, [clean, C], analysesOf([clean]).map((one) => ({ ...one, mistakes: { version: MISTAKES_VERSION, list: [] } }))) });
   test('بصيغة المفرد', async ({ page }) => {
     await setOpponent(page, { positions });
-    await openScreen(page, '/');
+    await openScreen(page, MISTAKES);
     await expect(row(page)).toContainText('عندك مباراة وحدة ما تحللت');
     await expect(button(page, 'حلّلها')).toBeEnabled();
   });
@@ -124,7 +129,7 @@ test.describe('ناقصة ومتروكة فقط', () => {
   test.use({ storageState: savedState(CHOICES, [left, UNFINISHED]) });
   test('ليست منتهية: «تطلع من مبارياتك بعد ما تلعب»', async ({ page }) => {
     await setOpponent(page, {});
-    await openScreen(page, '/');
+    await openScreen(page, MISTAKES);
     await expect(row(page)).toContainText('تطلع من مبارياتك بعد ما تلعب');
     await expect(button(page, 'درّبني على غلطاتي')).toBeDisabled();
   });
@@ -146,18 +151,18 @@ for (const [name, playerColor] of [
       const moves = UNFINISHED.moves.slice(0, plies);
       const open: GameRecord = { ...UNFINISHED, playerColor, moves };
       const left: GameRecord = { ...withId(open, 6), abandoned: true };
-      const winner = playerColor === 'w' ? 'b' : 'w';
-      const done: GameRecord = { ...withId(open, 7), outcome: { winner, reason: 'resignation' } };
+      // تعادل: استسلام بهذا القصر يلغيها، فلا نتيجة لها
+      const done: GameRecord = { ...withId(open, 7), outcome: { winner: null, reason: 'repetition' } };
       test.use({ storageState: savedState(CHOICES, [left, done, open]) });
       test('الرئيسية و«تركتها» والنتيجة و«عندك مباراة ناقصة»: نفس العدد', async ({ page }) => {
         expect(new Game(moves).position.outcome).toBeNull();
         await setOpponent(page, {});
         await openScreen(page, '/');
-        await expect(button(page, /^كمّل مباراتك/)).toContainText(`ضد أبو صالح، ${text}`);
+        await expect(button(page, RESUME.free)).toContainText(`ضد أبو صالح، ${text}`);
         await openScreen(page, '/games');
         await expect(page.locator('.games-title--left')).toHaveText(`تركتها بعد ${text}`);
         await openScreen(page, `/result?game=${done.id}`);
-        await expect(page.locator('.result-title p').first()).toHaveText(`${text}، لعب حر`);
+        await expect(page.locator('.result-title p').first()).toHaveText(`${text}، تدريب هادي`);
         await button(page, 'لعبة جديدة').click();
         await expect(page.locator('.result-lesson')).toContainText(`ضد أبو صالح، ${text}.`);
       });

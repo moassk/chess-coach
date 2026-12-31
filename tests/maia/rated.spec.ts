@@ -7,7 +7,7 @@ import { seededRandom } from '../../src/engine/pick';
 import { legalMoves } from '../../src/engine/rules';
 import { readDatabase } from '../e2e/database';
 import { savedState } from '../e2e/fixtures';
-import { openScreen, reloadScreen, watchErrors } from '../e2e/inspect';
+import { openScreen, reloadScreen, startGame, watchErrors } from '../e2e/inspect';
 import { loadStockfish } from '../engine/stockfish';
 import { manyGames } from '../games';
 
@@ -58,7 +58,7 @@ for (const [name, player, before] of [
       const start = playerRating([...before], []);
       await openScreen(page, '/');
       await expect(page.locator('.home-points')).toHaveText(pointsText(start.points, start.ratedGames));
-      await button(page, /^مصنفة/).click();
+      await startGame(page, 'rated');
       await expect(page.locator('.opponent')).toContainText(String(autoStrength(start.points)));
 
       const over = button(page, 'شوف النتيجة');

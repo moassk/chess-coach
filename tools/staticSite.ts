@@ -99,7 +99,10 @@ export function staticSite(): Plugin {
           this.emitFile({ type: 'asset', fileName, source });
 
         for (const route of ROUTES) {
-          if (route !== '/') emit(`${route.slice(1)}.html`, index.source);
+          if (route === '/') continue;
+          emit(`${route.slice(1)}.html`, index.source);
+          // «/puzzles» ملف ومجلد معًا («/puzzles/play»): بالشرطة الأخيرة يفتح المجلد
+          if (ROUTES.some((other) => other.startsWith(`${route}/`))) emit(`${route.slice(1)}/index.html`, index.source);
         }
         emit('404.html', index.source);
         emit('manifest.webmanifest', manifest(BASE_PATH));

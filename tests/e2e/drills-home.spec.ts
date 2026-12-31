@@ -8,11 +8,11 @@ import { analyzedPositions, expect, savedState, setOpponent, test } from './fixt
 import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
 import { screenPath } from './urls';
 
-/** مكان «درّبني على غلطاتي»: الرئيسية، ونهاية المباراة، و«أكثر أخطائك» في «مبارياتي». */
+/** مكان «درّبني على غلطاتي»: تبويب «غلطاتي» في «ألغاز»، ونهاية المباراة، و«أكثر أخطائك» في «مبارياتي». */
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
 const drill = (page: Page) => button(page, 'درّبني على غلطاتي');
-const row = (page: Page) => page.locator('.home-drills');
+const row = (page: Page) => page.locator('.drill-offer');
 const CHOICES = { settings: { ...DEFAULT_CHOICES.settings, confirmMove: false }, welcomed: true };
 const withId = (game: GameRecord, n: number, change: Partial<GameRecord> = {}): GameRecord => ({
   ...game,
@@ -26,27 +26,37 @@ const keyAt = (game: GameRecord, ply: number) =>
   new Game(game.moves.slice(0, ply)).position.fen.split(' ').slice(0, 4).join(' ');
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
-async function openHome(page: Page) {
+async function openTab(page: Page) {
   await page.clock.setFixedTime(NOW);
   await setOpponent(page, {});
-  await openScreen(page, '/');
+  await openScreen(page, '/puzzles?tab=mistakes');
 }
 
-test.describe('الرئيسية، ومباريات محللة', () => {
+test.describe('«غلطاتي»، ومباريات محللة', () => {
   const games = [...THREE, { ...UNFINISHED, mode: 'training' as const, training: { stops: [], questions: [] } }];
   test.use({ storageState: savedState(CHOICES, games, analysesOf(THREE)) });
   test('العدد والزر، بلا تمرير، ولا شيء ناقص', async ({ page }, info) => {
     const errors = watchErrors(page);
-    await openHome(page);
+    await openTab(page);
     await expect(row(page)).toContainText('13 تمرين جاهز');
     await expect(drill(page)).toBeEnabled();
-    for (const name of ['مبارياتي', 'الإعدادات', 'غيّر', 'اعرف مستواي']) await expect(button(page, name)).toBeVisible();
-    for (const name of [/^كمّل التدريب/, /^لعب حر/, /^مصنفة/]) await expect(button(page, name)).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('.skill')).toHaveCount(3);
+    for (const name of ['متدرجة', 'غلطاتي', 'كمّل الفوز']) {
+      await expect(page.getByRole('tab', { name })).toBeInViewport({ ratio: 1 });
+    }
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
     await page.screenshot({ path: `screenshots/${info.project.name}/home-drills.png` });
+    // الرئيسية قبلها: لا شيء ناقص، بلا تمرير
+    await button(page, 'خروج').click();
+    for (const name of ['مبارياتي', 'الإعدادات']) await expect(button(page, name)).toBeVisible();
+    for (const name of [/^كمّل التدريب/, /^تدريب/, /^ألغاز/, /^مصنّف/]) {
+      await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.locator('.skill')).toHaveCount(3);
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
     const before = await page.locator('.home-points').textContent();
+    await button(page, /^ألغاز/).click();
+    await page.getByRole('tab', { name: 'غلطاتي' }).click();
     await drill(page).click();
     await expect.poll(() => screenPath(page.url())).toBe('/drills');
     await expect(page.locator('.drill-count')).toHaveText('1 من 5');
@@ -56,14 +66,15 @@ test.describe('الرئيسية، ومباريات محللة', () => {
     await button(page, 'التالي').click();
     await button(page, 'خروج').click();
     await expect(row(page)).toContainText('12 تمرين جاهز');
+    await button(page, 'خروج').click();
     await expect(page.locator('.home-points')).toHaveText(before ?? '');
     expect(errors).toEqual([]);
   });
 });
 
-test.describe('الرئيسية بلا مباريات', () => {
+test.describe('«غلطاتي» بلا مباريات', () => {
   test('معطّل والسبب جنبه', async ({ page }) => {
-    await openHome(page);
+    await openTab(page);
     await expect(row(page)).toContainText('تطلع من مبارياتك بعد ما تلعب');
     await expect(drill(page)).toBeDisabled();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
@@ -82,7 +93,7 @@ test.describe('كلها تنتظر', () => {
   }));
   test.use({ storageState: savedState(CHOICES, THREE.slice(0, 1), analysesOf(THREE.slice(0, 1)), { drills }) });
   test('معطّل، ومتى يرجع أقربها', async ({ page }) => {
-    await openHome(page);
+    await openTab(page);
     await expect(row(page)).toContainText('أقربها يرجع لك بعد 3 أيام');
     await expect(drill(page)).toBeDisabled();
   });
@@ -90,8 +101,8 @@ test.describe('كلها تنتظر', () => {
 
 test.describe('مباراة لم تُحلل', () => {
   test.use({ storageState: savedState(CHOICES, THREE) });
-  test('لا تُحسب، ولا يبدأ تحليلها من الرئيسية', async ({ page }) => {
-    await openHome(page);
+  test('لا تُحسب، ولا يبدأ تحليلها وحده', async ({ page }) => {
+    await openTab(page);
     await expect(row(page)).toContainText('عندك 3 مباريات ما تحللت');
     expect(await analyzedPositions(page)).toEqual([]);
   });
@@ -125,15 +136,15 @@ test.describe('نهاية المباراة', () => {
 });
 
 test.describe('مباراة بلا غلطات', () => {
-  const clean = withId(WON, 5, { moves: WON.moves.slice(0, 6), outcome: { winner: 'b', reason: 'resignation' } });
+  const clean = withId(WON, 5, { moves: WON.moves.slice(0, 8), outcome: { winner: 'b', reason: 'resignation' } });
   const line = (uci: string) => [{ score: { cp: 0 }, pv: [uci] }];
   test.use({ storageState: savedState(CHOICES, [clean]) });
-  test('لا سطر، والرئيسية تقول ليش', async ({ page }) => {
+  test('لا سطر، و«غلطاتي» تقول ليش', async ({ page }) => {
     await setOpponent(page, { analysis: [...clean.moves.map(line), line('a2a3')] });
     await openScreen(page, '/result');
     await expect(page.locator('.result-table')).toBeVisible();
     await expect(page.locator('.result-drills')).toHaveCount(0);
-    await button(page, 'خروج').click();
+    await openScreen(page, '/puzzles?tab=mistakes');
     await expect(row(page)).toContainText('ما لقيت غلطة تصلح تمرين');
   });
 });

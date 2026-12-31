@@ -11,7 +11,7 @@ import { useSavedData } from '../../data';
 import { useCloseSession, useDrillSession, useDrillShelf } from '../../drills';
 import { counter } from '../../format';
 import { navigate, useQuery } from '../../router';
-import { DrillFrame } from './DrillFrame';
+import { DrillFrame, DRILLS_HOME } from './DrillFrame';
 import { DrillView } from './DrillView';
 
 /** رقعة البداية وراء ختام الجلسة، فلا تتحرك الشاشة */
@@ -82,7 +82,7 @@ function SessionEnd({ session, restart, coachId }: SessionEndProps) {
   const total = session?.drills.length ?? 0;
   const clean = [...(session?.clean.values() ?? [])].filter(Boolean).length;
   const done = () => {
-    navigate('/');
+    navigate(DRILLS_HOME);
     close();
   };
   return (

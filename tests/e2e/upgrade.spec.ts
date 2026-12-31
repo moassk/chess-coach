@@ -2,8 +2,8 @@ import type { DrillRecord } from '../../src/coach/drills/schedule';
 import { GAME_LINES, analysesOf, manyGames, UNFINISHED, USER_A, USER_B, USER_C, WON } from '../games';
 import { placement } from '../placement';
 import { PRACTICED } from '../practice';
-import { THREAT_MOVES, trainingGame } from '../training';
-import { databaseVersion, readPractice, readStore, STORES } from './database';
+import { playMove, THREAT_MOVES, THREAT_SCRIPT, trainingGame } from '../training';
+import { databaseVersion, readDatabase, readPractice, readStore, STORES } from './database';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { openScreen, reloadScreen, watchErrors } from './inspect';
 
@@ -97,5 +97,25 @@ test.describe('إصدار 5', () => {
     await page.locator('input[type="file"]').setInputFiles(path);
     await expect(page.getByText(/^رجعت مباراة وحدة/)).toBeVisible();
     await expect.poll(async () => (await readPractice(page)).length).toBe(PRACTICED.length);
+  });
+});
+
+test.describe('مباراة بدأت من خط افتتاحية، وفيها تنبيهات وخطة', () => {
+  const log = {
+    stops: [],
+    questions: [],
+    alerts: [{ kind: 'missed-mate' as const, n: 2 }],
+    plans: [{ kind: 'castle', from: 1, to: null }],
+  };
+  const game = { ...trainingGame(THREAT_MOVES), opening: 'italian-1', training: log };
+  test.use({ storageState: savedState(CHOICES, [game]) });
+  test('إكمالها لا يضيّع منها شيئًا', async ({ page }) => {
+    await setOpponent(page, THREAT_SCRIPT);
+    await openScreen(page, '/play/training');
+    await playMove(page, 'd2d3');
+    await expect.poll(async () => (await readDatabase(page))[0]?.training?.stops.length).toBe(1);
+    const [saved] = await readDatabase(page);
+    expect(saved).toMatchObject({ opening: 'italian-1', training: { alerts: log.alerts, plans: log.plans } });
+    expect(saved?.moves.length).toBeGreaterThan(game.moves.length);
   });
 });

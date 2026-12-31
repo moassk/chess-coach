@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
 import bank from '../../src/coach/placement/bank.json' with { type: 'json' };
 import { answerOf, type PlacementItem } from '../../src/coach/placement/item';
-import type { GameRecord, PlacementRecord } from '../../src/data/records';
-import { analysesOf, DRAWN, LOST, USER_A, WON } from '../games';
+import type { DrillRecord } from '../../src/coach/drills/schedule';
+import type { GameRecord, PlacementRecord, PracticeRecord } from '../../src/data/records';
+import { analysesOf, DRAWN, longGame, LOST, UNFINISHED, USER_A, WON } from '../games';
 import {
   playMove,
   QUIET_MOVES,
@@ -12,8 +13,10 @@ import {
   trainingGame,
 } from '../training';
 import { placement } from '../placement';
-import { savedState, setOpponent, type FakeOpponent } from './fixtures';
+import { COACH_CASES } from './coach/cases';
+import { savedState, setOpponent, type FakeOpponent, type SavedChoices } from './fixtures';
 import { openScreen } from './inspect';
+import { PUZZLE_CASES } from './puzzles/cases';
 import { fakeLines } from '../trial';
 import { DEV_SITE, SITE } from './urls';
 
@@ -35,6 +38,10 @@ export interface ScreenCase {
   games?: GameRecord[];
   /** اختبارات المستوى المحفوظة قبل فتحها */
   placements?: PlacementRecord[];
+  /** سجلات التمارين والتدريب المحفوظة، والاختيارات فوق «دخل من قبل» */
+  drills?: DrillRecord[];
+  practice?: readonly PracticeRecord[];
+  choices?: SavedChoices;
   opponent?: FakeOpponent;
   /** عنصر يظهر بعد أن تجهز الشاشة */
   shows?: string;
@@ -67,6 +74,13 @@ const FIRST = {
   disabledOnDesktop: ['أول المباراة', 'النقلة السابقة', 'النقلة التالية', 'آخر المباراة'],
 };
 
+/** مباراة ناقصة في كل وضع. */
+const ALL_OPEN = [
+  longGame(5),
+  trainingGame(THREAT_MOVES),
+  { ...UNFINISHED, id: 'open-rated', mode: 'rated' as const },
+];
+
 const TALK = { games: [USER_A], disabled: [], fits: true };
 const TRAINING = {
   path: '/play/training',
@@ -97,7 +111,7 @@ export const SCREENS: ScreenCase[] = [
       await page.locator('.step--current').waitFor();
     },
   },
-  { name: '03-free-play', path: '/play/free', ...FIRST, fits: true },
+  { name: '03-quiet-training', path: '/play/free', ...FIRST, fits: true },
   { name: '03-rated', path: '/play/rated', ...FIRST, fits: true },
   { name: '04-sample-result', path: '/dev/result', devOnly: true, disabled: [] },
   { name: '04-won', path: '/result', games: [WON], disabled: [] },
@@ -182,8 +196,22 @@ export const SCREENS: ScreenCase[] = [
     fits: true,
     shows: '.board',
   },
+  { name: '08-home', path: '/', disabled: [] },
+  { name: '08-home-resume', path: '/', games: ALL_OPEN, disabled: [] },
+  { name: '20-train', path: '/train', disabled: [] },
+  // أطول حالة: ناقصة من كل نوع، ونورة، والمدرب يتكلم
+  { name: '20-train-both', path: '/train', games: ALL_OPEN, choices: { coachId: 'noura' }, disabled: [] },
+  { name: '20-train-quiet', path: '/train', choices: { coachId: 'noura', coachQuiet: true }, disabled: [] },
+  { name: '21-puzzles', path: '/puzzles', disabled: [] },
   // بلا مباراة محللة لا تمارين، والسبب جنبه
-  { name: '08-home', path: '/', disabled: ['درّبني على غلطاتي'] },
+  { name: '21-mistakes', path: '/puzzles?tab=mistakes', disabled: ['درّبني على غلطاتي'] },
+  { name: '21-wins', path: '/puzzles?tab=wins', disabled: [] },
+  { name: '21-puzzle-play', path: '/puzzles/play', disabled: [] },
+  { name: '21-win-play', path: '/puzzles/win', disabled: [] },
+  { name: '22-openings', path: '/openings', disabled: [] },
+  { name: '22-opening-learn', path: '/openings/learn', disabled: [] },
+  { name: '23-rated', path: '/rated', disabled: [] },
+  { name: '23-rated-resume', path: '/rated', games: ALL_OPEN, disabled: [] },
   { name: '09-coaches', path: '/coaches', disabled: [] },
   {
     name: '10-settings',
@@ -201,16 +229,21 @@ export const SCREENS: ScreenCase[] = [
       await page.locator('.square--focus').waitFor();
     },
   },
+  ...PUZZLE_CASES,
+  ...COACH_CASES,
 ];
 
 export const siteOf = ({ devOnly }: ScreenCase) => (devOnly ? DEV_SITE : SITE);
 
 /** ما على الجهاز قبل فتح الشاشة. */
-export const stateOf = ({ firstVisit, games = [], placements = [] }: ScreenCase) => {
+export const stateOf = (screen: ScreenCase) => {
+  const { firstVisit, games = [], placements = [], drills = [], practice = [], choices } = screen;
   // الناقصة بلا تحليل محفوظ
   const finished = games.filter(({ outcome }) => outcome !== null);
-  return savedState(firstVisit ? null : { welcomed: true }, games, analysesOf(finished), {
+  return savedState(firstVisit ? null : { welcomed: true, ...choices }, games, analysesOf(finished), {
     placements,
+    drills,
+    practice,
   });
 };
 

@@ -137,7 +137,7 @@ export const deepenedPositions = (page: Page) =>
   page.evaluate(() => (window as unknown as { deepened: string[] }).deepened);
 
 /** قد يكون حُفظ قبل إضافة إعداد جديد */
-type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Settings> };
+export type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Settings> };
 
 /**
  * ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB.

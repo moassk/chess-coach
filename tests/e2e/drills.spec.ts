@@ -9,7 +9,6 @@ import { fakeLines, fenAfter } from '../trial';
 import { readDatabase, readDrills } from './database';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from './inspect';
-import { screenPath } from './urls';
 
 /** «درّبني على غلطاتي»، من مباريات المستخدم الثلاث. الأجوبة من تحليلها المحفوظ، وغيرها من محرك وهمي. */
 const button = (page: Page, name: string | RegExp) =>
@@ -162,7 +161,7 @@ test.describe('جلسة كاملة', () => {
 
     // إغلاق في النص: ما تدرّب عليه محفوظ، والباقي ينتظر
     await button(page, 'خروج').click();
-    await expect.poll(() => screenPath(page.url())).toBe('/');
+    await expect(page).toHaveURL(/\/puzzles\?tab=mistakes$/);
     await reloadScreen(page);
     await openScreen(page, '/drills');
     await expect(says(page)).toHaveText(/^دورك/);
@@ -250,7 +249,7 @@ test.describe('لا شيء حان وقته', () => {
     await open(page);
     await expect(says(page)).toHaveText('ما فيه تمرين حان وقته الحين.');
     await button(page, 'خلصنا').click();
-    await expect.poll(() => screenPath(page.url())).toBe('/');
+    await expect(page).toHaveURL(/\/puzzles\?tab=mistakes$/);
   });
 });
 

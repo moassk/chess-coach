@@ -1,0 +1,9 @@
+.soon {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 160px;
+  padding: 24px var(--page-x);
+  font-size: 17px;
+  color: var(--text-muted);
+}

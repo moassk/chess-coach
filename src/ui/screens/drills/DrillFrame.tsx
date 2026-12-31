@@ -9,6 +9,8 @@ import '../training.css';
 import './drills.css';
 
 export const DRILLS_TITLE = 'درّبني على غلطاتي';
+/** تبويب «غلطاتي»: منه تبدأ الجلسة، وإليه ترجع */
+export const DRILLS_HOME = '/puzzles?tab=mistakes';
 
 interface FrameProps {
   count?: string | undefined;
@@ -30,7 +32,7 @@ export function DrillFrame({ count, coachId, text, children }: FrameProps) {
             <CloseButton
               label="خروج"
               onClick={() => {
-                navigate('/');
+                navigate(DRILLS_HOME);
                 close();
               }}
             />

@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import { readDatabase } from '../e2e/database';
 import { setOpponent } from '../e2e/fixtures';
-import { openScreen } from '../e2e/inspect';
+import { openScreen, RESUME, startGame } from '../e2e/inspect';
 import { killBrowser, openProcesses } from './freeze';
 import { test } from './persistent';
 
@@ -18,27 +18,27 @@ async function tapMove(page: Page, uci: string) {
 /** أول تشغيل: يتجاوز أول دخول، ويلغي التأكيد. */
 async function firstRun(page: Page) {
   await openScreen(page, '/');
-  await page.getByRole('button', { name: /العب حر الآن/ }).click();
+  await page.getByRole('button', { name: /^العب الآن/ }).click();
   await button(page, 'خروج').click();
   await button(page, 'الإعدادات').click();
   await page.getByRole('switch', { name: 'أكّد النقلة قبل اللعب' }).click();
   await button(page, 'رجوع').click();
-  await page.getByRole('button', { name: /^لعب حر/ }).click();
+  await startGame(page, 'free');
 }
 
 test('50 مباراة ومباراة ناقصة، ثم إغلاق المتصفح وفتحه: ترجع كلها', async ({ openBrowser }, info) => {
-  test.setTimeout(110_000);
+  test.setTimeout(200_000);
   const page = await openBrowser();
-  // بالأبيض يبدأ اللاعب، وبالأسود يبدأ الخصم: كل المباريات تنتهي بالاستسلام
-  await setOpponent(page, { replies: Array.from({ length: GAMES + 2 }, () => 'e2e4') });
+  // أقصر كش مات، مرة عليك بالأبيض ومرة لك بالأسود. الاستسلام بهذا القصر يلغيها
+  const replies = Array.from({ length: GAMES / 2 }, () => ['e7e5', 'd8h4', 'f2f3', 'g2g4']).flat();
+  await setOpponent(page, { replies });
   await firstRun(page);
   for (let number = 0; number < GAMES; number += 1) {
     const white = number % 2 === 0;
-    if (white) await tapMove(page, 'd2d4');
-    else await expect(square(page, 'e4')).toHaveAttribute('aria-label', 'e4، بيدق أبيض');
-    await button(page, 'استسلام').click();
-    await page.waitForTimeout(410);
-    await button(page, 'متأكد؟').click();
+    for (const uci of white ? ['f2f3', 'g2g4'] : ['e7e5', 'd8h4']) {
+      await expect(page.getByText('دورك')).toBeVisible();
+      await tapMove(page, uci);
+    }
     await button(page, 'شوف النتيجة').click();
     await button(page, 'لعبة جديدة').click();
   }
@@ -52,14 +52,14 @@ test('50 مباراة ومباراة ناقصة، ثم إغلاق المتصفح
   await openScreen(reopened, '/');
   expect(await readDatabase(reopened)).toEqual(before);
   expect(new Set(before.map(({ id }) => id)).size).toBe(GAMES + 1);
-  expect(before.filter(({ outcome }) => outcome?.reason === 'resignation')).toHaveLength(GAMES);
+  expect(before.filter(({ outcome }) => outcome?.reason === 'checkmate')).toHaveLength(GAMES);
   // اللون يتبدل كل مباراة
   const colors = [...before]
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
     .map(({ playerColor }) => playerColor);
   expect(colors).toEqual(before.map((_, i) => (i % 2 === 0 ? 'w' : 'b')));
 
-  await reopened.getByRole('button', { name: /^كمّل مباراتك/ }).click();
+  await reopened.getByRole('button', { name: RESUME.free }).click();
   expect(await fenOf(reopened)).toBe(fen);
   console.log(info.project.name, `${GAMES} مباراة وناقصة، حجمها ${JSON.stringify(before).length} حرف`);
 });
@@ -79,7 +79,7 @@ test('قتل المتصفح فجأة بعد رد الخصم: ترجع لنفس �
   const reopened = await openBrowser();
   await setOpponent(reopened, {});
   await openScreen(reopened, '/');
-  await reopened.getByRole('button', { name: /^كمّل مباراتك/ }).click();
+  await reopened.getByRole('button', { name: RESUME.free }).click();
   expect(await fenOf(reopened)).toBe(fen);
   await expect(reopened.getByText('دورك')).toBeVisible();
 });

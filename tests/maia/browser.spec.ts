@@ -28,7 +28,7 @@ async function playMove(page: Page, from: string, to: string) {
 /** أول تشغيل، ونقلة ضد Maia الحقيقي. */
 async function firstGame(page: Page) {
   await openScreen(page, '/');
-  await page.getByRole('button', { name: /العب حر الآن/ }).click();
+  await page.getByRole('button', { name: /^العب الآن/ }).click();
   await playMove(page, 'e2', 'e4');
 }
 

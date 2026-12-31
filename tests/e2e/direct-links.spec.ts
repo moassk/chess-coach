@@ -77,6 +77,12 @@ test('الرابط بدون شرطة، وبشرطة زايدة، والرابط 
   await page.goto(`${SITE}/result/`);
   await expect(page.getByRole('heading', { name: 'فزت بكش مات' })).toBeVisible();
   await fontsLoaded(page);
+  // «puzzles» ملف ومجلد معًا: بالشرطة يفتح المجلد، وهو الشاشة نفسها
+  for (const [path, title] of [['/puzzles/', 'ألغاز'], ['/openings/', 'تعلّم الافتتاحيات']] as const) {
+    expect((await page.goto(`${SITE}${path}`))?.status(), path).toBe(200);
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+    await fontsLoaded(page);
+  }
   const missing = await page.goto(`${SITE}/ما-له-وجود`);
   expect(missing?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'نقاطك' })).toBeVisible();

@@ -42,6 +42,11 @@ const EVERYWHERE = [
   'drill-answers.spec.ts',
   'facts.spec.ts',
   'upgrade.spec.ts',
+  'slots.spec.ts',
+  'voided.spec.ts',
+  // كل جلسة تضيف اختباراتها هنا بلا تعديل هذا الملف
+  'puzzles/*.spec.ts',
+  'coach/*.spec.ts',
 ];
 
 /** تدفقات لا يغيّرها المقاس: مقاس لكل متصفح يكفي */

@@ -41,69 +41,35 @@
   font-weight: 700;
 }
 
-/* «اعرف مستواي» لمن لم يختبر، أو كمّله. و«درّبني على غلطاتي» */
-.home-test,
-.home-drills {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-.home-coach {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.coach-line {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.coach-line-text {
-  flex: 1;
-}
-
-.coach-line-name {
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.coach-line-note {
-  font-size: 14px;
-  color: var(--text-muted);
-}
-
-.home-modes {
+.home-slots {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-/* آيفون داخل Safari بأشرطته، ونافذة كمبيوتر قصيرة: الفراغات أصغر، فتظهر الأزرار الثلاثة بلا تمرير */
+/* مباراة ناقصة: «كمّل…» وجنبه اسم الخانة */
+.home-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.home-slot-open {
+  min-width: 84px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* آيفون داخل Safari بأشرطته، ونافذة كمبيوتر قصيرة: الفراغات أصغر */
 @media (max-height: 700px) {
   .home {
     --page-top: 12px;
     --page-bottom: max(10px, var(--safe-bottom));
     gap: 12px;
-  }
-
-  .home-coach {
-    gap: 10px;
-  }
-
-  /* مكان سطر «درّبني على غلطاتي»: من فراغات الأزرار الثلاثة، والنصوص كما هي */
-  .home-modes {
-    gap: 8px;
-  }
-
-  .home-modes .choice {
-    min-height: 62px;
-    padding-block: 5px;
   }
 }
