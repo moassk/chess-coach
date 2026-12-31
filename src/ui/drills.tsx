@@ -1,4 +1,14 @@
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from 'react';
 import type { Drill } from '../coach/drills/collect';
 import { afterAnswer, type Day } from '../coach/drills/schedule';
 import { pickSession, readyDrills } from '../coach/drills/session';
@@ -8,6 +18,7 @@ import { DrillBook, type DrillShelf } from '../data/drillBook';
 import type { PositionLines } from '../engine/stockfish/lines';
 import { useAnalyses } from './analyses';
 import { useLocalData, useSavedData } from './data';
+import type { PuzzleSession } from './screens/puzzles/puzzleSession';
 
 /** كيف انتهى تمرين في هذه الجلسة. uci جوابك الصحيح، أو null: ظهر الجواب. */
 export interface DrillEnd {
@@ -31,6 +42,9 @@ interface Drilling {
   backlog: Backlog;
   session: DrillSession | null;
   setSession: (change: (session: DrillSession | null) => DrillSession | null) => void;
+  /** جلسة «متدرجة». تبقى وأنت تشوف مراجعة موقف منها من مباراتك وترجع */
+  puzzles: PuzzleSession | null;
+  setPuzzles: Dispatch<SetStateAction<PuzzleSession | null>>;
 }
 
 const DrillContext = createContext<Drilling | null>(null);
@@ -42,11 +56,15 @@ export function DrillsProvider({ children }: { children: ReactNode }) {
   const [book] = useState(() => new DrillBook(data, analyses));
   const [backlog] = useState(() => new Backlog(analyses));
   const [session, setSession] = useState<DrillSession | null>(null);
-  const value = useMemo(() => ({ book, backlog, session, setSession }), [book, backlog, session]);
+  const [puzzles, setPuzzles] = useState<PuzzleSession | null>(null);
+  const value = useMemo(
+    () => ({ book, backlog, session, setSession, puzzles, setPuzzles }),
+    [book, backlog, session, puzzles],
+  );
   return <DrillContext value={value}>{children}</DrillContext>;
 }
 
-function useDrilling(): Drilling {
+export function useDrilling(): Drilling {
   const context = useContext(DrillContext);
   if (!context) throw new Error('useDrills خارج DrillsProvider');
   return context;
