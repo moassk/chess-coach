@@ -28,7 +28,7 @@ interface QuietLayoutProps {
   slot: ReactNode;
 }
 
-/** شكل اللعب الحر والمصنفة: المدرب ساكت. */
+/** شكل التدريب الهادي والمصنفة: المدرب ساكت. */
 export function QuietLayout(props: QuietLayoutProps) {
   const { title, start, end, coach, strength, opponentNote, board, playerNote, moves, playerColor, table } = props;
   return (

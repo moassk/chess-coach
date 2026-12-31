@@ -123,7 +123,7 @@ type Loss = { finding: MistakeReason | YourMove; stops: readonly Stop[]; punishm
 
 /**
  * أبو صالح أثناء مباراة التدريب: يحكم على نقلتك قبل أن يظهر رده، ويعلّق بعده، ويوقفك ويسألك.
- * لا يعرف الواجهة. لا يُنشأ في اللعب الحر ولا المصنفة.
+ * لا يعرف الواجهة. لا يُنشأ في التدريب الهادي ولا المصنفة.
  */
 export class Trainer {
   readonly #options: TrainerOptions;

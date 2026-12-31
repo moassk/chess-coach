@@ -42,6 +42,28 @@ export interface GameRecord {
   opening?: string;
 }
 
+/** نقلاتك أنت من نقلات المباراة كلها. الأبيض يبدأ. */
+export const ownMoveCount = (moves: readonly string[], playerColor: Color): number =>
+  Math.floor((moves.length + (playerColor === 'w' ? 1 : 0)) / 2);
+
+/** استسلام قبل أن تلعب هذا العدد يلغي المباراة. */
+export const LEAST_MOVES_TO_COUNT = 4;
+
+/** لو استسلمت الآن: تُلغى، أو تُحسب خسارة. */
+export const wouldBeVoided = ({ moves, playerColor }: Pick<GameRecord, 'moves' | 'playerColor'>): boolean =>
+  ownMoveCount(moves, playerColor) < LEAST_MOVES_TO_COUNT;
+
+/**
+ * «ملغاة»: انتهت بالاستسلام ولعبت فيها أقل من 4 نقلات، في أي وضع. كش المات والتعادل يُحسبان مهما قصرت.
+ * تُحسب من السجل ولا تُحفظ، فتشمل المباريات القديمة. المصدر الوحيد لها.
+ */
+export const isVoided = (game: Pick<GameRecord, 'outcome' | 'moves' | 'playerColor'>): boolean =>
+  game.outcome?.reason === 'resignation' && wouldBeVoided(game);
+
+/** انتهت وليست ملغاة: وحدها تدخل النقاط والمهارات والتحليل والتمارين والأعداد. */
+export const isCounted = (game: Pick<GameRecord, 'outcome' | 'moves' | 'playerColor'>): boolean =>
+  game.outcome !== null && !isVoided(game);
+
 export type PracticeKind = 'puzzle' | 'win' | 'opening';
 export const PRACTICE_KINDS: readonly PracticeKind[] = ['puzzle', 'win', 'opening'];
 

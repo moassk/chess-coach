@@ -1,6 +1,8 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { COACHES } from '../../coach/coaches';
+import { VOIDED } from '../../coach/outcome';
 import { MODES } from '../../data/modes';
+import { wouldBeVoided } from '../../data/records';
 import { SmallButton } from '../components/Button';
 import { GameBoard } from '../components/GameBoard';
 import { CloseButton } from '../components/TopBar';
@@ -16,7 +18,7 @@ import { useTable } from './useTable';
 import { SURE_TEXT, useTwoStep } from './useTwoStep';
 
 /**
- * مباراة كاملة ضد Maia، حرة أو مصنفة. المدرب ساكت، ولا يظهر أي أثر للتحليل.
+ * مباراة كاملة ضد Maia، هادية أو مصنفة. المدرب ساكت، ولا يظهر أي أثر للتحليل.
  * بعد النهاية تبقى الرقعة على الموقف الأخير، واللاعب يفتح النتيجة بنفسه.
  */
 export function QuietMatch({ mode }: { mode: 'free' | 'rated' }) {
@@ -39,6 +41,7 @@ export function QuietMatch({ mode }: { mode: 'free' | 'rated' }) {
         navigate('/');
         store.leave();
       }}
+      onNewGame={() => store.startNew({ mode, coachId, strength })}
     />
   );
 }
@@ -47,9 +50,10 @@ interface LiveMatchProps {
   mode: 'free' | 'rated';
   session: MatchSession;
   onExit: () => void;
+  onNewGame: () => void;
 }
 
-function LiveMatch({ mode, session: { match, coachId }, onExit }: LiveMatchProps) {
+function LiveMatch({ mode, session: { match, coachId }, onExit, onNewGame }: LiveMatchProps) {
   const view = useSyncExternalStore(match.subscribe, () => match.view);
   const { settings } = useAppState();
   const move = usePlayerMove(match, view, settings.confirmMove);
@@ -60,6 +64,7 @@ function LiveMatch({ mode, session: { match, coachId }, onExit }: LiveMatchProps
   const { saveFailed } = useSavedData();
   const exit = useTwoStep(onExit, saveFailed && position.sans.length > 0 && !outcome);
   const resign = useTwoStep(() => match.resign());
+  const isVoid = wouldBeVoided({ moves: view.moves, playerColor: match.playerColor });
   const myTurn = !outcome && !thinking && !failed;
 
   return (
@@ -73,7 +78,7 @@ function LiveMatch({ mode, session: { match, coachId }, onExit }: LiveMatchProps
             look={resign.armed ? 'danger' : 'surface'}
             onClick={resign.press}
           >
-            {resign.armed ? SURE_TEXT : 'استسلام'}
+            {resign.armed ? (isVoid ? `${VOIDED.action}؟` : SURE_TEXT) : 'استسلام'}
           </SmallButton>
         )
       }
@@ -93,6 +98,7 @@ function LiveMatch({ mode, session: { match, coachId }, onExit }: LiveMatchProps
           playerColor={match.playerColor}
           onRetry={() => match.retry()}
           onSeeResult={() => navigate('/result')}
+          onNewGame={onNewGame}
           idle={<QuietSlot mode={mode} />}
         />
       }

@@ -7,6 +7,7 @@ import type { Database, SavedData } from './database';
 import { playerRating } from './playerRating';
 import {
   DEFAULT_CHOICES,
+  isCounted,
   type Choices,
   type GameRecord,
   type PlacementRecord,
@@ -28,7 +29,7 @@ export interface DataSnapshot {
   unfinished: Readonly<Record<PlayMode, GameRecord | null>>;
   /** نقاطك، محسوبة من أول اختبار والمصنفات المنتهية */
   rating: Rating;
-  /** آخر مباراة اكتملت، وتعرضها شاشة النهاية */
+  /** آخر مباراة اكتملت، وتعرضها شاشة النهاية. ليست ملغاة */
   lastFinished: GameRecord | null;
   /** فيه شي ما انحفظ على الجهاز */
   saveFailed: boolean;
@@ -417,7 +418,7 @@ export class LocalData {
         rated: unfinishedIn('rated'),
       },
       rating: playerRating(games, placements),
-      lastFinished: games.findLast(({ outcome }) => outcome !== null) ?? null,
+      lastFinished: games.findLast(isCounted) ?? null,
       saveFailed: this.#saveFailed,
     };
   }

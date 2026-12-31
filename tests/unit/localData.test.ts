@@ -131,8 +131,9 @@ describe('أول تشغيل والقراءة', () => {
     const { points, steps } = data.snapshot.rating;
     expect(points).toBeGreaterThan(700);
     expect(steps.get('3')).toEqual({ before: 700, after: points, n: 1 });
-    // بالأسود: نتيجة «b» فوز لك، والاستسلام خسارة
-    data.saveGame(game('4', { mode: 'rated', playerColor: 'b', outcome: lost }));
+    // بالأسود: نتيجة «b» فوز لك
+    const mated = { winner: 'b', reason: 'checkmate' } as const;
+    data.saveGame(game('4', { mode: 'rated', playerColor: 'b', outcome: mated }));
     expect(data.snapshot.rating.points).toBeGreaterThan(points);
     await data.settled();
     const again = await open(database);

@@ -3,7 +3,7 @@ import { autoStrength } from '../../coach/strength';
 import { EMPTY_LOG, Trainer } from '../../coach/trainer';
 import type { Analyses } from '../../data/analyses';
 import type { LocalData } from '../../data/localData';
-import type { GameRecord, PlayMode } from '../../data/records';
+import { isVoided, type GameRecord, type PlayMode } from '../../data/records';
 import { Match, type Opponent } from '../../engine/match';
 import { MoveClock } from '../../engine/moveClock';
 
@@ -12,7 +12,7 @@ export interface MatchSession {
   mode: PlayMode;
   match: Match;
   coachId: CoachId;
-  /** في التدريب فقط. الحر والمصنفة بلا مدرب أصلًا، فلا يقدر يتكلم */
+  /** في التدريب فقط. الهادي والمصنفة بلا مدرب أصلًا، فلا يقدر يتكلم */
   trainer: Trainer | null;
 }
 
@@ -132,11 +132,16 @@ export class MatchStore {
 
     let saved = { moves, outcome: match.view.outcome, log: trainer?.log };
     let analyzed = moves;
+    const analyze = (played: readonly string[], over: boolean) => {
+      // استسلام مبكر: ملغاة، فلا تُحلل
+      if (isVoided({ moves: played, outcome: match.view.outcome, playerColor })) return this.#analyses.leave(id);
+      this.#analyze(id, played, over);
+    };
     const save = () => {
       const { moves: played, outcome, position, stopped } = match.view;
       if (played !== analyzed || outcome !== saved.outcome) {
         analyzed = played;
-        this.#analyze(id, played, outcome !== null);
+        analyze(played, outcome !== null);
       }
       // جمود ينتظر قرار المدرب: لو حُفظ الآن وأُغلق التطبيق لصارت مباراة منتهية بلا نتيجة
       if (position.outcome && !outcome && !stopped) return;

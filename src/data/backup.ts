@@ -9,6 +9,7 @@ import {
   DEFAULT_CHOICES,
   PLAY_MODES,
   PRACTICE_KINDS,
+  ownMoveCount,
   practiceKey,
   type Choices,
   type GameRecord,
@@ -163,7 +164,7 @@ function readAnswers(value: unknown): ReviewAnswer[] {
 
 /** رقم أو null لكل نقلة لك، بعددها بالضبط. */
 function readTimes(value: unknown, moves: readonly string[], playerColor: 'w' | 'b'): (number | null)[] {
-  const own = Math.ceil((moves.length - (playerColor === 'w' ? 0 : 1)) / 2);
+  const own = ownMoveCount(moves, playerColor);
   check(Array.isArray(value) && value.length === own, 'أزمنة النقلات');
   check(value.every((time) => time === null || isCount(time)), 'أزمنة النقلات');
   return value as (number | null)[];

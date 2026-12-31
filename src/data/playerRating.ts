@@ -6,12 +6,13 @@ import {
   type RatedResult,
   type Rating,
 } from '../coach/rating';
-import type { GameRecord, PlacementRecord } from './records';
+import { isCounted, isVoided, type GameRecord, type PlacementRecord } from './records';
 
-/** المصنفات المنتهية ونتيجة كل واحدة لك. الناقصة لا تُحسب إلى أن تنتهي. */
+/** المصنفات المنتهية ونتيجة كل واحدة لك. الناقصة لا تُحسب إلى أن تنتهي، والملغاة لا تُحسب أبدًا. */
 function ratedResults(games: readonly GameRecord[]): RatedResult[] {
-  return games.flatMap(({ mode, outcome, playerColor, id, startedAt, strength }) => {
-    if (mode !== 'rated' || !outcome) return [];
+  return games.flatMap((game) => {
+    const { mode, outcome, playerColor, id, startedAt, strength } = game;
+    if (mode !== 'rated' || !outcome || !isCounted(game)) return [];
     const score = outcome.winner === null ? 0.5 : outcome.winner === playerColor ? 1 : 0;
     return [{ id, startedAt, strength, score }];
   });
@@ -20,8 +21,8 @@ function ratedResults(games: readonly GameRecord[]): RatedResult[] {
 /** وقت بداية أول مصنفة. بعدها لا يغيّر الاختبار شيئًا في النقاط. */
 const firstRatedAt = (games: readonly GameRecord[]): string | null =>
   games.reduce<string | null>(
-    (first, { mode, startedAt }) =>
-      mode === 'rated' && (first === null || startedAt < first) ? startedAt : first,
+    (first, game) =>
+      game.mode === 'rated' && !isVoided(game) && (first === null || game.startedAt < first) ? game.startedAt : first,
     null,
   );
 
@@ -46,7 +47,7 @@ export function pointsAt(
   games: readonly GameRecord[],
   placements: readonly PlacementRecord[],
 ): number | null {
-  const played = games.filter((game) => game.mode === 'rated' && game.outcome && game.startedAt < startedAt);
+  const played = games.filter((game) => game.mode === 'rated' && isCounted(game) && game.startedAt < startedAt);
   const tests = placements.filter((test) => test.startedAt < startedAt).map((test) =>
     (test.result?.finishedAt ?? '') > startedAt ? { ...test, result: null } : test,
   );
