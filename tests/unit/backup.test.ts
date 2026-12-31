@@ -3,14 +3,19 @@ import type { DrillRecord } from '../../src/coach/drills/schedule';
 import { gameCountText } from '../../src/coach/countText';
 import { BackupError, backupName, readBackup, withAnswers, writeBackup } from '../../src/data/backup';
 import { LocalData } from '../../src/data/localData';
-import { DEFAULT_CHOICES, type GameRecord, type PlacementRecord } from '../../src/data/records';
+import { DEFAULT_CHOICES, type GameRecord, type PlacementRecord, type PracticeRecord } from '../../src/data/records';
+import { PRACTICED } from '../practice';
 import { DRAWN, LOST, manyGames, UNFINISHED, WON } from '../games';
 import { measured, placement } from '../placement';
 
 const NOW = new Date('2026-12-27T17:30:00Z');
 const choices = { ...DEFAULT_CHOICES, coachId: 'noura' as const, strengths: { noura: 1200 } };
-const fileOf = (games: GameRecord[], placements: PlacementRecord[] = [], drills: DrillRecord[] = []) =>
-  writeBackup({ games, placements, drills, choices }, NOW);
+const fileOf = (
+  games: GameRecord[],
+  placements: PlacementRecord[] = [],
+  drills: DrillRecord[] = [],
+  practice: PracticeRecord[] = [],
+) => writeBackup({ games, placements, drills, practice, choices }, NOW);
 
 /** يغيّر الملف بعد قراءته كـ JSON. */
 function tamper(change: (file: Record<string, any>) => void, games = [WON, UNFINISHED]): string {
@@ -41,12 +46,12 @@ const TRAINED: GameRecord = {
 };
 
 const emptyDatabase = {
-  readAll: async () => ({ games: [], placements: [], drills: [], choices: null }),
+  readAll: async () => ({ games: [], placements: [], drills: [], practice: [], choices: null }),
   write: async () => undefined,
 };
 
 const loaded = async (games: GameRecord[]) => {
-  const data = new LocalData({ ...emptyDatabase, readAll: async () => ({ games, placements: [], drills: [], choices: null }) });
+  const data = new LocalData({ ...emptyDatabase, readAll: async () => ({ games, placements: [], drills: [], practice: [], choices: null }) });
   await data.load();
   return data;
 };
@@ -54,12 +59,12 @@ const loaded = async (games: GameRecord[]) => {
 describe('ملف النسخة', () => {
   it('50 مباراة وناقصة ذهابًا وإيابًا: نفسها بالضبط', () => {
     const games = [...manyGames(50), UNFINISHED];
-    expect(readBackup(fileOf(games))).toEqual({ games, placements: [], drills: [], choices });
+    expect(readBackup(fileOf(games))).toEqual({ games, placements: [], drills: [], practice: [], choices });
     expect(backupName(NOW)).toBe('chess-coach-2026-12-27.json');
   });
 
   it('بدون مباريات: الاختيارات فقط', () => {
-    expect(readBackup(fileOf([]))).toEqual({ games: [], placements: [], drills: [], choices });
+    expect(readBackup(fileOf([]))).toEqual({ games: [], placements: [], drills: [], practice: [], choices });
   });
 
   it.each([
@@ -88,7 +93,7 @@ describe('ملف النسخة', () => {
   });
 
   it('ملف من نسخة أحدث له رسالته', () => {
-    expect(problemOf(tamper((file) => (file.version = 5)))).toBe('newer');
+    expect(problemOf(tamper((file) => (file.version = 6)))).toBe('newer');
   });
 
   it('نسخة الإصدار 1 تُقرأ: مباريات حرة، بلا إعداد «كلام المدرب»', () => {
@@ -96,19 +101,19 @@ describe('ملف النسخة', () => {
       file.version = 1;
       delete file.choices.settings.coachStyle;
     });
-    expect(readBackup(old)).toEqual({ games: [WON, UNFINISHED], placements: [], drills: [], choices });
+    expect(readBackup(old)).toEqual({ games: [WON, UNFINISHED], placements: [], drills: [], practice: [], choices });
   });
 
   it('نسخة الإصدار 2 تُقرأ كما هي: حرة وتدريب', () => {
     const old = tamper((file) => (file.version = 2), [WON, TRAINED]);
-    expect(readBackup(old)).toEqual({ games: [WON, TRAINED], placements: [], drills: [], choices });
+    expect(readBackup(old)).toEqual({ games: [WON, TRAINED], placements: [], drills: [], practice: [], choices });
   });
 
   it('المصنفة: نفسها ذهابًا وإيابًا، وترجع معها النقاط نفسها', async () => {
     const rated = manyGames(12).map((game): GameRecord => ({ ...game, mode: 'rated' }));
     const from = await loaded(rated);
-    const file = readBackup(writeBackup({ games: rated, placements: [], drills: [], choices }, NOW));
-    expect(file).toEqual({ games: rated, placements: [], drills: [], choices });
+    const file = readBackup(writeBackup({ games: rated, placements: [], drills: [], practice: [], choices }, NOW));
+    expect(file).toEqual({ games: rated, placements: [], drills: [], practice: [], choices });
     const to = await loaded([]);
     to.restore(file);
     expect(from.snapshot.rating.ratedGames).toBe(12);
@@ -118,7 +123,7 @@ describe('ملف النسخة', () => {
 
   it('اختبار المستوى: الناقص والمنتهي بأجوبتهما ونقلاتهما، نفسها ذهابًا وإيابًا', () => {
     const tests = [measured('t', '2026-12-05T10:00:00.000Z', 940), placement()];
-    expect(readBackup(fileOf([WON], tests))).toEqual({ games: [WON], placements: tests, choices, drills: [] });
+    expect(readBackup(fileOf([WON], tests))).toEqual({ games: [WON], placements: tests, choices, drills: [], practice: [] });
   });
 
   it('نسخة قبل الخطوة 7 بلا اختبارات: تُقرأ كلها، ولا يضيع شيء على الجهاز', async () => {
@@ -146,13 +151,13 @@ describe('ملف النسخة', () => {
   });
 
   it('مباراة التدريب بتوقفاتها وأسئلتها: نفسها ذهابًا وإيابًا', () => {
-    expect(readBackup(fileOf([TRAINED]))).toEqual({ games: [TRAINED], placements: [], drills: [], choices });
+    expect(readBackup(fileOf([TRAINED]))).toEqual({ games: [TRAINED], placements: [], drills: [], practice: [], choices });
   });
 
   it('أزمنة النقلات مع مباراتها، وبدونها كما هي، والعدد أو القيمة الغلط تُرفض', () => {
     const [game] = manyGames(1) as [GameRecord];
     const trip = (record: GameRecord) =>
-      readBackup(writeBackup({ games: [record], placements: [], drills: [], choices: DEFAULT_CHOICES }, new Date())).games[0];
+      readBackup(writeBackup({ games: [record], placements: [], drills: [], practice: [], choices: DEFAULT_CHOICES }, new Date())).games[0];
     for (const [playerColor, own] of [['w', Math.ceil(game.moves.length / 2)], ['b', Math.floor(game.moves.length / 2)]] as const) {
       const base = { ...game, playerColor, outcome: game.outcome && { ...game.outcome } };
       const times = Array.from({ length: own }, (_, i) => (i === 0 ? null : 1000 + i));
@@ -167,7 +172,7 @@ describe('ملف النسخة', () => {
 
   it('أجوبة المراجعة مع مباراتها، وجواب غير معروف يُرفض', () => {
     const answered: GameRecord = { ...WON, answers: [{ n: 20, intent: 'missed-threat' }] };
-    expect(readBackup(fileOf([answered]))).toEqual({ games: [answered], placements: [], drills: [], choices });
+    expect(readBackup(fileOf([answered]))).toEqual({ games: [answered], placements: [], drills: [], practice: [], choices });
     const broken = tamper((file) => (file.games[0].answers[0].intent = 'x'), [answered]);
     expect(problemOf(broken)).toBe('damaged');
   });
@@ -195,7 +200,7 @@ describe('الاسترجاع', () => {
   it('يضيف الناقص ولا يحذف الموجود', async () => {
     const all = manyGames(6);
     const data = await deviceWith(all.slice(3));
-    const result = data.restore({ games: all.slice(0, 5), placements: [], drills: [], choices });
+    const result = data.restore({ games: all.slice(0, 5), placements: [], drills: [], practice: [], choices });
     expect(result).toEqual({ added: 3, kept: 2 });
     expect(ids(data)).toEqual(all.map((game) => game.id));
     expect(data.snapshot.choices).toMatchObject({ coachId: 'noura', strengths: { noura: 1200 } });
@@ -203,7 +208,7 @@ describe('الاسترجاع', () => {
 
   it('اختبار المستوى: الأكمل يغلب، والمنتهي لا يتغير', async () => {
     const data = await deviceWith([]);
-    const restore = (one: PlacementRecord) => data.restore({ games: [], placements: [one], drills: [], choices });
+    const restore = (one: PlacementRecord) => data.restore({ games: [], placements: [one], drills: [], practice: [], choices });
     restore(placement());
     restore(placement({ answers: ['e2e4'], game: { ...placement().game, moves: [] } }));
     expect(data.snapshot.placements).toEqual([placement()]);
@@ -215,7 +220,7 @@ describe('الاسترجاع', () => {
 
   it('نفس الملف مرتين لا يكرر شيئًا', async () => {
     const data = await deviceWith([]);
-    const backup = { games: manyGames(5), placements: [], drills: [], choices };
+    const backup = { games: manyGames(5), placements: [], drills: [], practice: [], choices };
     expect(data.restore(backup)).toEqual({ added: 5, kept: 0 });
     expect(data.restore(backup)).toEqual({ added: 0, kept: 5 });
     expect(ids(data)).toHaveLength(5);
@@ -224,15 +229,15 @@ describe('الاسترجاع', () => {
   it('نسخة أقدم من المباراة لا ترجّعها للخلف، ونسخة أكملتها تكملها', async () => {
     const older = { ...UNFINISHED, moves: UNFINISHED.moves.slice(0, 8) };
     const data = await deviceWith([UNFINISHED]);
-    expect(data.restore({ games: [older], placements: [], drills: [], choices })).toEqual({ added: 0, kept: 1 });
+    expect(data.restore({ games: [older], placements: [], drills: [], practice: [], choices })).toEqual({ added: 0, kept: 1 });
     expect(data.snapshot.unfinished.free?.moves).toHaveLength(20);
 
     const behind = await deviceWith([older]);
-    expect(behind.restore({ games: [UNFINISHED], placements: [], drills: [], choices })).toEqual({ added: 1, kept: 0 });
+    expect(behind.restore({ games: [UNFINISHED], placements: [], drills: [], practice: [], choices })).toEqual({ added: 1, kept: 0 });
     expect(behind.snapshot.unfinished.free?.moves).toHaveLength(20);
     // نفس المعرّف بنقلات مختلفة: يبقى الموجود
     const other = { ...UNFINISHED, moves: DRAWN.moves, outcome: DRAWN.outcome };
-    expect(behind.restore({ games: [other], placements: [], drills: [], choices })).toEqual({ added: 0, kept: 1 });
+    expect(behind.restore({ games: [other], placements: [], drills: [], practice: [], choices })).toEqual({ added: 0, kept: 1 });
   });
 
   it('التمارين ترجع كما هي، والأحدث تدريبًا يغلب، ونسخة قديمة بلا تمارين تُسترجع', async () => {
@@ -253,7 +258,7 @@ describe('الاسترجاع', () => {
       file.version = 3;
       delete file.drills;
     });
-    expect(readBackup(old)).toMatchObject({ drills: [], games: [WON, UNFINISHED] });
+    expect(readBackup(old)).toMatchObject({ drills: [], practice: [], games: [WON, UNFINISHED] });
     for (const change of [{ key: 'x' }, { due: 'بكرة' }, { last: null }, { streak: -1 }, { games: 'x' }]) {
       const file = JSON.parse(fileOf([WON], [], [drill]));
       Object.assign(file.drills[0], change);
@@ -261,15 +266,82 @@ describe('الاسترجاع', () => {
     }
   });
 
+  it('الألغاز و«كمّل الفوز» والافتتاحيات ترجع كما هي، والأحدث جوابًا يغلب', async () => {
+    expect(readBackup(fileOf([WON], [], [], [...PRACTICED])).practice).toEqual(PRACTICED);
+    const [puzzle] = PRACTICED as unknown as [PracticeRecord];
+    const data = await loaded([WON]);
+    const restore = (record: PracticeRecord) => data.restore(readBackup(fileOf([], [], [], [record])));
+    const saved = () => data.snapshot.practice.get(puzzle.key);
+    restore(puzzle);
+    expect(saved()).toEqual(puzzle);
+    // اليوم نفسه، وقبله بساعة
+    restore({ ...puzzle, streak: 0, at: '2026-12-30T09:00:00.000Z' });
+    expect(saved()).toEqual(puzzle);
+    restore({ ...puzzle, streak: 2, at: '2026-12-30T11:00:00.000Z' });
+    expect(saved()?.streak).toBe(2);
+  });
+
+  it.each([
+    ['مفتاح لا يطابق نوعه', { key: 'win:7' }],
+    ['مفتاح بلا رقم', { key: 'puzzle:' }],
+    ['نوع غير معروف', { kind: 'x', key: 'x:1' }],
+    ['موعد غلط', { due: 'بكرة' }],
+    ['وقت غلط', { at: 'أمس' }],
+    ['صح أو غلط ناقص', { clean: null }],
+    ['مستوى نص', { level: '900' }],
+    ['مرحلة سالبة', { stage: -1 }],
+  ])('يرفض سجلًا خربانًا: %s', (_, change) => {
+    const file = JSON.parse(fileOf([], [], [], [...PRACTICED]));
+    Object.assign(file.practice[0], change);
+    expect(problemOf(JSON.stringify(file))).toBe('damaged');
+  });
+
+  it('تنبيهات المدرب وخططه وخط الافتتاحية: نفسها ذهابًا وإيابًا، والغلط يُرفض', () => {
+    const game: GameRecord = {
+      ...TRAINED,
+      opening: 'italian-1',
+      training: {
+        stops: [],
+        questions: [],
+        alerts: [{ kind: 'missed-mate', n: 7 }, { kind: 'stalemate', n: 40 }, { kind: 'mate-threat', n: 9 }],
+        plans: [{ kind: 'open-file', from: 8, to: 12 }, { kind: 'castle', from: 13, to: null }],
+      },
+    };
+    expect(readBackup(fileOf([game])).games).toEqual([game]);
+    for (const change of [
+      (one: any) => (one.opening = ''),
+      (one: any) => (one.training.alerts[0].kind = 'x'),
+      (one: any) => (one.training.alerts = 'x'),
+      (one: any) => (one.training.plans[0].to = 3),
+      (one: any) => delete one.training.plans[0].kind,
+    ]) {
+      expect(problemOf(tamper((file) => change(file.games[0]), [game]))).toBe('damaged');
+    }
+  });
+
+  it('«المدرب ساكت» من الاختيارات، والإصدار 4 بلاه وبلا ألغاز يُقرأ كما هو', () => {
+    const quiet = { ...choices, coachQuiet: true };
+    const file = writeBackup({ games: [TRAINED], placements: [], drills: [], practice: [...PRACTICED], choices: quiet }, NOW);
+    expect(readBackup(file).choices).toEqual(quiet);
+    const old = JSON.parse(file);
+    old.version = 4;
+    delete old.practice;
+    delete old.choices.coachQuiet;
+    expect(readBackup(JSON.stringify(old))).toEqual({ games: [TRAINED], placements: [], drills: [], practice: [], choices });
+    expect(problemOf(JSON.stringify({ ...old, choices: { ...old.choices, coachQuiet: 'نعم' } }))).toBe('damaged');
+    // في 5 المخزن لازم موجود
+    expect(problemOf(JSON.stringify({ ...old, version: 5 }))).toBe('damaged');
+  });
+
   it('مباراة تُركت بلا نتيجة: ترجع كما هي، ولا يكملها ملف أقدم، وتُنهي الناقصة نفسها', async () => {
     const left: GameRecord = { ...UNFINISHED, abandoned: true };
     expect(readBackup(fileOf([left])).games).toEqual([left]);
     const data = await loaded([left]);
     const longer = { ...UNFINISHED, moves: WON.moves.slice(0, 22) };
-    expect(data.restore({ games: [longer], placements: [], drills: [], choices })).toEqual({ added: 0, kept: 1 });
+    expect(data.restore({ games: [longer], placements: [], drills: [], practice: [], choices })).toEqual({ added: 0, kept: 1 });
     expect(data.snapshot.unfinished.free).toBeNull();
     const open = await loaded([UNFINISHED]);
-    expect(open.restore({ games: [left], placements: [], drills: [], choices })).toEqual({ added: 1, kept: 0 });
+    expect(open.restore({ games: [left], placements: [], drills: [], practice: [], choices })).toEqual({ added: 1, kept: 0 });
     expect(open.snapshot.unfinished.free).toBeNull();
     // لا نتيجة معها، وليست مصنفة
     for (const change of [{ outcome: WON.outcome }, { mode: 'rated' }, { abandoned: 'نعم' }]) {
@@ -297,15 +369,15 @@ describe('الاسترجاع', () => {
       ],
     };
     const data = await deviceWith([mine]);
-    expect(data.restore({ games: [theirs], placements: [], drills: [], choices })).toEqual({ added: 1, kept: 0 });
+    expect(data.restore({ games: [theirs], placements: [], drills: [], practice: [], choices })).toEqual({ added: 1, kept: 0 });
     expect(data.snapshot.games[0]?.answers).toEqual([
       { n: 13, intent: 'unsure' },
       { n: 20, intent: 'attack' },
     ]);
-    expect(data.restore({ games: [theirs], placements: [], drills: [], choices })).toEqual({ added: 0, kept: 1 });
+    expect(data.restore({ games: [theirs], placements: [], drills: [], practice: [], choices })).toEqual({ added: 0, kept: 1 });
     // مباراة ثانية بالمعرّف نفسه لا تعطي أجوبتها
     const other = { ...theirs, moves: DRAWN.moves, outcome: DRAWN.outcome };
-    expect((await deviceWith([WON])).restore({ games: [other], placements: [], drills: [], choices })).toEqual({
+    expect((await deviceWith([WON])).restore({ games: [other], placements: [], drills: [], practice: [], choices })).toEqual({
       added: 0,
       kept: 1,
     });
@@ -314,7 +386,7 @@ describe('الاسترجاع', () => {
   it('الملف لا يرجّع أول دخول لمن تجاوزها', async () => {
     const data = await deviceWith([]);
     data.changeChoices({ welcomed: true });
-    data.restore({ games: [], placements: [], drills: [], choices });
+    data.restore({ games: [], placements: [], drills: [], practice: [], choices });
     expect(data.snapshot.choices.welcomed).toBe(true);
   });
 });

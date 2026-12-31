@@ -7,8 +7,10 @@ import {
   type Choices,
   type GameRecord,
   type PlacementRecord,
+  type PracticeRecord,
 } from '../../src/data/records';
 import { placement } from '../placement';
+import { PRACTICED } from '../practice';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -18,6 +20,7 @@ class FakeDatabase implements Database {
   games = new Map<string, GameRecord>();
   placements = new Map<string, PlacementRecord>();
   drills = new Map<string, DrillRecord>();
+  practice = new Map<string, PracticeRecord>();
   choices: Partial<Choices> | null = null;
   broken = false;
   hangs = false;
@@ -34,21 +37,25 @@ class FakeDatabase implements Database {
       games: [...this.games.values()],
       placements: [...this.placements.values()],
       drills: [...this.drills.values()],
+      practice: [...this.practice.values()],
       choices: this.choices,
     }));
-  write = ({ clear, games, placements, drills, forgotten, choices }: Changes) =>
+  write = ({ clear, games, placements, drills, forgotten, practice, forgottenPractice, choices }: Changes) =>
     this.#work(() => {
       this.writes += 1;
       if (clear) {
         this.games.clear();
         this.placements.clear();
         this.drills.clear();
+        this.practice.clear();
         this.choices = null;
       }
       for (const game of games) this.games.set(game.id, game);
       for (const placement of placements) this.placements.set(placement.id, placement);
       for (const drill of drills) this.drills.set(drill.key, drill);
       for (const key of forgotten) this.drills.delete(key);
+      for (const record of practice) this.practice.set(record.key, record);
+      for (const key of forgottenPractice) this.practice.delete(key);
       if (choices) this.choices = choices;
     });
 }
@@ -81,6 +88,7 @@ describe('أول تشغيل والقراءة', () => {
       games: [],
       placements: [],
       drills: new Map(),
+      practice: new Map(),
       unfinished: { free: null, training: null, rated: null },
       rating: { points: 700, ratedGames: 0, steps: new Map() },
       lastFinished: null,
@@ -342,5 +350,62 @@ describe('التمارين', () => {
     data.saveDrills([record('ص')]);
     await data.settled();
     expect([...database.drills.keys()].sort()).toEqual(['س', 'ص'].sort());
+  });
+});
+
+describe('الألغاز و«كمّل الفوز» والافتتاحيات', () => {
+  const [puzzle, win, opening] = PRACTICED as unknown as [PracticeRecord, PracticeRecord, PracticeRecord];
+
+  it('تُحفظ وترجع، وتُحذف بمفتاحها، ولا تمس التمارين ولا المباريات', async () => {
+    const { data, database } = await open();
+    data.saveGame(game('1', { outcome: lost }));
+    data.saveDrills([{ key: 'س', streak: 1, due: null, last: '2026-12-30', games: ['1'] }]);
+    data.savePractice(PRACTICED);
+    data.savePractice([{ ...puzzle, streak: 2 }]);
+    data.forgetPractice([win.key, 'win:غير موجود', 'س']);
+    await data.settled();
+    expect([...database.practice.values()]).toEqual([{ ...puzzle, streak: 2 }, opening]);
+    const { data: again } = await open(database);
+    expect(again.snapshot.practice).toEqual(data.snapshot.practice);
+    expect([again.snapshot.drills.size, again.snapshot.games.length]).toEqual([1, 1]);
+  });
+
+  it('فشل الحفظ يظهر، ولا يضيع شيء، ويُعاد وحده. والحذف مثله', async () => {
+    const { data, database } = await open();
+    data.savePractice([win]);
+    await data.settled();
+    database.broken = true;
+    data.savePractice([puzzle]);
+    data.forgetPractice([win.key]);
+    await data.settled();
+    expect(data.snapshot.saveFailed).toBe(true);
+    expect([...data.snapshot.practice.keys()]).toEqual([puzzle.key]);
+    expect([...database.practice.keys()]).toEqual([win.key]);
+    database.broken = false;
+    await vi.advanceTimersByTimeAsync(5000);
+    await data.settled();
+    expect(data.snapshot.saveFailed).toBe(false);
+    expect([...database.practice.keys()]).toEqual([puzzle.key]);
+  });
+
+  it('حُذف ثم حُفظ من جديد: يبقى', async () => {
+    const { data, database } = await open();
+    data.savePractice([puzzle]);
+    data.forgetPractice([puzzle.key]);
+    data.savePractice([puzzle]);
+    await data.settled();
+    expect([...database.practice.keys()]).toEqual([puzzle.key]);
+  });
+
+  it('كل حفظ لقطة جديدة، وأول لغز يطلب التخزين الدائم، و«امسح التقدم» يمسحها', async () => {
+    const ask = vi.fn();
+    const { data, database } = await open(new FakeDatabase(), ask);
+    const before = data.snapshot.practice;
+    data.savePractice([puzzle]);
+    expect(data.snapshot.practice).not.toBe(before);
+    expect(ask).toHaveBeenCalledTimes(1);
+    data.clear();
+    await data.settled();
+    expect([database.practice.size, data.snapshot.practice.size]).toEqual([0, 0]);
   });
 });

@@ -11,6 +11,7 @@ import {
   type GameRecord,
   type PlacementRecord,
   type PlayMode,
+  type PracticeRecord,
 } from './records';
 
 export interface DataSnapshot {
@@ -21,6 +22,8 @@ export interface DataSnapshot {
   placements: readonly PlacementRecord[];
   /** متى يرجع كل تمرين تدرّبت عليه، بمفتاح موقفه */
   drills: ReadonlyMap<string, DrillRecord>;
+  /** الألغاز و«كمّل الفوز» والافتتاحيات، بمفتاح practiceKey */
+  practice: ReadonlyMap<string, PracticeRecord>;
   /** المباراة التي لم تكتمل في كل وضع، ويكملها زر الوضع في الرئيسية */
   unfinished: Readonly<Record<PlayMode, GameRecord | null>>;
   /** نقاطك، محسوبة من أول اختبار والمصنفات المنتهية */
@@ -42,6 +45,51 @@ const byStart = (a: Started, b: Started) => a.startedAt.localeCompare(b.startedA
 
 const isOpen = ({ outcome, abandoned }: GameRecord) => outcome === null && !abandoned;
 
+/** سجلات بمفتاح، وما لم يُكتب منها بعد: المتغيّر والمحذوف. */
+class KeyedRecords<T extends { key: string }> {
+  saved = new Map<string, T>();
+  readonly unsaved = new Map<string, T>();
+  readonly forgotten = new Set<string>();
+
+  put(records: readonly T[]): void {
+    for (const record of records) {
+      this.saved.set(record.key, record);
+      this.unsaved.set(record.key, record);
+      this.forgotten.delete(record.key);
+    }
+  }
+
+  /** false: لا شيء منها موجود */
+  forget(keys: readonly string[]): boolean {
+    const known = keys.filter((key) => this.saved.has(key));
+    for (const key of known) {
+      this.saved.delete(key);
+      this.unsaved.delete(key);
+      this.forgotten.add(key);
+    }
+    return known.length > 0;
+  }
+
+  /** المحفوظ على الجهاز، وما تغيّر في هذه الجلسة أحدث منه. */
+  merge(records: readonly T[]): void {
+    this.saved = new Map([...records.map((record) => [record.key, record] as const), ...this.saved]);
+  }
+
+  /** كُتبت. ما تغيّر أثناء الكتابة يبقى معلّمًا، وله كتابته. */
+  written(records: readonly T[], forgotten: readonly string[]): void {
+    for (const record of records) {
+      if (this.unsaved.get(record.key) === record) this.unsaved.delete(record.key);
+    }
+    for (const key of forgotten) this.forgotten.delete(key);
+  }
+
+  clear(): void {
+    this.saved.clear();
+    this.unsaved.clear();
+    this.forgotten.clear();
+  }
+}
+
 /** سجل خربان لا يوقف التطبيق: يبقى محفوظًا ولا يُعرض للإكمال. */
 function isBroken({ moves, outcome }: GameRecord): boolean {
   if (outcome) return false;
@@ -62,7 +110,8 @@ export class LocalData {
   readonly #listeners = new Set<() => void>();
   #games = new Map<string, GameRecord>();
   #placements = new Map<string, PlacementRecord>();
-  #drills = new Map<string, DrillRecord>();
+  readonly #drills = new KeyedRecords<DrillRecord>();
+  readonly #practice = new KeyedRecords<PracticeRecord>();
   /** معرّفات السجلات الخربانة، تُفحص مرة عند القراءة */
   #broken = new Set<string>();
   #choices = DEFAULT_CHOICES;
@@ -73,8 +122,6 @@ export class LocalData {
   #saveFailed = false;
   #unsavedGames = new Map<string, GameRecord>();
   #unsavedPlacements = new Map<string, PlacementRecord>();
-  #unsavedDrills = new Map<string, DrillRecord>();
-  readonly #forgotten = new Set<string>();
   #choicesUnsaved = false;
   #clearUnsaved = false;
   readonly #writing = new Set<Promise<void>>();
@@ -152,24 +199,31 @@ export class LocalData {
   /** تمرين بعد جوابه. */
   saveDrills(records: readonly DrillRecord[]): void {
     if (records.length === 0) return;
-    for (const record of records) {
-      this.#drills.set(record.key, record);
-      this.#unsavedDrills.set(record.key, record);
-      this.#forgotten.delete(record.key);
-    }
+    this.#drills.put(records);
     this.#publish();
     this.#save();
   }
 
   /** تمارين حُذفت مبارياتها كلها. */
   forgetDrills(keys: readonly string[]): void {
-    const known = keys.filter((key) => this.#drills.has(key));
-    if (known.length === 0) return;
-    for (const key of known) {
-      this.#drills.delete(key);
-      this.#unsavedDrills.delete(key);
-      this.#forgotten.add(key);
-    }
+    if (!this.#drills.forget(keys)) return;
+    this.#publish();
+    this.#save();
+  }
+
+  /** لغز أو «كمّل الفوز» أو خط افتتاحية، بعد جوابه. */
+  savePractice(records: readonly PracticeRecord[]): void {
+    if (records.length === 0) return;
+    this.#practice.put(records);
+    this.#publish();
+    this.#save();
+    // قد يكون أول ما يُحفظ، قبل أي مباراة
+    this.#askPersistence();
+  }
+
+  /** تدريب لم يعد له أصل. */
+  forgetPractice(keys: readonly string[]): void {
+    if (!this.#practice.forget(keys)) return;
     this.#publish();
     this.#save();
   }
@@ -193,7 +247,7 @@ export class LocalData {
    * يضيف المباريات الناقصة من ملف مفحوص، ولا يحذف الموجود. الاختيارات تؤخذ من الملف.
    * added: الجديدة، والموجودة التي أكملها الملف. kept: الموجودة كما هي.
    */
-  restore({ games, placements, drills, choices }: Backup): { added: number; kept: number } {
+  restore({ games, placements, drills, practice, choices }: Backup): { added: number; kept: number } {
     const incoming = games.flatMap((game) => {
       const existing = this.#games.get(game.id);
       if (!existing || continues(game, existing)) return [game];
@@ -213,10 +267,16 @@ export class LocalData {
     }
     // الأحدث تدريبًا يغلب
     const newer = drills.filter(({ key, last }) => {
-      const existing = this.#drills.get(key);
+      const existing = this.#drills.saved.get(key);
       return !existing || last > existing.last;
     });
     this.saveDrills(newer);
+    this.savePractice(
+      practice.filter(({ key, at }) => {
+        const existing = this.#practice.saved.get(key);
+        return !existing || Date.parse(at) > Date.parse(existing.at);
+      }),
+    );
     // من فتح الإعدادات تجاوز أول دخول، حتى لو الملف أقدم منها
     this.changeChoices({ ...choices, welcomed: choices.welcomed || this.#choices.welcomed });
     return { added: incoming.length, kept: games.length - incoming.length };
@@ -229,8 +289,7 @@ export class LocalData {
     this.#placements.clear();
     this.#unsavedPlacements.clear();
     this.#drills.clear();
-    this.#unsavedDrills.clear();
-    this.#forgotten.clear();
+    this.#practice.clear();
     this.#choices = DEFAULT_CHOICES;
     this.#changes = {};
     this.#choicesUnsaved = false;
@@ -260,7 +319,7 @@ export class LocalData {
     this.#merge(saved);
   }
 
-  #merge({ games, placements, drills, choices }: SavedData): void {
+  #merge({ games, placements, drills, practice, choices }: SavedData): void {
     this.#broken = new Set(games.filter(isBroken).map((game) => game.id));
     // ما لُعب في هذه الجلسة أحدث من المحفوظ
     this.#games = new Map([...games.map((game) => [game.id, game] as const), ...this.#games]);
@@ -268,7 +327,8 @@ export class LocalData {
       ...placements.map((placement) => [placement.id, placement] as const),
       ...this.#placements,
     ]);
-    this.#drills = new Map([...drills.map((drill) => [drill.key, drill] as const), ...this.#drills]);
+    this.#drills.merge(drills);
+    this.#practice.merge(practice);
     this.#choices = {
       ...DEFAULT_CHOICES,
       ...choices,
@@ -304,13 +364,15 @@ export class LocalData {
     const clear = this.#clearUnsaved;
     const games = [...this.#unsavedGames.values()];
     const placements = [...this.#unsavedPlacements.values()];
-    const drills = [...this.#unsavedDrills.values()];
-    const forgotten = [...this.#forgotten];
+    const drills = [...this.#drills.unsaved.values()];
+    const forgotten = [...this.#drills.forgotten];
+    const practice = [...this.#practice.unsaved.values()];
+    const forgottenPractice = [...this.#practice.forgotten];
     const choices = this.#choicesUnsaved ? this.#choices : null;
-    const records = [...games, ...placements, ...drills, ...forgotten];
+    const records = [...games, ...placements, ...drills, ...forgotten, ...practice, ...forgottenPractice];
     if (!clear && records.length === 0 && !choices) return;
 
-    await this.#database.write({ clear, games, placements, drills, forgotten, choices });
+    await this.#database.write({ clear, games, placements, drills, forgotten, practice, forgottenPractice, choices });
     if (clear) this.#clearUnsaved = false;
     // ما تغيّر أثناء الكتابة يبقى معلّمًا، وله كتابته
     for (const game of games) {
@@ -321,10 +383,8 @@ export class LocalData {
         this.#unsavedPlacements.delete(placement.id);
       }
     }
-    for (const drill of drills) {
-      if (this.#unsavedDrills.get(drill.key) === drill) this.#unsavedDrills.delete(drill.key);
-    }
-    for (const key of forgotten) this.#forgotten.delete(key);
+    this.#drills.written(drills, forgotten);
+    this.#practice.written(practice, forgottenPractice);
     if (choices && choices === this.#choices) this.#choicesUnsaved = false;
   }
 
@@ -349,7 +409,8 @@ export class LocalData {
       games,
       placements,
       // نسخة: من يقارن اللقطة بالتي قبلها يشوف أنها تغيّرت
-      drills: new Map(this.#drills),
+      drills: new Map(this.#drills.saved),
+      practice: new Map(this.#practice.saved),
       unfinished: {
         free: unfinishedIn('free'),
         training: unfinishedIn('training'),

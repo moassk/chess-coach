@@ -102,7 +102,7 @@ export class MatchStore {
   }
 
   #start(game: GameStart): void {
-    const { id, startedAt, mode, coachId, strength, playerColor, moves } = game;
+    const { id, startedAt, mode, coachId, strength, playerColor, moves, opening } = game;
     const trainer = mode === 'training' ? this.#trainerFor(game) : null;
     const match = new Match({
       playerColor,
@@ -149,7 +149,8 @@ export class MatchStore {
       const savedAt = new Date().toISOString();
       const base = { id, startedAt, savedAt, mode, coachId, strength, playerColor };
       const training = log ? { training: log } : {};
-      this.#data.saveGame({ ...base, moves: kept, outcome, ...training, times: timesOf(kept) });
+      const from = opening === undefined ? {} : { opening };
+      this.#data.saveGame({ ...base, moves: kept, outcome, ...training, times: timesOf(kept), ...from });
     };
     match.subscribe(save);
     // مباراة محفوظة ناقصة: نلحق ما فات من تحليلها

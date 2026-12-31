@@ -44,7 +44,9 @@ describe('من الخطأ إلى التمرين', () => {
       const { moves } = reviewOf(game);
       return mistakesOf(game).map((mistake) => ({ ...mistake, chance: moves[mistake.ply]?.chanceBefore ?? 0 }));
     });
-    for (const { fit, chance, kind } of all) {
+    for (const { fit, chance, kind, chanceBefore, chanceAfter, loss } of all) {
+      expect(chanceBefore).toBe(chance);
+      expect(chanceBefore - chanceAfter).toBeCloseTo(loss, 5);
       if (chance < HOPELESS) expect(fit).toBe('hopeless');
       else if (kind) expect(fit).toBe('ok');
     }
@@ -81,6 +83,8 @@ describe('جمع التمارين', () => {
     label: 'blunder',
     kind: 'hung-piece',
     loss,
+    chanceBefore: 60,
+    chanceAfter: 60 - loss,
     key,
     fit: 'ok',
     ...change,

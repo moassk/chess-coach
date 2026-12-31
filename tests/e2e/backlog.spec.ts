@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { MISTAKES_VERSION } from '../../src/coach/drills/mistakes';
 import { DEFAULT_CHOICES, type AnalysisRecord, type GameRecord } from '../../src/data/records';
 import { Game } from '../../src/engine/game';
 import type { PositionLines } from '../../src/engine/stockfish/lines';
@@ -109,7 +110,7 @@ test.describe('ثلاث مباريات بلا تحليل', () => {
 
 test.describe('مباراة وحدة، والباقي محلل ولا شيء جاهز', () => {
   const clean = withId(DRAWN, 0);
-  test.use({ storageState: savedState(CHOICES, [clean, C], analysesOf([clean]).map((one) => ({ ...one, mistakes: { version: 1, list: [] } }))) });
+  test.use({ storageState: savedState(CHOICES, [clean, C], analysesOf([clean]).map((one) => ({ ...one, mistakes: { version: MISTAKES_VERSION, list: [] } }))) });
   test('بصيغة المفرد', async ({ page }) => {
     await setOpponent(page, { positions });
     await openScreen(page, '/');

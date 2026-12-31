@@ -165,7 +165,7 @@ test.describe('ترقية قاعدة قبل الخطوة 4', () => {
       const databases = await indexedDB.databases();
       return databases.find(({ name }) => name === 'chess-coach')?.version;
     });
-    expect(version).toBe(4);
+    expect(version).toBe(5);
   });
 });
 
@@ -189,6 +189,7 @@ test.describe('النسخة الاحتياطية', () => {
       'drills',
       'games',
       'placements',
+      'practice',
       'savedAt',
       'version',
     ]);

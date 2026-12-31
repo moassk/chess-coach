@@ -9,7 +9,7 @@ import { winChance } from '../winChance';
 export const HOPELESS = 5;
 
 /** يزيد مع أي تغيير في التصنيف أو الأسباب أو شرط التمرين، فلا يبقى المحفوظ على الحكم القديم. */
-export const MISTAKES_VERSION = 1;
+export const MISTAKES_VERSION = 2;
 
 /** ok تمرين. hopeless فرصتك قبلها أقل من 5%. unclear: لا سبب مثبت، والثاني قريب من الأفضل. */
 export type DrillFit = 'ok' | 'hopeless' | 'unclear';
@@ -22,6 +22,9 @@ export interface GameMistake {
   /** null: لا سبب مثبت */
   kind: ReasonKind | null;
   loss: number;
+  /** فرصة فوزك قبلها وبعدها، من 0 إلى 100 */
+  chanceBefore: number;
+  chanceAfter: number;
   /** الموقف قبلها، بلا عدّاد النقلات: positionKey */
   key: string;
   fit: DrillFit;
@@ -46,11 +49,12 @@ export function gameMistakes(
   lines: readonly PositionLines[],
   player: Side,
 ): GameMistake[] {
-  return classifyGame(moves, lines).flatMap(({ side, fenBefore, uci, label, loss, chanceBefore }, ply) => {
+  return classifyGame(moves, lines).flatMap(({ side, fenBefore, uci, label, loss, chanceBefore, chanceAfter }, ply) => {
     if (side !== player || !COUNTED.has(label)) return [];
     const [before, after] = [lines[ply] ?? [], lines[ply + 1] ?? []];
     const explanation = explainMistake({ fenBefore, uci, before, after });
     const kind = isReason(explanation) ? explanation.kind : null;
-    return [{ ply, label, kind, loss, key: positionKey(fenBefore), fit: fitOf(chanceBefore, kind, before) }];
+    const fit = fitOf(chanceBefore, kind, before);
+    return [{ ply, label, kind, loss, chanceBefore, chanceAfter, key: positionKey(fenBefore), fit }];
   });
 }

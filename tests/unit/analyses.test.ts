@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gameMistakes, MISTAKES_VERSION, type GameMistake } from '../../src/coach/drills/mistakes';
 import { reviewGame } from '../../src/coach/gameReview';
 import { Analyses } from '../../src/data/analyses';
 import type { AnalysisDatabase } from '../../src/data/database';
@@ -6,7 +7,7 @@ import type { AnalysisRecord } from '../../src/data/records';
 import { GameAnalyzer } from '../../src/engine/analyzer';
 import { PriorityOpponent } from '../../src/engine/priority';
 import { ANALYSIS_ENGINE, type PositionLines } from '../../src/engine/stockfish/lines';
-import { linesOf, WON } from '../games';
+import { linesOf, USER_A, USER_B, WON } from '../games';
 
 const linesFor = (count: number): PositionLines => [{ score: { cp: count }, pv: ['a2a3'] }];
 const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
@@ -175,6 +176,22 @@ describe('الخصم أولًا', () => {
     expect(probed.length).toBeGreaterThan(before);
     expect(stored.get('p')?.passes).toBeUndefined();
   });
+
+  it.each([['بالأبيض', USER_B], ['بالأسود', USER_A]])(
+    'غلطات محفوظة بالإصدار 1 تُحسب من جديد بفرصتها قبل وبعد، بلا محرك: %s',
+    async (_, game) => {
+      const { analyses, stored, asked, probed } = setup();
+      const lines = linesOf(game);
+      const now = gameMistakes(game.moves, lines, game.playerColor);
+      const old = now.map(({ chanceBefore: _before, chanceAfter: _after, ...rest }) => rest as GameMistake);
+      const record = { id: game.id, engine: ANALYSIS_ENGINE, lines, accuracy: 50 };
+      stored.set(game.id, { ...record, mistakes: { version: 1, list: old } });
+      expect(await analyses.mistakes(game)).toEqual(now);
+      for (const { chanceBefore, chanceAfter } of now) expect(chanceBefore).toBeGreaterThanOrEqual(chanceAfter);
+      expect(stored.get(game.id)).toEqual({ ...record, mistakes: { version: MISTAKES_VERSION, list: now } });
+      expect([asked, probed]).toEqual([[], []]);
+    },
+  );
 
   it('الدقة من التحليل المحفوظ فقط، وتُحفظ. والإضافتان لا تمسح واحدة الثانية', async () => {
     const { analyses, stored } = setup();

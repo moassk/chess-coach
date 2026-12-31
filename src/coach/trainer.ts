@@ -43,10 +43,30 @@ export interface Question {
   wrongTaps: number;
 }
 
+/** تنبيه قاله المدرب بلا توقف: كش مات فاتك، أو جمود رجّعه، أو تهديد كش مات. */
+export const ALERT_KINDS = ['missed-mate', 'stalemate', 'mate-threat'] as const;
+export interface TrainingAlert {
+  kind: (typeof ALERT_KINDS)[number];
+  /** رقم نقلتك */
+  n: number;
+}
+
+/** خطة مشيت عليها في المباراة. */
+export interface TrainingPlan {
+  /** نوعها. أسماؤها عند من يبني الخطط */
+  kind: string;
+  /** رقم نقلتك في بدايتها ونهايتها. to فاضي: ما زالت مفتوحة وقت الحفظ */
+  from: number;
+  to: number | null;
+}
+
 /** يُحفظ مع المباراة، فالإكمال بعد الإغلاق لا يعيد التوقفات من أولها. */
 export interface TrainingLog {
   stops: readonly Stop[];
   questions: readonly Question[];
+  /** المباريات قبل الخطوة 7هـ بلا هذين */
+  alerts?: readonly TrainingAlert[];
+  plans?: readonly TrainingPlan[];
 }
 export const EMPTY_LOG: TrainingLog = { stops: [], questions: [] };
 

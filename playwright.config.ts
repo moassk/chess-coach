@@ -41,6 +41,7 @@ const EVERYWHERE = [
   'backlog.spec.ts',
   'drill-answers.spec.ts',
   'facts.spec.ts',
+  'upgrade.spec.ts',
 ];
 
 /** تدفقات لا يغيّرها المقاس: مقاس لكل متصفح يكفي */

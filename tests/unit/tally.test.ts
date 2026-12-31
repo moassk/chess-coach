@@ -9,7 +9,7 @@ const game = (i: number, ...kinds: (ReasonKind | null)[]): MistakesOfGame => ({
   id: String(i),
   startedAt: `2026-12-${String(i + 1).padStart(2, '0')}T10:00:00.000Z`,
   playerColor: i % 2 ? 'b' : 'w',
-  mistakes: kinds.map((kind, ply): GameMistake => ({ ply, kind, label: 'mistake', loss: 12, key: `${i}-${ply}`, fit: 'ok' })),
+  mistakes: kinds.map((kind, ply): GameMistake => ({ ply, kind, label: 'mistake', loss: 12, chanceBefore: 50, chanceAfter: 38, key: `${i}-${ply}`, fit: 'ok' })),
 });
 
 describe('أكثر أخطائك', () => {

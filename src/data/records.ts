@@ -1,6 +1,7 @@
 import type { CoachId } from '../coach/coaches';
 import type { Chattiness } from '../coach/comment';
 import type { GameMistake } from '../coach/drills/mistakes';
+import type { Day, Scheduled } from '../coach/drills/schedule';
 import type { GameSkills } from '../coach/skills';
 import type { Passes } from '../coach/talk/game';
 import type { ReviewAnswer } from '../coach/talk/question';
@@ -37,7 +38,35 @@ export interface GameRecord {
   times?: readonly (number | null)[];
   /** بدأت غيرها قبل أن تكملها: لا نتيجة لها، ولا تُكمل، ولا تُحسب في شيء. outcome معها null. ليست للمصنفة */
   abandoned?: true;
+  /** رقم خط الافتتاحية الذي بدأت منه المباراة */
+  opening?: string;
 }
+
+export type PracticeKind = 'puzzle' | 'win' | 'opening';
+export const PRACTICE_KINDS: readonly PracticeKind[] = ['puzzle', 'win', 'opening'];
+
+/**
+ * ما يُحفظ لتدريب خارج المباريات: لغز، أو «كمّل الفوز»، أو خط افتتاحية. متى يرجع: schedule.ts.
+ * سجل واحد لكل مفتاح، وآخر جواب يحل محل الذي قبله.
+ */
+export interface PracticeRecord extends Scheduled {
+  /** «puzzle:<رقم اللغز>» أو «win:<رقم المباراة>» أو «opening:<رقم الخط>»: practiceKey */
+  key: string;
+  kind: PracticeKind;
+  streak: number;
+  due: Day | null;
+  last: Day;
+  /** وقت آخر جواب، ISO */
+  at: string;
+  /** آخر جواب صح من أول مرة بلا تلميح */
+  clean: boolean;
+  /** مستوى الألغاز بعد هذا الجواب. null لغير الألغاز */
+  level: number | null;
+  /** مرحلة تعلم الافتتاحية. صفر لغيرها */
+  stage: number;
+}
+
+export const practiceKey = (kind: PracticeKind, id: string): string => `${kind}:${id}`;
 
 /** ما قاسه اختبار منتهٍ. */
 export interface PlacementResult {
@@ -105,6 +134,8 @@ export interface Choices {
   /** القوة اليدوية لكل مدرب. الغائب منها تلقائي */
   strengths: Partial<Record<CoachId, number>>;
   settings: Settings;
+  /** «المدرب ساكت»: مباراة التدريب الجديدة هادية، بوضع free */
+  coachQuiet: boolean;
   /** تجاوز شاشة أول دخول */
   welcomed: boolean;
 }
@@ -113,5 +144,6 @@ export const DEFAULT_CHOICES: Choices = {
   coachId: 'abu-saleh',
   strengths: {},
   settings: { coachStops: 4, coachStyle: 'chatty', confirmMove: true, coordinates: true },
+  coachQuiet: false,
   welcomed: false,
 };
