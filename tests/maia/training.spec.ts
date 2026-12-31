@@ -159,6 +159,11 @@ class Player {
         if (!(await this.isAsked())) break;
       }
     }
+    // كش مات في نقلتين: جوابه نقلة تبدأه، ولا يعرفها هذا اللاعب من الرقعة
+    if (/من وين أبدأ|تحاصر ملكك/.test(await said(this.#page))) {
+      await button(this.#page, 'ليش؟').click();
+      this.did.push('ليش وسط كش مات في نقلتين');
+    }
     await expect.poll(() => this.isAsked()).toBe(false);
     await this.listen();
   }
