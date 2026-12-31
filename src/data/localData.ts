@@ -8,6 +8,7 @@ import { playerRating } from './playerRating';
 import {
   DEFAULT_CHOICES,
   isCounted,
+  isVoided,
   type Choices,
   type GameRecord,
   type PlacementRecord,
@@ -301,9 +302,9 @@ export class LocalData {
     this.#save();
   }
 
-  /** أول مباراة في كل وضع بالأبيض، ثم عكس لون آخر مباراة فيه. */
+  /** أول مباراة في كل وضع بالأبيض، ثم عكس لون آخر مباراة فيه. الملغاة كأنها لم تكن، فلا يُختار اللون بالاستسلام. */
   nextColor(mode: PlayMode): Color {
-    const last = this.#snapshot.games.findLast((game) => game.mode === mode);
+    const last = this.#snapshot.games.findLast((game) => game.mode === mode && !isVoided(game));
     return last ? otherColor(last.playerColor) : 'w';
   }
 

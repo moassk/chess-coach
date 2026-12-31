@@ -86,6 +86,22 @@ describe.each(COLORS)('لا تدخل في شيء، ودورك %s', (playerColor)
     expect(readBackup(text).games).toEqual(saved.games);
   });
 
+  it('لا تبدّل اللون: الجديدة بلون الملغاة نفسه، والمحسوبة تبدّله', async () => {
+    const open = async (games: GameRecord[]) => {
+      const data = new LocalData({
+        readAll: async () => ({ games, placements: [], drills: [], practice: [], choices: null }),
+        write: async () => undefined,
+      });
+      await data.load();
+      return data.nextColor('rated');
+    };
+    // قبلها مباراة باللون الثاني، فدورك هذا اللون
+    const before = rated({ ...lost, playerColor: otherColor(playerColor), outcome: { winner: null, reason: 'stalemate' } }, 1);
+    expect(await open([before])).toBe(playerColor);
+    expect(await open([before, rated(cancelled, 2), rated(cancelled, 3)])).toBe(playerColor);
+    expect(await open([before, rated(cancelled, 2), rated(lost, 3)])).toBe(otherColor(playerColor));
+  });
+
   it('لا تمارين منها ولا من تحليل قديم محفوظ لها، ولا تنتظر «حلّلها»', async () => {
     const lines = linesOf(playerColor === 'w' ? USER_B : USER_A);
     // تحليل محفوظ من قبل هذه القاعدة، بكل مواقفها
