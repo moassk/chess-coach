@@ -351,6 +351,7 @@ export const TRAINING_WORDS = {
   greet: (youStart: boolean): Speech => ({
     text: youStart ? 'ابدأ أنت. خذ وقتك في كل نقلة.' : 'أنا أبدأ. طالع نقلتي قبل ما ترد.',
   }),
+  fromOpening: { text: 'نكمل من آخر الخط. كل نقلة، شوف وش أهدد.' },
   resume: { text: 'رجعنا نكمل. طالع الرقعة قبل ما تلعب.' },
   yourTurn: { text: 'دورك.' },
   kept: { text: 'طيب، نكمل بنقلتك.' },

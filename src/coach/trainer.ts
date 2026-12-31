@@ -112,6 +112,8 @@ export interface TrainerOptions {
   limit: () => number;
   style: () => Chattiness;
   log?: TrainingLog;
+  /** أول كلام في مباراة تبدأ من نقلات ملعوبة، وليست محفوظة */
+  opening?: Speech;
 }
 
 /** «ورّني»: كم تبقى كل نقلة من كش المات على الرقعة. */
@@ -201,7 +203,7 @@ export class Trainer {
       this.#round = this.#readRound(moves);
       this.#alarms.resumeAt(numberOf(moves.length), match.view.position.fen);
     }
-    this.#update({ speech: TRAINING_WORDS.resume });
+    this.#update({ speech: this.#options.opening ?? TRAINING_WORDS.resume });
     if (isYours) void this.#reopenQuestion(numberOf(moves.length));
   }
 

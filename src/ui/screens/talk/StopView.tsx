@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { MOVE_LABELS } from '../../../coach/moves';
 import { isMistake } from '../../../coach/gameReview';
+import { reviewOpening } from '../../../coach/openings/review';
 import type { GamePlan } from '../../../coach/plan/review';
 import { closingTalk, openingTalk } from '../../../coach/talk/gameTalk';
 import type { Say } from '../../../coach/talk/game';
@@ -20,6 +21,7 @@ import { GameBoard } from '../../components/GameBoard';
 import { MoveBadge } from '../../components/MoveBadge';
 import { MoveButtons, type Moves } from '../../components/MoveButtons';
 import { counter } from '../../format';
+import { navigate } from '../../router';
 import { CopyFacts } from './CopyFacts';
 import { TalkHead } from './TalkHead';
 import { Chance, EvalBar, ShowSteps, TalkCards, TalkSides } from './TalkParts';
@@ -82,16 +84,17 @@ export function StopView(props: StopViewProps) {
   const trial = useTrial(game, shown, side === 'played' && show.at === null, probe);
   const tested = trial.state;
 
+  const opening = useMemo(() => reviewOpening(record.moves, game.player), [record.id, game.player]);
   const says = useMemo((): Say[] => {
     if (tested) return tested.says;
     if (step) return [{ text: step.text, focus: [] }];
-    if (stop === 'start') return record.outcome ? openingTalk(game, record.outcome) : [];
+    if (stop === 'start') return record.outcome ? [...openingTalk(game, record.outcome), ...(opening?.says ?? [])] : [];
     if (stop === 'end') return closingTalk(game, answers, record.times);
     if (phase === 'ask') return [askAbout(game, variant)];
     if (phase === 'reply') return reply(game, stop, intent, variant);
     if (side === 'best') return bestTalk(game, stop, variant);
     return [...(plan?.says ?? []), ...playedTalk(game, stop, variant)];
-  }, [game, stop, phase, intent, side, step, variant, answers.length, tested, plan]);
+  }, [game, stop, phase, intent, side, step, variant, answers.length, tested, plan, opening]);
   const pages = useTalkPages(says, phase !== 'try');
 
   const explain = (next: TalkSide = 'played') => {
@@ -253,8 +256,14 @@ export function StopView(props: StopViewProps) {
         <TrialTools trial={trial} state={tested} player={game.player} />
       ) : step ? (
         <ShowSteps steps={steps} at={show.at ?? 0} onPick={show.pick} />
+      ) : !move ? (
+        stop === 'start' &&
+        opening && (
+          <div className="talk-tools">
+            <Button onClick={() => navigate(`/openings/learn?line=${opening.line}`)}>راجع الافتتاحية</Button>
+          </div>
+        )
       ) : (
-        move &&
         phase !== 'ask' && (
           <TalkSides
             side={differs ? side : null}
