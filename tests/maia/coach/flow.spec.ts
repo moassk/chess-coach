@@ -46,6 +46,8 @@ test.describe('جمود', () => {
   test.use({ storageState: savedState({ welcomed: true }, [trainingGame(moves)]) });
   test('44.Kg3 من مباراة المستخدم: لا تنتهي المباراة', async ({ page }) => {
     await openScreen(page, '/play/training');
+    // المحرك ينزل ويحلل الموقف وأنت تفكر. قبله يسقط التوقف بمهلته: COACH_WAIT_MS
+    await page.waitForTimeout(4000);
     await tapMove(page, 'f2g3');
     await expect(says(page)).toHaveText(/^(لحظة، عندك أقوى بكثير|انتبه، ملكي ما بقى له نقلة)/, SLOW);
     await expect.poll(() => fenOf(page), SLOW).toBe(fenAfter(moves));

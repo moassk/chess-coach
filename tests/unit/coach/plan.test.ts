@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { isCalm, isOpeningOver, openingEnd } from '../../../src/coach/plan/calm';
 import { findPlans } from '../../../src/coach/plan/find';
 import { goalFrom, goalId, isWeakPawn, type Goal } from '../../../src/coach/plan/goal';
@@ -10,6 +10,9 @@ import { replay } from '../../../src/engine/replay';
 import { Scene } from '../../../src/engine/scene';
 import { WIDE_LIMIT, type PositionLines } from '../../../src/engine/stockfish/lines';
 import type { UciEngine } from '../../../src/engine/stockfish/uci';
+import { MINIMUM_REPLY_MS } from '../../../src/engine/match';
+import { PLANS } from '../../coach/planScripts';
+import { asMaps, training } from '../../coach/training';
 import { flip } from '../../coach/flip';
 import { loadStockfish } from '../../engine/stockfish';
 import { USER_A, USER_B, USER_C } from '../../games';
@@ -227,6 +230,19 @@ describe('أثناء المباراة', () => {
     expect(planner.plans).toEqual([]);
     expect(planner.line).toBeNull();
   });
+});
+
+it('حساب الخطة تأخر: لا يبقى كلام عن نقلة قديمة', async () => {
+  vi.useFakeTimers();
+  const one = PLANS[0]!;
+  const script = asMaps(one.script);
+  const { trainer, match, pass } = training({ moves: one.moves, playerColor: 'w', replies: [...one.replies], script, probeDelay: 1000 });
+  match.play(one.castles);
+  await pass(MINIMUM_REPLY_MS + 1010 + 400);
+  expect(trainer.view.speech.text).toBe('دورك.');
+  await pass(1000);
+  expect(trainer.view.speech.text).toBe(one.text);
+  vi.useRealTimers();
 });
 
 it('السطر الصغير كما طلبه المستخدم', () => {
