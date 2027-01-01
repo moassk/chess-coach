@@ -109,8 +109,8 @@ describe('مباريات المستخدم الثلاث', () => {
     const losses = ({ stops }: typeof a) => stops.filter(({ kind }) => kind === 'loss').map(({ n }) => n);
     expect(losses(a)).toContain(16);
     expect(losses(b)).toContain(11);
-    // كش المات والجمود لهما حدهما، 3: فاته كش مات في 30 و33 و34 قبل جمود 44
-    expect(c.alarmed).toEqual([30, 33, 34].map((n) => ({ kind: 'missed-mate', n })));
+    // فاته كش مات في 30 و33 و34، وهي كل الحد. والجمود بلا حد، فيوقفه في 44
+    expect(c.alarmed).toEqual([...[30, 33, 34].map((n) => ({ kind: 'missed-mate', n })), { kind: 'stalemate', n: 44 }]);
     expect(losses(c)).not.toContain(44);
     expect(c.alerts).toContain(30);
   }, 180_000);

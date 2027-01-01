@@ -379,7 +379,8 @@ for (const [name, player, before] of [
       // كل سؤال له جواب واحد
       const asks = [...stops.filter(({ kind }) => kind === 'threat'), ...alerts.filter(({ kind }) => kind === 'mate-threat')];
       const threats = asks.map(({ n }) => n).sort((a, b) => a - b);
-      expect(alerts.length).toBeLessThanOrEqual(3);
+      // الجمود خارج الحد
+      expect(alerts.filter(({ kind }) => kind !== 'stalemate').length).toBeLessThanOrEqual(3);
       expect(training?.questions.map(({ n }) => n)).toEqual(threats);
       expect(slowest).toBeLessThan(3000);
 

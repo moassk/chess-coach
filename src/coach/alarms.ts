@@ -5,7 +5,7 @@ import { keepsMate, shortMate, type ShortMate } from './mates';
 import type { TrainingAlert } from './trainer';
 import { winChance } from './winChance';
 
-/** في المباراة كلها، للأنواع الثلاثة معًا. لا تنقص من توقفات الإعدادات. */
+/** في المباراة كلها، لكش المات الفائت وتهديده في نقلتين معًا. لا تنقص من توقفات الإعدادات، والجمود خارجها. */
 export const ALARM_LIMIT = 3;
 
 /** يوقف نقلتك قبل رده. choose: محاولة ثانية بلا كش مات، فيخيّرك. */
@@ -22,7 +22,8 @@ export interface Attempt {
 }
 
 /**
- * التوقفات الثلاثة التي لها حدها: كش مات عندك وما لعبته، وجمود وأنت متقدم، وتهديد كش مات في نقلتين.
+ * ثلاثة توقفات خارج توقفات الإعدادات: كش مات عندك وما لعبته، وتهديد كش مات في نقلتين، ولهما ALARM_LIMIT،
+ * وجمود وأنت متقدم، بلا حد: مرة لكل موقف، وإذا كررت نقلتك تُلعب.
  * القرار لا يغيّر شيئًا إلى أن تُستدعى commit، لأنه قد يصل بعد المهلة.
  */
 export class Alarms {
@@ -64,8 +65,9 @@ export class Alarms {
     const known = this.#stalemates.get(fen);
     // كررتها بعد التنبيه: تُلعب
     if (known === null || known === uci) return null;
-    const alerts = known === undefined ? this.#with('stalemate', n) : this.#alerts;
-    return alerts && { kind: 'stalemate', alerts };
+    const alerts: readonly TrainingAlert[] =
+      known === undefined ? [...this.#alerts, { kind: 'stalemate', n }] : this.#alerts;
+    return { kind: 'stalemate', alerts };
   }
 
   /** أوقفك فعلًا. */
@@ -82,7 +84,8 @@ export class Alarms {
     return alerts !== null;
   }
 
-  #with(kind: TrainingAlert['kind'], n: number): readonly TrainingAlert[] | null {
-    return this.#alerts.length < ALARM_LIMIT ? [...this.#alerts, { kind, n }] : null;
+  #with(kind: 'missed-mate' | 'mate-threat', n: number): readonly TrainingAlert[] | null {
+    const limited = this.#alerts.filter((alert) => alert.kind !== 'stalemate');
+    return limited.length < ALARM_LIMIT ? [...this.#alerts, { kind, n }] : null;
   }
 }

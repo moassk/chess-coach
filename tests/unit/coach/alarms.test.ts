@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ALARM_LIMIT, Alarms, type Alarm } from '../../../src/coach/alarms';
 import { deepMateThreat, keepsMate, shortMate } from '../../../src/coach/mates';
-import { SHOW_STEP_MS, type TrainingLog } from '../../../src/coach/trainer';
+import { SHOW_STEP_MS, type TrainingAlert, type TrainingLog } from '../../../src/coach/trainer';
 import { Scene } from '../../../src/engine/scene';
 import type { PositionLines } from '../../../src/engine/stockfish/lines';
 import type { UciEngine } from '../../../src/engine/stockfish/uci';
@@ -115,6 +115,42 @@ describe('حدها', () => {
     expect(alarms.judge({ ...attempt, n: 9, before: later })).toBeNull();
   });
 
+  const MATED = 'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4';
+  const STALEMATED = '8/8/8/8/2K5/1Q6/8/2k5 w - - 19 63';
+  const sides = [
+    { side: 'الأبيض', fen: STALEMATED, mated: MATED, turn: (uci: string) => uci },
+    { side: 'الأسود', fen: flip(STALEMATED), mated: flip(MATED), turn: flipMove },
+  ];
+  it.each(sides)('بعد ثلاثة توقفات كش مات يبقى الجمود يوقف: $side', ({ fen, mated, turn }) => {
+    const alarms = new Alarms();
+    for (const n of [30, 33, 34]) {
+      const before = new Scene(mated.replace(/\d+$/, String(n)));
+      const attempt = { n, before, uci: turn('b1c3'), lines: [{ score: { mate: 1 }, pv: [turn('h5f7')] }] };
+      const alarm = alarms.judge(attempt) as Alarm;
+      expect(alarm.kind).toBe('missed-mate');
+      alarms.commit(alarm, attempt);
+    }
+    // أكثر من جمود، كل واحد في موقفه
+    for (const n of [63, 70, 75, 80]) {
+      const before = new Scene(fen.replace(/\d+$/, String(n)));
+      const attempt = { n, before, uci: turn('c4c3'), lines: [{ score: { cp: 900 }, pv: [turn('b3b8')] }] };
+      const alarm = alarms.judge(attempt) as Alarm;
+      expect(alarm?.kind).toBe('stalemate');
+      alarms.commit(alarm, attempt);
+      // كررتها: تُلعب
+      expect(alarms.judge(attempt)).toBeNull();
+    }
+    expect(alarms.askMate(81)).toBe(false);
+  });
+
+  it('الجمود لا ينقص من الثلاثة، ولو رجعت للمباراة بعد إغلاق', () => {
+    const saved: TrainingAlert[] = [40, 41, 42, 43].map((n) => ({ kind: 'stalemate', n }));
+    const alarms = new Alarms(saved);
+    for (const n of [44, 45, 46]) expect(alarms.askMate(n)).toBe(true);
+    expect(alarms.askMate(47)).toBe(false);
+    expect(alarms.alerts).toHaveLength(7);
+  });
+
   it('كش المات يسبق الجمود في النقلة الواحدة', () => {
     // Qg6 جمود، وQg7 كش مات
     const before = new Scene('7k/5K2/8/6Q1/8/8/8/8 w - - 0 1');
@@ -217,6 +253,20 @@ describe('في مباراة التدريب', () => {
     await punished();
     expect(match.view.moves).toEqual(moves);
     expect(trainer.log).toMatchObject({ stops: [], alerts: [{ kind: 'stalemate' }] });
+    await play(uci);
+    expect(match.view.outcome).toEqual({ winner: null, reason: 'stalemate' });
+  });
+
+  it.each(STALEMATES)('ثلاثة تنبيهات كش مات قبله، بـ$playerColor: الجمود يوقف، وإذا كررته انتهت', async ({ moves, uci, playerColor, script }) => {
+    const alerts = [3, 5, 7].map((n): TrainingAlert => ({ kind: 'missed-mate', n }));
+    const log: TrainingLog = { stops: [], questions: [], alerts };
+    const { trainer, match, play, punished } = training({ moves, playerColor, replies: [], script, limit: 1, log });
+    await play(uci);
+    expect(match.view).toMatchObject({ stopped: true, outcome: null });
+    expect(trainer.view.speech.text).toBe('انتبه، ملكي ما بقى له نقلة، وهذا تعادل.');
+    await punished();
+    expect(match.view.moves).toEqual(moves);
+    expect(trainer.log).toMatchObject({ stops: [], alerts: [...alerts, { kind: 'stalemate' }] });
     await play(uci);
     expect(match.view.outcome).toEqual({ winner: null, reason: 'stalemate' });
   });

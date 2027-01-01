@@ -123,6 +123,25 @@ for (const { moves, reply, played, starts, playerColor, script } of DEEP_ON_BOAR
   });
 }
 
+/** المدرب ساكت والمصنفة: الجمود ينهي المباراة بلا تنبيه. */
+for (const mode of ['free', 'rated'] as const) {
+  const { moves, playerColor, uci, script } = STALEMATE_BLACK;
+  test.describe(mode === 'free' ? 'المدرب ساكت' : 'المصنفة', () => {
+    test.use({ storageState: stateOf(moves, playerColor, { mode }) });
+    test('جمود: تُلعب، وتنتهي المباراة', async ({ page }) => {
+      await setOpponent(page, script);
+      await openScreen(page, `/play/${mode}`);
+      await tapMove(page, uci);
+      await expect(button(page, 'شوف النتيجة')).toBeVisible();
+      expect(await fenOf(page)).toBe(fenAfter([...moves, uci]));
+      await expect(page.locator('.speech')).toHaveCount(0);
+      const game = await saved(page);
+      expect(game?.outcome).toEqual({ winner: null, reason: 'stalemate' });
+      expect(game?.training).toBeUndefined();
+    });
+  });
+}
+
 /** المدرب ساكت والمصنفة: الموقف نفسه والنقلة نفسها، ولا كلمة ولا زر. */
 for (const mode of ['free', 'rated'] as const) {
   const [{ moves, tries, script }] = MISSED as [(typeof MISSED)[number]];
