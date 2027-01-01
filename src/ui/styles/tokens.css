@@ -40,6 +40,9 @@
   --count-mine: #8cc5ff;
   --count-his: #ff9a9d;
   --board-mark: #8aa7e0;
+  /* «القطع غير المحمية»: بلا حماية، وستضيع */
+  --board-loose: #c3a6ff;
+  --board-falling: #e5484d;
   --blue-surface: #173a5c;
   --blue-muted: #bbd6ee;
   --text-on-blue: #0b1b2b;

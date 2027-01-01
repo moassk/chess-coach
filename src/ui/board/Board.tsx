@@ -63,6 +63,8 @@ export interface BoardProps {
   counts?: readonly ArrowCount[];
   /** مربعات ظللها اللاعب */
   marks?: readonly string[];
+  /** «القطع غير المحمية»: بلا حماية، وستضيع */
+  tints?: { loose: readonly string[]; falling: readonly string[] } | null;
   /** إطار: browse يتفرج على نقلة قديمة، وtrial يجرّب نقلات ليست في المباراة */
   frame?: 'browse' | 'trial' | null;
 }
@@ -105,6 +107,7 @@ export function Board({
   draw,
   counts = [],
   marks = [],
+  tints = null,
   frame = null,
 }: BoardProps) {
   const { draft, handlers } = useDraw(draw, useDrag(input));
@@ -121,6 +124,8 @@ export function Board({
       'square',
       square.dark ? 'square--dark' : 'square--light',
       last?.includes(name) && 'square--last',
+      tints?.loose.includes(name) && 'square--loose',
+      tints?.falling.includes(name) && 'square--falling',
       name === selected && 'square--selected',
       name === hint && 'square--hint',
       name === check && 'square--check',

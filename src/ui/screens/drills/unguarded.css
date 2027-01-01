@@ -1,9 +1,3 @@
-/* لونا «القطع غير المحمية»، من ألوان tokens.css: ليسا لون آخر نقلة ولا المختارة ولا التلميح */
-.play {
-  --unguarded-loose: var(--trial);
-  --unguarded-falling: var(--arrow-his);
-}
-
 .unguarded-note {
   display: flex;
   flex-wrap: wrap;
@@ -23,14 +17,14 @@
 }
 
 .unguarded-loose {
-  --swatch: var(--unguarded-loose);
+  --swatch: var(--board-loose);
 }
 
 .unguarded-falling {
-  --swatch: var(--unguarded-falling);
+  --swatch: var(--board-falling);
 }
 
 .unguarded-button[aria-pressed='true'] {
-  background: var(--unguarded-loose);
+  background: var(--board-loose);
   color: var(--text-on-light);
 }

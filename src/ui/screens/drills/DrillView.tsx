@@ -21,7 +21,7 @@ import { stepBoard } from '../talk/talkBoard';
 import { useShow } from '../talk/useShow';
 import { DrillFrame } from './DrillFrame';
 import { SolveActions } from './SolveActions';
-import { UnguardedColors, UnguardedNote, useUnguarded } from './Unguarded';
+import { UnguardedNote, useUnguarded } from './Unguarded';
 import { useDrill } from './useDrill';
 
 interface DrillViewProps {
@@ -85,8 +85,7 @@ export function DrillView(props: DrillViewProps) {
       title={title}
       onLeave={onLeave}
     >
-      <UnguardedColors squares={unguarded.squares} />
-      <GameBoard {...board} flipped={isFlipped} />
+      <GameBoard {...board} tints={unguarded.squares} flipped={isFlipped} />
       <div className="player-row drill-row">
         {isOver ? (
           <p className="drill-source">

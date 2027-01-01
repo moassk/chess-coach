@@ -13,30 +13,14 @@ export interface UnguardedView {
 
 /**
  * «القطع غير المحمية»، مفتاح يبقى إلى آخر الموقف. تُعرض ودورك أن تلعب فقط: لا تحكم على نقلة قبل أن تؤكدها.
- * القطعة المختارة والمظللة بالتلميح تبقيان بلونهما.
+ * القطعة المختارة والمظللة بالتلميح تبقيان بلونهما: ترتيب board.css.
  */
 export function useUnguarded(board: BoardProps, isReady: boolean): UnguardedView {
   const [isOn, setOn] = useState(false);
-  const { fen, selected, hint } = board;
+  const { fen } = board;
   const isShown = isOn && isReady;
-  const squares = useMemo(() => {
-    if (!isShown) return null;
-    const { loose, falling } = unguarded(new Scene(fen));
-    const others = (names: readonly string[]) => names.filter((name) => name !== selected && name !== hint);
-    return { loose: others(loose), falling: others(falling) };
-  }, [isShown, fen, selected, hint]);
+  const squares = useMemo(() => (isShown ? unguarded(new Scene(fen)) : null), [isShown, fen]);
   return { isOn, toggle: () => setOn(!isOn), squares };
-}
-
-const rule = (names: readonly string[], color: string) =>
-  names.length === 0
-    ? ''
-    : `${names.map((name) => `.play .board .square[data-square='${name}']`).join(',')}{background:var(${color});color:var(--piece-black)}`;
-
-/** يلوّن مربعاتها تحت القطع. الرقعة المشتركة لا تعرف هذا اللون، فالقاعدة تُكتب بأسماء المربعات. */
-export function UnguardedColors({ squares }: { squares: Unguarded | null }) {
-  if (!squares) return null;
-  return <style>{rule(squares.loose, '--unguarded-loose') + rule(squares.falling, '--unguarded-falling')}</style>;
 }
 
 /** سطر يشرح اللونين. */

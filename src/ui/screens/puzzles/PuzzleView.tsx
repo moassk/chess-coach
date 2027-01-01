@@ -12,7 +12,7 @@ import { useDrawing } from '../../play/useDrawing';
 import { useAppState } from '../../state';
 import { DrillFrame } from '../drills/DrillFrame';
 import { SolveActions } from '../drills/SolveActions';
-import { UnguardedColors, UnguardedNote, useUnguarded } from '../drills/Unguarded';
+import { UnguardedNote, useUnguarded } from '../drills/Unguarded';
 import { stepBoard } from '../talk/talkBoard';
 import { useShow } from '../talk/useShow';
 import { leavePuzzles, PUZZLES_TITLE } from './puzzleNames';
@@ -61,8 +61,7 @@ export function PuzzleView({ puzzle, coachId, count, isLast, solved, settle, fin
       coachId={coachId}
       text={step?.text ?? state.text}
     >
-      <UnguardedColors squares={unguarded.squares} />
-      <GameBoard {...board} flipped={isFlipped} />
+      <GameBoard {...board} tints={unguarded.squares} flipped={isFlipped} />
       <div className="player-row drill-row">
         <div className="drill-notes">
           {state.note && <span className="drill-note">{state.note}</span>}
