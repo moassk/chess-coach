@@ -22,6 +22,7 @@ export const KIND_NAMES: Record<ReasonKind, string> = {
   pinned: 'خسرت قطعة مربوطة',
   overloaded: 'حمّلت قطعة حماية شيئين',
   'check-wins': 'سمحت بكش يكسب قطعة',
+  trapped: 'انحبست لك قطعة',
   'missed-capture': 'فاتك أكل مجاني',
   'missed-fork': 'فاتتك شوكة',
   'missed-attack': 'فاتك هجوم على قطعة',

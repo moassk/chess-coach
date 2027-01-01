@@ -1,0 +1,88 @@
+import type { Scene } from '../engine/scene';
+import type { PositionLines } from '../engine/stockfish/lines';
+import { LIMITS } from './limits';
+import { keepsMate, shortMate, type ShortMate } from './mates';
+import type { TrainingAlert } from './trainer';
+import { winChance } from './winChance';
+
+/** في المباراة كلها، للأنواع الثلاثة معًا. لا تنقص من توقفات الإعدادات. */
+export const ALARM_LIMIT = 3;
+
+/** يوقف نقلتك قبل رده. choose: محاولة ثانية بلا كش مات، فيخيّرك. */
+export type Alarm =
+  | { kind: 'missed-mate'; found: ShortMate; choose: boolean; alerts: readonly TrainingAlert[] }
+  | { kind: 'stalemate'; alerts: readonly TrainingAlert[] };
+
+export interface Attempt {
+  /** رقم نقلتك */
+  n: number;
+  before: Scene;
+  uci: string;
+  lines: PositionLines;
+}
+
+/**
+ * التوقفات الثلاثة التي لها حدها: كش مات عندك وما لعبته، وجمود وأنت متقدم، وتهديد كش مات في نقلتين.
+ * القرار لا يغيّر شيئًا إلى أن تُستدعى commit، لأنه قد يصل بعد المهلة.
+ */
+export class Alarms {
+  #alerts: readonly TrainingAlert[];
+  /** المواقف التي أوقفك فيها، والنقلات التي رجّعها جمودًا. null: رجعت لها بعد إغلاق، ولا نعرف أيها */
+  readonly #missed = new Set<string>();
+  readonly #stalemates = new Map<string, string | null>();
+
+  constructor(alerts: readonly TrainingAlert[] = []) {
+    this.#alerts = alerts;
+  }
+
+  get alerts(): readonly TrainingAlert[] {
+    return this.#alerts;
+  }
+
+  /** مباراة محفوظة: ما توقف عنده في نقلتك الحالية محسوب من قبل. */
+  resumeAt(n: number, fen: string): void {
+    for (const alert of this.#alerts) {
+      if (alert.n !== n) continue;
+      if (alert.kind === 'missed-mate') this.#missed.add(fen);
+      if (alert.kind === 'stalemate') this.#stalemates.set(fen, null);
+    }
+  }
+
+  /** كش المات يسبق الجمود. null: لا يوقفك. */
+  judge({ n, before, uci, lines }: Attempt): Alarm | null {
+    const [best] = lines;
+    if (!best) return null;
+    const { fen } = before;
+    const found = shortMate(before, lines);
+    if (found && !keepsMate(before, uci, found.mate)) {
+      const choose = this.#missed.has(fen);
+      const alerts = choose ? this.#alerts : this.#with('missed-mate', n);
+      if (alerts) return { kind: 'missed-mate', found, choose, alerts };
+    }
+    const isAhead = winChance(best.score) - winChance({ cp: 0 }) >= LIMITS.weak;
+    if (!isAhead || !before.after(uci)?.isStalemate) return null;
+    const known = this.#stalemates.get(fen);
+    // كررتها بعد التنبيه: تُلعب
+    if (known === null || known === uci) return null;
+    const alerts = known === undefined ? this.#with('stalemate', n) : this.#alerts;
+    return alerts && { kind: 'stalemate', alerts };
+  }
+
+  /** أوقفك فعلًا. */
+  commit(alarm: Alarm, { before, uci }: Attempt): void {
+    this.#alerts = alarm.alerts;
+    if (alarm.kind === 'missed-mate') this.#missed.add(before.fen);
+    else this.#stalemates.set(before.fen, uci);
+  }
+
+  /** سؤال تهديد كش مات في نقلتين. false: انتهى الحد. */
+  askMate(n: number): boolean {
+    const alerts = this.#with('mate-threat', n);
+    if (alerts) this.#alerts = alerts;
+    return alerts !== null;
+  }
+
+  #with(kind: TrainingAlert['kind'], n: number): readonly TrainingAlert[] | null {
+    return this.#alerts.length < ALARM_LIMIT ? [...this.#alerts, { kind, n }] : null;
+  }
+}

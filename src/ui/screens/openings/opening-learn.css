@@ -1,4 +1,47 @@
-/* خط الافتتاحية */
-.opening-learn {
-  gap: 12px;
+/* درس الافتتاحية: ترتيب شاشة التدريب نفسه */
+.opening-learn .coach-talk .play-name {
+  align-self: center;
+}
+
+/* بارتفاع سطر الأزرار دائمًا، فلا يتحرك ما تحته */
+.lesson-row {
+  justify-content: space-between;
+  min-height: calc(64 * var(--u));
+}
+
+.lesson-note {
+  font-size: calc(15 * var(--u));
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.lesson-wait {
+  min-height: var(--button-height);
+}
+
+.lesson-moves {
+  display: none;
+}
+
+@media (min-width: 1000px) {
+  .lesson-moves {
+    grid-area: middle;
+    align-self: start;
+    display: flex;
+    flex-direction: column;
+    gap: calc(8 * var(--u));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: calc(16 * var(--u));
+  }
+
+  .lesson-moves li {
+    display: grid;
+    grid-template-columns: calc(40 * var(--u)) 1fr 1fr;
+  }
+
+  .lesson-moves li > span {
+    color: var(--text-muted);
+  }
 }

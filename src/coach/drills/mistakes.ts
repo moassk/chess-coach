@@ -9,7 +9,7 @@ import { winChance } from '../winChance';
 export const HOPELESS = 5;
 
 /** يزيد مع أي تغيير في التصنيف أو الأسباب أو شرط التمرين، فلا يبقى المحفوظ على الحكم القديم. */
-export const MISTAKES_VERSION = 2;
+export const MISTAKES_VERSION = 3;
 
 /** ok تمرين. hopeless فرصتك قبلها أقل من 5%. unclear: لا سبب مثبت، والثاني قريب من الأفضل. */
 export type DrillFit = 'ok' | 'hopeless' | 'unclear';

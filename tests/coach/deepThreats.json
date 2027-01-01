@@ -1,0 +1,344 @@
+[
+ {
+  "playerColor": "w",
+  "moves": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "f1c4",
+   "f8c5",
+   "c2c3",
+   "g8f6",
+   "d2d4",
+   "e5d4",
+   "c3d4",
+   "c5b6",
+   "b1c3",
+   "d7d6",
+   "d4d5",
+   "c6a5",
+   "c4d3",
+   "e8g8",
+   "e1g1",
+   "c8g4",
+   "c1g5",
+   "g4f3",
+   "d1f3",
+   "c7c6",
+   "f3g3",
+   "h7h6",
+   "g5h6",
+   "f6h5",
+   "g3g4",
+   "g7g6",
+   "h6f8",
+   "d8f8",
+   "g1h1",
+   "c6d5",
+   "e4d5",
+   "h5f6",
+   "g4g3",
+   "g8g7"
+  ],
+  "played": "f2f4",
+  "reply": "f6h5",
+  "starts": "h5g3",
+  "script": {
+   "positions": {
+    "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 c3d4 c5b6 b1c3 d7d6 d4d5 c6a5 c4d3 e8g8 e1g1 c8g4 c1g5 g4f3 d1f3 c7c6 f3g3 h7h6 g5h6 f6h5 g3g4 g7g6 h6f8 d8f8 g1h1 c6d5 e4d5 h5f6 g4g3 g8g7": [
+     {
+      "score": {
+       "cp": 516
+      },
+      "pv": [
+       "a1c1",
+       "f8h8",
+       "c3e4",
+       "a5b3",
+       "a2b3",
+       "f6h5",
+       "g3f3",
+       "h8h6",
+       "h2h3"
+      ]
+     },
+     {
+      "score": {
+       "cp": 507
+      },
+      "pv": [
+       "g3f3",
+       "b6d4",
+       "h2h3",
+       "f8h8"
+      ]
+     }
+    ],
+    "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 c3d4 c5b6 b1c3 d7d6 d4d5 c6a5 c4d3 e8g8 e1g1 c8g4 c1g5 g4f3 d1f3 c7c6 f3g3 h7h6 g5h6 f6h5 g3g4 g7g6 h6f8 d8f8 g1h1 c6d5 e4d5 h5f6 g4g3 g8g7 f2f4": [
+     {
+      "score": {
+       "cp": -462
+      },
+      "pv": [
+       "f8h8",
+       "a1e1",
+       "b6d4",
+       "c3e2",
+       "d4b2",
+       "e2g1",
+       "a8e8",
+       "e1e8",
+       "h8e8"
+      ]
+     },
+     {
+      "score": {
+       "cp": -511
+      },
+      "pv": [
+       "a5c4",
+       "d3c4",
+       "a8e8",
+       "a1e1"
+      ]
+     }
+    ],
+    "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d4 e5d4 c3d4 c5b6 b1c3 d7d6 d4d5 c6a5 c4d3 e8g8 e1g1 c8g4 c1g5 g4f3 d1f3 c7c6 f3g3 h7h6 g5h6 f6h5 g3g4 g7g6 h6f8 d8f8 g1h1 c6d5 e4d5 h5f6 g4g3 g8g7 f2f4 f6h5": [
+     {
+      "score": {
+       "cp": 568
+      },
+      "pv": [
+       "g3f3",
+       "f8e7",
+       "g2g4",
+       "a5c4",
+       "g4h5",
+       "c4d2"
+      ]
+     },
+     {
+      "score": {
+       "cp": 524
+      },
+      "pv": [
+       "g3h4",
+       "f8h8",
+       "f4f5",
+       "a5c4",
+       "f5g6",
+       "c4e5",
+       "f1f7",
+       "e5f7",
+       "g6f7",
+       "h5f6"
+      ]
+     }
+    ]
+   },
+   "probes": {
+    "r4q2/pp3pk1/1b1p2p1/n2P3n/5P2/2NB2Q1/PP4PP/R4R1K b - - 1 21": [
+     {
+      "score": {
+       "mate": 2
+      },
+      "pv": [
+       "h5g3",
+       "h2g3",
+       "f8h8"
+      ]
+     },
+     {
+      "score": {
+       "cp": -242
+      },
+      "pv": [
+       "a5b3",
+       "g3h4",
+       "b3a1",
+       "g2g4",
+       "a1c2",
+       "g4h5",
+       "c2e3",
+       "f1f2",
+       "g6h5"
+      ]
+     }
+    ]
+   },
+   "replies": [
+    "f6h5"
+   ]
+  }
+ },
+ {
+  "playerColor": "b",
+  "moves": [
+   "e2e4",
+   "e7e5",
+   "f1c4",
+   "f8c5",
+   "d1h5",
+   "g8h6",
+   "d2d3",
+   "g7g6",
+   "h5e5",
+   "c5e7",
+   "e5h8",
+   "e7f8",
+   "h8h7",
+   "d8e7",
+   "h7h8",
+   "b8c6",
+   "c1h6",
+   "d7d5",
+   "c4d5",
+   "e8d7",
+   "h6f8",
+   "e7e8",
+   "d5c6",
+   "d7c6",
+   "g1f3",
+   "c8g4",
+   "f3d4",
+   "c6b6",
+   "h8f6",
+   "c7c6",
+   "f8d6",
+   "a8d8",
+   "b1c3"
+  ],
+  "played": "d8d6",
+  "reply": "f6d6",
+  "starts": "c3d5",
+  "script": {
+   "positions": {
+    "e2e4 e7e5 f1c4 f8c5 d1h5 g8h6 d2d3 g7g6 h5e5 c5e7 e5h8 e7f8 h8h7 d8e7 h7h8 b8c6 c1h6 d7d5 c4d5 e8d7 h6f8 e7e8 d5c6 d7c6 g1f3 c8g4 f3d4 c6b6 h8f6 c7c6 f8d6 a8d8 b1c3": [
+     {
+      "score": {
+       "cp": -1910
+      },
+      "pv": [
+       "b6a6",
+       "h2h3",
+       "e8d7",
+       "h3g4",
+       "d7d6",
+       "f6d6",
+       "d8d6",
+       "e1e2",
+       "d6d4"
+      ]
+     },
+     {
+      "score": {
+       "cp": -1973
+      },
+      "pv": [
+       "g4e6",
+       "d4e6",
+       "f7e6",
+       "f6d4",
+       "b6a6",
+       "d4a4",
+       "a6b6",
+       "a4b3",
+       "b6a6"
+      ]
+     }
+    ],
+    "e2e4 e7e5 f1c4 f8c5 d1h5 g8h6 d2d3 g7g6 h5e5 c5e7 e5h8 e7f8 h8h7 d8e7 h7h8 b8c6 c1h6 d7d5 c4d5 e8d7 h6f8 e7e8 d5c6 d7c6 g1f3 c8g4 f3d4 c6b6 h8f6 c7c6 f8d6 a8d8 b1c3 d8d6": [
+     {
+      "score": {
+       "cp": 2188
+      },
+      "pv": [
+       "f6d6",
+       "e8h8",
+       "d4e2",
+       "g4e2",
+       "e1e2",
+       "h8h5",
+       "e2e1",
+       "h5h8"
+      ]
+     },
+     {
+      "score": {
+       "cp": 1029
+      },
+      "pv": [
+       "f6g5",
+       "f7f5",
+       "g5e3",
+       "b6c7",
+       "d4e2",
+       "g4e2",
+       "c3e2"
+      ]
+     }
+    ],
+    "e2e4 e7e5 f1c4 f8c5 d1h5 g8h6 d2d3 g7g6 h5e5 c5e7 e5h8 e7f8 h8h7 d8e7 h7h8 b8c6 c1h6 d7d5 c4d5 e8d7 h6f8 e7e8 d5c6 d7c6 g1f3 c8g4 f3d4 c6b6 h8f6 c7c6 f8d6 a8d8 b1c3 d8d6 f6d6": [
+     {
+      "score": {
+       "cp": -2118
+      },
+      "pv": [
+       "a7a5",
+       "h2h3",
+       "e8h8",
+       "c3d5",
+       "b6a7",
+       "d6c5",
+       "a7b8"
+      ]
+     },
+     {
+      "score": {
+       "cp": -2209
+      },
+      "pv": [
+       "a7a6",
+       "f2f3",
+       "e8h8",
+       "f3g4",
+       "h8h4",
+       "d6g3"
+      ]
+     }
+    ]
+   },
+   "probes": {
+    "4q3/pp3p2/1kpQ2p1/8/3NP1b1/2NP4/PPP2PPP/R3K2R w KQ - 0 18": [
+     {
+      "score": {
+       "mate": 2
+      },
+      "pv": [
+       "c3d5",
+       "b6a6",
+       "d6a3"
+      ]
+     },
+     {
+      "score": {
+       "cp": 2330
+      },
+      "pv": [
+       "d4b3",
+       "a7a6",
+       "d6c5",
+       "b6c7",
+       "c3d5",
+       "c7b8"
+      ]
+     }
+    ]
+   },
+   "replies": [
+    "f6d6"
+   ]
+  }
+ }
+]

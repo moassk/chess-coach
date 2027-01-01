@@ -31,14 +31,19 @@ export interface Setup {
   limit?: number;
   style?: Chattiness;
   log?: TrainingLog;
+  /** كم يتأخر جواب المحرك عن موقف خارج المباراة */
+  probeDelay?: number;
 }
 
 /** مباراة تدريب بخصم ومحرك مكتوبين، والوقت وهمي (vi.useFakeTimers). */
-export function training({ moves, playerColor, replies, script, limit = 4, style = 'chatty', log }: Setup) {
+export function training({ moves, playerColor, replies, script, limit = 4, style = 'chatty', log, probeDelay = 0 }: Setup) {
   let current: readonly string[] = moves;
   const engine: CoachEngine = {
     position: async (ply) => script.positions.get(current.slice(0, ply).join(' ')) ?? null,
-    probe: async (fen) => script.probes.get(fen) ?? null,
+    probe: async (fen) => {
+      if (probeDelay > 0) await new Promise((resolve) => setTimeout(resolve, probeDelay));
+      return script.probes.get(fen) ?? null;
+    },
   };
   const trainer = new Trainer({
     playerColor,

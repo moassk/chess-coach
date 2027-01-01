@@ -57,6 +57,8 @@ async function settle(page: Page, player: Side): Promise<'turn' | 'over'> {
   return state ?? 'over';
 }
 
+/** كش مات فاته أو جمود: توقف له حده، ولا يُحسب من توقفات الإعدادات */
+const ALARM = /^(لحظة، عندك أقوى|انتبه، ملكي ما بقى)/;
 const WRONG = /^مو (هذي|من هنا)/;
 /** ينفي التهديد: ممنوع والمات موجود. */
 const DENIES = /ما فيه تهديد|ما أهدد|ما لقيت تهديد|هادية/;
@@ -157,12 +159,32 @@ class Player {
         if (!(await this.isAsked())) break;
       }
     }
+    // كش مات في نقلتين: جوابه نقلة تبدأه، ولا يعرفها هذا اللاعب من الرقعة
+    if (/من وين أبدأ|تحاصر ملكك/.test(await said(this.#page))) {
+      await button(this.#page, 'ليش؟').click();
+      this.did.push('ليش وسط كش مات في نقلتين');
+    }
     await expect.poll(() => this.isAsked()).toBe(false);
     await this.listen();
   }
 
+  /** كش مات فاته مرتين: مرة «ورّني» ومرة «كمّل بنقلتي». */
+  async choose(fen: string): Promise<void> {
+    await this.listen();
+    this.did.push('خيّره');
+    if (this.times('خيّره') % 2 === 1) {
+      await button(this.#page, 'ورّني').click();
+      await expect.poll(() => fenOf(this.#page), { timeout: 8000 }).toBe(fen);
+      await expect(button(this.#page, 'ليش؟')).toBeEnabled();
+      this.did.push('ورّني');
+    } else {
+      await button(this.#page, 'كمّل بنقلتي').click();
+      this.did.push('كمّل بنقلتي');
+    }
+  }
+
   isAsked = async (): Promise<boolean> =>
-    /وش أهدد الحين|من وين أهدد|^مو (هذي|من هنا)/.test(await said(this.#page));
+    /وش أهدد الحين|من وين أهدد|من وين أبدأ|^مو (هذي|من هنا)/.test(await said(this.#page));
 
   /** «وش أسوي؟» إلى الجواب، مرة بالضغط على الرقعة ومرة بـ«ليش؟». */
   async think(): Promise<void> {
@@ -214,15 +236,25 @@ for (const [name, player, before] of [
       let slowest = 0;
       /** النقلة التي رجعت للتو. أول مرة تُكرر، وبعدها يلعب الأفضل */
       let returned: string | null = null;
+      /** كم دورًا، وفي كم منها قال غير «دورك» */
+      let [turns, spoke, planned] = [0, 0, 0];
 
       for (let turn = 0; (await settle(page, player)) === 'turn'; turn += 1) {
         // التعليق يصل بعد رده بلحظة
         if (!returned) await page.waitForTimeout(500);
-        await bot.listen();
+        const now = await bot.listen();
+        if (!returned) {
+          turns += 1;
+          if (!/^(دورك|رجعنا نقلة)/.test(now)) spoke += 1;
+          if (/خطتك|^موقفك متوازن|^حسّن أضعف/.test(now)) planned += 1;
+        }
         if (await bot.isAsked()) {
           // أول سؤال: يغلق الصفحة وهو مفتوح
           if (bot.times('سؤال') === 0) {
-            await expect.poll(async () => (await current()).training?.stops.length).toBeGreaterThan(0);
+            await expect.poll(async () => {
+              const { stops = [], alerts = [] } = (await current()).training ?? {};
+              return stops.length + alerts.length;
+            }).toBeGreaterThan(0);
             // السؤال نفسه يرجع، على قطعة كان أو على ملكك
             const asked = await said(page);
             await reloadScreen(page);
@@ -294,22 +326,28 @@ for (const [name, player, before] of [
           if (await browseWhileThinking(page, isAnswered)) bot.did.push('رد وهو يتفرج');
         }
         const isShowing = async () => (await whyWorks(page)) === false;
+        const isChoosing = () => button(page, 'ورّني').isVisible();
         await expect(async () => {
           const isBack = (await fenOf(page)).split(' ')[1] === player;
-          expect(isBack || (await ended(page).isVisible()) || (await isShowing())).toBe(true);
+          expect(isBack || (await ended(page).isVisible()) || (await isShowing()) || (await isChoosing())).toBe(true);
         }).toPass({ timeout: 25_000, intervals: [20] });
         // أول رد قد ينتظر تحميل المحركين
         if (turn > 1) slowest = Math.max(slowest, Date.now() - asked);
+        if (await isChoosing()) {
+          await bot.choose(fen);
+          continue;
+        }
         if ((await ended(page).count()) === 0 && (await isShowing())) {
+          const isAlarm = ALARM.test(await said(page));
           expect(isRepeat, 'أرجع نقلة مكررة').toBe(false);
           // أول عقاب: يغلق الصفحة وهو معروض
-          if (bot.times('نقلة رجعت') === 0) {
+          if (bot.times('نقلة رجعت') + bot.times('تنبيه رجّعها') === 0) {
             await reloadScreen(page);
             bot.did.push('إغلاق وسط العقاب');
           }
           await expect.poll(() => fenOf(page), { timeout: 5000 }).toBe(fen);
           await expect(button(page, 'ليش؟')).toBeEnabled();
-          bot.did.push('نقلة رجعت');
+          bot.did.push(isAlarm ? 'تنبيه رجّعها' : 'نقلة رجعت');
           returned = uci;
         }
       }
@@ -322,11 +360,15 @@ for (const [name, player, before] of [
         coachId: 'abu-saleh',
       });
       const stops = training?.stops ?? [];
+      const alerts = training?.alerts ?? [];
       console.log(
         info.project.name,
         name,
         `${outcome?.reason} بعد ${moves.length} نصف نقلة،`,
         `توقفات ${stops.map(({ kind, n }) => `${kind} ${n}`).join(' و')}،`,
+        `تنبيهات ${alerts.map(({ kind, n }) => `${kind} ${n}`).join(' و') || 'لا شيء'}،`,
+        `خطط ${(training?.plans ?? []).map(({ kind, from, to }) => `${kind} ${from}-${to ?? ''}`).join(' و') || 'لا شيء'}،`,
+        `تكلم في ${spoke} من ${turns} دورًا، ومنها الخطة ${planned}،`,
         `جمل ${new Set(bot.heard).size}، أبطأ رد ${slowest}:`,
         [...new Set(bot.did)].map((what) => `${what} ${bot.times(what)}`).join('، '),
       );
@@ -335,7 +377,9 @@ for (const [name, player, before] of [
       expect(stops.length).toBeLessThanOrEqual(LIMIT);
       expect(stops.flatMap((stop) => stop.returned)).toHaveLength(bot.times('نقلة رجعت'));
       // كل سؤال له جواب واحد
-      const threats = stops.filter(({ kind }) => kind === 'threat').map(({ n }) => n);
+      const asks = [...stops.filter(({ kind }) => kind === 'threat'), ...alerts.filter(({ kind }) => kind === 'mate-threat')];
+      const threats = asks.map(({ n }) => n).sort((a, b) => a - b);
+      expect(alerts.length).toBeLessThanOrEqual(3);
       expect(training?.questions.map(({ n }) => n)).toEqual(threats);
       expect(slowest).toBeLessThan(3000);
 

@@ -14,8 +14,11 @@ export function shownPly(game: TalkGame, stop: Stop): number {
   return (stop === 'start' ? turningPoint(game) : null) ?? game.review.moves.length - 1;
 }
 
-/** المكان كله في الرابط: العرض والنقلة، فتحديث الصفحة يبقيه. at هو رقم الموقف بعد النقلة. */
-export function useTalk({ review, player }: TalkGame) {
+/**
+ * المكان كله في الرابط: العرض والنقلة، فتحديث الصفحة يبقيه. at هو رقم الموقف بعد النقلة.
+ * planAt نقلة الخصم التي بعدها خطتك: تقف عندها المراجعة مع اللحظات.
+ */
+export function useTalk({ review, player }: TalkGame, planAt: number | null) {
   const query = useQuery();
   const { moves, moments, mine } = review;
   const plyOf = useMemo(() => {
@@ -23,7 +26,7 @@ export function useTalk({ review, player }: TalkGame) {
     return (n: number) => plies.get(`${n}${player}`) ?? 0;
   }, [moves, player]);
   const stopsOf: Record<ReviewView, Stop[]> = {
-    key: ['start', ...moments.map(({ n }) => plyOf(n)), 'end'],
+    key: ['start', ...[...moments.map(({ n }) => plyOf(n)), ...(planAt === null ? [] : [planAt])].sort((a, b) => a - b), 'end'],
     all: ['start', ...moves.keys(), 'end'],
   };
   const view: ReviewView = query.get('view') === 'all' || moments.length === 0 ? 'all' : 'key';

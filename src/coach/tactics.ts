@@ -26,11 +26,14 @@ interface Blow {
 
 const SLIDERS = new Set(['q', 'r', 'b']);
 
-function blowOf(facts: Facts): Blow | null {
+/** أثبت من خط المحرك: كل ردودك على الرقعة تخسّرك، والأفضل لا يخسّر. */
+const avoids = ({ bestGain }: Facts) => bestGain !== null && bestGain > -REAL_GAIN;
+
+function blowOf(facts: Facts, isCause: (facts: Facts) => boolean): Blow | null {
   const { before, after, reply } = facts;
   const uci = reply?.pv[0];
   const next = uci && after.after(uci);
-  if (!reply || !uci || !next || uci.length > 4 || !lostMore(facts)) return null;
+  if (!reply || !uci || !next || uci.length > 4 || !isCause(facts)) return null;
   const piece = next.at(uci.slice(2, 4));
   if (!piece || after.at(uci.slice(0, 2))?.kind !== piece.kind) return null;
   const color = after.turn;
@@ -190,8 +193,8 @@ function checkWins({ san, next, takes }: Blow): MistakeReason | null {
 }
 
 /** بالأدق أولًا. null: يكسب، ولا يُعرف كيف باسمه. */
-export function allowedBlow(facts: Facts): MistakeReason | null {
-  const blow = blowOf(facts);
+export function allowedBlow(facts: Facts, isCause: (facts: Facts) => boolean = lostMore): MistakeReason | null {
+  const blow = blowOf(facts, isCause);
   if (!blow) return null;
   return (
     discovered(blow) ?? allowedFork(blow) ?? pinned(blow) ?? overloaded(blow) ?? checkWins(blow)
@@ -216,3 +219,6 @@ function isBetween(square: string, from: string, to: string): boolean {
   for (let at = shift(from, step); at && at !== to; at = shift(at, step)) if (at === square) return true;
   return false;
 }
+
+/** الضربة نفسها إذا عوّض خط المحرك شيئًا في آخره: الإثبات كل ردودك القانونية وحدها. */
+export const blowOnBoard = (facts: Facts): MistakeReason | null => allowedBlow(facts, avoids);

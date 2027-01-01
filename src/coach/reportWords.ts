@@ -46,6 +46,10 @@ export function reportWords(finding: Finding): string {
     }
     case 'check-wins':
       return `سمحت بكش يكسب ${yours(finding.lost)}: ${describeMove(finding.san)}.`;
+    case 'trapped': {
+      const { san, lost } = finding;
+      return `بعدها ${describeMove(san)}، و${yours(lost)} ${by(lost, 'ما له مهرب: يروح', 'ما لها مهرب: تروح')} مهما رديت.`;
+    }
     case 'missed-capture': {
       const { target, taker } = finding;
       return `${theirs(target)} ${by(target, 'كان', 'كانت')} بلا حماية، وتقدر ${by(target, 'تاخذه', 'تاخذها')} ${withPiece(taker)}.`;
