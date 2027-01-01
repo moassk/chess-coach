@@ -149,9 +149,13 @@ export async function openScreen(page: Page, path: string, site = SITE): Promise
   await fontsReady(page);
 }
 
-/** كم تزيد الصفحة عن الشاشة. صفر أو أقل: بلا تمرير. */
+/** كم تزيد الصفحة عن الشاشة، أو ما داخل .fit عنها: تتمرر وحدها على الجوال. صفر أو أقل: بلا تمرير. */
 export const overflow = (page: Page): Promise<number> =>
-  page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  page.evaluate(() => {
+    const fit = document.querySelector('.fit');
+    const inside = fit ? fit.scrollHeight - fit.clientHeight : 0;
+    return Math.max(document.documentElement.scrollHeight - innerHeight, inside);
+  });
 
 /** مفتاح «المدرب ساكت» في /train. */
 export const quietSwitch = (page: Page) => page.getByRole('switch', { name: 'المدرب ساكت' });

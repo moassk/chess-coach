@@ -9,6 +9,14 @@
   min-height: calc(64 * var(--u));
 }
 
+/* الشاشة القصيرة، مثل stages.css: بلا تمرير على 390×664، والزر يبقى 44 */
+@container fit (height < calc(min(100vw, 480px) + 345px)) {
+  .lesson-row {
+    min-height: 58px;
+    padding-block: 7px;
+  }
+}
+
 .lesson-note {
   font-size: calc(15 * var(--u));
   line-height: 1.4;
