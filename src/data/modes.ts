@@ -8,8 +8,6 @@ export const MODES = {
   training: {
     id: 'training',
     name: 'تدريب',
-    /** ثابت إلى أن توجد الخطة في الخطوة 8 */
-    title: 'تدريب: حماية القطع',
     startLine: 'المدرب يوقفك ويسألك',
     resume: 'كمّل التدريب',
     path: '/play/training',

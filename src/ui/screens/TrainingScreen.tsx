@@ -152,7 +152,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit, onNewGame 
     <main className="fit">
       <div className={`fit-body play play--training ${think ? 'play--think' : ''}`}>
         <TopBar
-          title={MODES.training.title}
+          title={MODES.training.name}
           start={
             <CloseButton
               label="خروج"

@@ -12,7 +12,7 @@ const expectPath = (page: Page, path: string) =>
 test('كل شاشة لعب لها عنوانها، و«خروج» يرجع للرئيسية', async ({ page }) => {
   for (const [path, title, site] of [
     ['/play/free', 'تدريب هادي', SITE],
-    ['/play/training', 'تدريب: حماية القطع', SITE],
+    ['/play/training', 'تدريب', SITE],
     ['/play/rated', 'مصنفة', SITE],
     ['/test', 'اختبار المستوى', SITE],
   ] as const) {
