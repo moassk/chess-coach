@@ -3,11 +3,10 @@ import { dayOf } from '../../../coach/drills/schedule';
 import { collectWins, type WonPosition } from '../../../coach/wins/collect';
 import { readyWins, winKey, winRecord } from '../../../coach/wins/schedule';
 import type { GameRecord } from '../../../data/records';
-import { MaiaOpponent } from '../../../engine/maia/opponent';
-import { PriorityOpponent } from '../../../engine/priority';
 import { useAnalyses } from '../../analyses';
 import { useLocalData, useSavedData } from '../../data';
 import { useDrillShelf } from '../../drills';
+import { useOpponent } from '../../play/MatchProvider';
 import { WinStore } from './winStore';
 
 /** مواقف «كمّل الفوز» من مبارياتك المحللة، وما حان وقته منها. */
@@ -19,12 +18,12 @@ export function useWins() {
   return { wins, ready, waiting, isReady, today };
 }
 
-/** موقف واحد يُلعب. الخصم له محركه هنا، ويُغلق مع الشاشة. */
+/** موقف واحد يُلعب. الخصم هو خصم المباريات نفسه، ويبقى بعد الخروج. */
 export function useWin(position: WonPosition, game: GameRecord) {
   const data = useLocalData();
   const analyses = useAnalyses();
   const base = useRef(data.snapshot.practice.get(winKey(game.id)));
-  const [maia] = useState(() => new MaiaOpponent());
+  const opponent = useOpponent();
   const [store, setStore] = useState<WinStore | null>(null);
   useEffect(() => {
     const opened = new WinStore({
@@ -33,7 +32,7 @@ export function useWin(position: WonPosition, game: GameRecord) {
       coachId: game.coachId,
       strength: game.strength,
       playerPoints: data.snapshot.rating.points,
-      opponent: new PriorityOpponent(maia, analyses.hold),
+      opponent,
       // ليست مباراة محفوظة: مباراة فاضية باسمها، فيقبل المحرك مواقف خارجها
       probe: (fen, limit) => analyses.study({ id: 'win', moves: [] }, [[]], fen, limit),
       onResult: (result) =>
@@ -41,10 +40,7 @@ export function useWin(position: WonPosition, game: GameRecord) {
     });
     setStore(opened);
     opened.start();
-    return () => {
-      opened.close();
-      maia.close();
-    };
+    return () => opened.close();
   }, []);
   return store;
 }

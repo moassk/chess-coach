@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test';
 import { Game } from '../../../src/engine/game';
 import type { PositionLines } from '../../../src/engine/stockfish/lines';
-import { analysesOf, linesOf, WON } from '../../games';
+import { analysesOf, GAME_LINES, linesOf, UNFINISHED, WON } from '../../games';
 import { maiaRequests, savedState, setOpponent, expect, test } from '../fixtures';
 import { readDatabase, readDrills, readPractice } from '../database';
-import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from '../inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, RESUME, watchErrors } from '../inspect';
 import { board, button, C, count, inDays, NOW, QUICK, says, STALEMATE_PLY, tapMove } from './puzzles';
 
 /** مباراة المستخدم ج: 44.Kg3 جمود وهو فايز. قبلها كش مات في نقلتين: 44.Qg6+ Ke7 45.Qg7 مثلًا. */
@@ -138,6 +138,47 @@ test.describe('مباراة تعادلت وأنا فايز', () => {
     await button(page, 'حاول مرة ثانية').click();
     await expect(board(page)).toHaveAttribute('data-fen', at(BEST.slice(0, 2)));
   });
+});
+
+test.describe('مباراة ناقصة، والخصم واحد لها ولـ«كمّل الفوز»', () => {
+  test.use({ storageState: savedState(QUICK, [C, UNFINISHED], analysesOf([C])) });
+  const [mine = '', his = '', next = '', last = ''] = GAME_LINES.sample.slice(20, 24);
+  const matchAt = (count: number) => new Game(GAME_LINES.sample.slice(0, 20 + count)).position.fen;
+  /** إلى الموقف ونقلة فيه، ثم خروج. waits: بعد رد الخصم، أو وهو يفكر */
+  const visitWin = async (page: Page, waits: boolean) => {
+    await button(page, /^ألغاز/).click();
+    await page.getByRole('tab', { name: 'كمّل الفوز' }).click();
+    await button(page, 'كمّلها').click();
+    await expect(board(page)).toHaveAttribute('data-fen', FEN);
+    await tapMove(page, BEST[0] ?? '');
+    if (waits) await expect(board(page)).toHaveAttribute('data-fen', at(BEST.slice(0, 2)));
+    await button(page, 'خروج').click();
+    await button(page, 'خروج').click();
+    await button(page, RESUME.free).click();
+  };
+
+  for (const waits of [true, false]) {
+    test(`خرجت ${waits ? 'بعد رده' : 'وهو يفكر'}: المباراة تكمل، والمحرك حُمّل مرة`, async ({ page }) => {
+      const errors = watchErrors(page);
+      // positions: محرك التحليل يجيب عن مواقف المباراة أيضًا، وإلا علّق وراءها موقف «كمّل الفوز»
+      await setOpponent(page, { ...PLAN, positions: {}, replyTo: { ...PLAN.replyTo, [matchAt(1)]: his, [matchAt(3)]: last } });
+      await open(page, '/');
+      await button(page, RESUME.free).click();
+      await tapMove(page, mine);
+      await expect(board(page)).toHaveAttribute('data-fen', matchAt(2));
+      // رجوع المتصفح لا يغلق المباراة، وزر «خروج» يغلقها
+      if (waits) await page.goBack();
+      else await button(page, 'خروج').click();
+      await visitWin(page, waits);
+      await expect(board(page)).toHaveAttribute('data-fen', matchAt(2));
+      await tapMove(page, next);
+      await expect(board(page)).toHaveAttribute('data-fen', matchAt(4));
+      expect((await maiaRequests(page)).filter(({ type }) => type === 'load')).toHaveLength(1);
+      await expect.poll(async () => (await readDatabase(page)).find(({ id }) => id === UNFINISHED.id)?.moves.length).toBe(24);
+      expect(await readPractice(page)).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+  }
 });
 
 test.describe('لا مواقف', () => {
