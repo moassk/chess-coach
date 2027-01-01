@@ -1,9 +1,11 @@
 import type { DrillRecord } from '../../src/coach/drills/schedule';
-import { GAME_LINES, analysesOf, manyGames, UNFINISHED, USER_A, USER_B, USER_C, WON } from '../games';
+import { gameMistakes, MISTAKES_VERSION } from '../../src/coach/drills/mistakes';
+import type { AnalysisRecord, GameRecord } from '../../src/data/records';
+import { GAME_LINES, analysesOf, linesOf, manyGames, UNFINISHED, USER_A, USER_B, USER_C, WON } from '../games';
 import { placement } from '../placement';
 import { PRACTICED } from '../practice';
 import { playMove, THREAT_MOVES, THREAT_SCRIPT, trainingGame } from '../training';
-import { databaseVersion, readDatabase, readPractice, readStore, STORES } from './database';
+import { databaseVersion, readDatabase, readDrills, readPractice, readStore, STORES } from './database';
 import { expect, savedState, setOpponent, test } from './fixtures';
 import { openScreen, reloadScreen, watchErrors } from './inspect';
 
@@ -72,6 +74,41 @@ test.describe('إصدار 4', () => {
       return all;
     });
     expect(names.sort()).toEqual([...STORES].sort());
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('إصدار 4 وفيه أسباب محسوبة بالحكم القديم', () => {
+  // غلطاتها كما حفظها الإصدار 1: بلا «فرصتك»، وموعد محفوظ لكل تمرين منها
+  const listOf = (game: GameRecord) => gameMistakes(game.moves, linesOf(game), game.playerColor);
+  const old = analysesOf(ANALYZED).map((record, i) => ({
+    ...record,
+    mistakes: {
+      version: 1,
+      list: listOf(ANALYZED[i] as GameRecord).map(({ chanceBefore: _, chanceAfter: __, ...rest }) => rest),
+    },
+  })) as unknown as AnalysisRecord[];
+  const keys = [...new Set(ANALYZED.flatMap((game) => listOf(game).filter(({ fit }) => fit === 'ok').map(({ key }) => key)))];
+  const scheduled = keys.map((key, i) => ({
+    ...drill(key, i % 4, i % 4 === 0 ? '2099-01-01' : '2099-02-01'),
+    games: ANALYZED.filter((game) => listOf(game).some((one) => one.key === key)).map(({ id }) => id),
+  }));
+  test.use({ storageState: savedState({ welcomed: true }, ANALYZED, old, { version: 4, drills: scheduled }) });
+
+  test('تُعاد الأسباب، والمواعيد كما هي، وتظهر مواقف «كمّل الفوز»', async ({ page }) => {
+    expect(keys.length).toBeGreaterThan(5);
+    const errors = watchErrors(page);
+    await setOpponent(page, {});
+    await openScreen(page, '/puzzles?tab=mistakes');
+    const versions = async () =>
+      ((await readStore(page, 'analyses')) as AnalysisRecord[]).map(({ mistakes }) => mistakes?.version);
+    await expect.poll(versions).toEqual([MISTAKES_VERSION, MISTAKES_VERSION, MISTAKES_VERSION]);
+    // كلها في موعدها البعيد: لا شيء حان وقته، ولا تمرين رجع جديدًا
+    await expect(page.getByRole('button', { name: /^درّبني على غلطاتي/ })).toBeDisabled();
+    await openScreen(page, '/puzzles?tab=wins');
+    await expect(page.getByRole('button', { name: 'كمّلها', exact: true })).toBeVisible();
+    const byKey = (all: readonly DrillRecord[]) => [...all].sort((a, b) => a.key.localeCompare(b.key));
+    expect(byKey(await readDrills(page))).toEqual(byKey(scheduled));
     expect(errors).toEqual([]);
   });
 });
