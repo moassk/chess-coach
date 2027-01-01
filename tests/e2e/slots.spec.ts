@@ -200,7 +200,7 @@ test.describe('أول دخول', () => {
   });
 });
 
-test('«ألغاز»: ثلاثة تبويبات، والتبويب يبقى بعد التحديث، وغير الجاهز يقول «قريب»', async ({ page }) => {
+test('«ألغاز»: ثلاثة تبويبات، والتبويب يبقى بعد التحديث', async ({ page }) => {
   await openScreen(page, '/puzzles');
   const tab = (name: string) => page.getByRole('tab', { name, exact: true });
   await expect(page.getByRole('tab')).toHaveText(['متدرجة', 'غلطاتي', 'كمّل الفوز']);
