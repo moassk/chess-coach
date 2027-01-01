@@ -31,6 +31,8 @@ export interface DrillMove {
   /** «لو مرّرت دورك» في الموقف: يثبت أن قطعة كانت ستضيع. null: لم يُحسب، أو لا قطعة مهددة */
   pass: PositionLines | null;
   coachId: CoachId;
+  /** لا يبدأ من أول المباراة: لغز */
+  startFen?: string;
 }
 
 const COLOR = { w: 'بالأبيض', b: 'بالأسود' } as const;
@@ -43,12 +45,12 @@ export const NO_VERDICT = 'ما قدرت أحسبها الحين. جرّبها �
  * النقلة كأنها آخر نقلة في مباراة من نقلتين، فيقول عنها المدرب ما يقوله في المراجعة من القوالب نفسها.
  * معها التي قبلها إذا كان تحليلها محفوظًا: «رديت وأخذت» يحتاجها.
  */
-function talkOf({ moves, uci, previous, before, after, pass, coachId }: DrillMove): { game: TalkGame; ply: number } {
+function talkOf({ moves, uci, previous, before, after, pass, coachId, startFen }: DrillMove): { game: TalkGame; ply: number } {
   // جواب محفوظ ولم يجب المحرك: ما بعده من خطه نفسه
   const then = after.length > 0 ? after : (savedAfter(uci, before) ?? []);
   const start = previous?.length && moves.length > 0 ? moves.length - 1 : moves.length;
   const lines = start < moves.length ? [previous as PositionLines, before, then] : [before, then];
-  const played: AnalyzedMove[] = classifyGame([...moves.slice(start), uci], lines, fenAfter(moves.slice(0, start)));
+  const played: AnalyzedMove[] = classifyGame([...moves.slice(start), uci], lines, fenAfter(moves.slice(0, start), startFen));
   const last = played[played.length - 1] as AnalyzedMove;
   const review = {
     moves: played,
@@ -62,7 +64,7 @@ function talkOf({ moves, uci, previous, before, after, pass, coachId }: DrillMov
   return { game: { review, lines, passes, player: last.side, coachId }, ply: played.length - 1 };
 }
 
-const fenAfter = (moves: readonly string[]): string => new Game(moves).position.fen;
+const fenAfter = (moves: readonly string[], startFen?: string): string => new Game(moves, startFen).position.fen;
 
 /** الموقف الذي نحتاج تحليله «لو مرّرت دورك»: القطعة التي يحرّكها الأفضل مهددة على الرقعة. null: لا نحتاجه. */
 export function passNeeded(fen: string, best: string): string | null {
@@ -137,18 +139,19 @@ export function answerSay(played: DrillMove): { say: Say; steps: ShowStep[] } {
   return { say: text ?? say(''), steps: showSteps(game, ply, 'best') };
 }
 
+const CHECKS = 'وش الكشات اللي عندك؟';
 const CAPTURES = 'فيه كش أو أكل؟';
 const THREAT = 'وش يهدد خصمك؟';
 
 /**
- * أول تلميح: سؤال حسب السبب. ما فاتك فرصة تبدأ بكش أو أكل، وما خسّرك يبدأ بتهديده. وإذا كان الأفضل نفسه
- * ليس كشًا ولا أكلًا فلا نسأل عنهما، حتى لا يدوّر على شيء غير موجود.
+ * أول تلميح: سؤال. الأفضل كش: يسأل عن الكشات. وأكل بلا كش: عن الأكل، حتى لا يدوّر على كش غير موجود.
+ * وغيرهما، أو كان سبب الغلط تهديدًا تركه: عن تهديد خصمه.
  */
 export function hintQuestion(fen: string, best: string, kind: ReasonKind | null): string {
+  if (kind === 'ignored-mate' || kind === 'ignored-threat') return THREAT;
   const scene = new Scene(fen);
-  const isForcing = scene.captured(best) !== null || scene.after(best)?.isCheck === true;
-  const wasThreatened = kind === 'ignored-mate' || kind === 'ignored-threat';
-  return isForcing && !wasThreatened ? CAPTURES : THREAT;
+  if (scene.after(best)?.isCheck) return CHECKS;
+  return scene.captured(best) !== null ? CAPTURES : THREAT;
 }
 export const HINT_PIECE = 'حرّك القطعة المظللة.';
 

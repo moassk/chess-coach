@@ -15,7 +15,7 @@ import { DrillFrame, DRILLS_HOME } from './DrillFrame';
 import { DrillView } from './DrillView';
 
 /** رقعة البداية وراء ختام الجلسة، فلا تتحرك الشاشة */
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+export const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
 /** «درّبني على غلطاتي»: جلسة من 5 أو أقل، من مبارياتك أنت. */
 export function DrillsScreen() {
@@ -49,7 +49,7 @@ export function DrillsScreen() {
 }
 
 /** تحليل المباراة المحفوظ. null إلى أن يُقرأ. */
-function useSavedLines(id: string | undefined): readonly PositionLines[] | null {
+export function useSavedLines(id: string | undefined): readonly PositionLines[] | null {
   const analyses = useAnalyses();
   const { games } = useSavedData();
   const [found, setFound] = useState<{ id: string; lines: readonly PositionLines[] } | null>(null);
