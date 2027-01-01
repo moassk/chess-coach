@@ -21,16 +21,20 @@ test.use({ storageState: savedState({ welcomed: true }, [WON], analysesOf([WON])
 
 test('كل شاشة منشورة تنفتح برابطها المباشر، وبعد التحديث', async ({ page }) => {
   const errors = watchErrors(page);
-  const titles = new Set<string>();
+  const screens = new Map<string, string>();
   // أول دخول له اختباره، لأنه يظهر مرة وحدة
   const routes = ROUTES.filter((route) => route !== '/welcome');
   for (const route of routes) {
     const opened = await page.goto(`${SITE}${route}`);
     expect(opened?.status(), route).toBe(200);
     const title = await page.getByRole('heading', { level: 1 }).textContent();
-    titles.add(title ?? '');
     // الانتقال قبل اكتمال الخط يلغي تحميله، ويُحسب طلبًا فاشلًا
     await fontsLoaded(page);
+    // «تدريب» عنوان الخانة والمباراة: تفرّقهما الرقعة
+    if (route === '/play/training') await expect(page.locator('.board')).toBeVisible();
+    const hasBoard = (await page.locator('.board').count()) > 0;
+    if (route === '/train') expect(hasBoard).toBe(false);
+    screens.set(`${title}${title === 'تدريب' && hasBoard ? '، رقعة' : ''}`, route);
 
     const reloaded = await page.reload();
     expect(reloaded?.status(), route).toBe(200);
@@ -38,8 +42,8 @@ test('كل شاشة منشورة تنفتح برابطها المباشر، وب
     expect(screenPath(page.url())).toBe(route);
     await fontsLoaded(page);
   }
-  // عنوان مختلف لكل شاشة، يعني ما رجعت كلها للرئيسية
-  expect(titles.size).toBe(routes.length);
+  // شاشة مختلفة لكل مسار، يعني ما رجعت كلها للرئيسية
+  expect(screens.size).toBe(routes.length);
   expect(errors).toEqual([]);
 });
 
