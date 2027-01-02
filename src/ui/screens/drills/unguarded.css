@@ -1,0 +1,30 @@
+.unguarded-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 calc(12 * var(--u));
+  font-size: calc(14 * var(--u));
+  line-height: 1.4;
+}
+
+.unguarded-note span::before {
+  content: '';
+  display: inline-block;
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  margin-inline-end: calc(5 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: var(--swatch);
+}
+
+.unguarded-loose {
+  --swatch: var(--board-loose);
+}
+
+.unguarded-falling {
+  --swatch: var(--board-falling);
+}
+
+.unguarded-button[aria-pressed='true'] {
+  background: var(--board-loose);
+  color: var(--text-on-light);
+}

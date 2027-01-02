@@ -12,6 +12,7 @@ import { ReviewFrame } from '../ReviewFrame';
 import { ReviewTable } from '../ReviewTable';
 import { ChanceChart } from './ChanceChart';
 import { StopView } from './StopView';
+import { useGamePlan } from './useGamePlan';
 import { TalkStrip } from './TalkStrip';
 import { shownPly, useTalk } from './useTalk';
 import { useWide } from '../../useWide';
@@ -34,7 +35,9 @@ export interface TalkViewProps {
 export function TalkView(props: TalkViewProps) {
   const { game, record, onExit } = props;
   const { review } = game;
-  const talk = useTalk(game);
+  const plan = useGamePlan(record, props.probe);
+  const planAt = plan && plan.ply - 1;
+  const talk = useTalk(game, planAt);
   const { view, stop, stops, index } = talk;
   // «تخطّى» لهذه الزيارة وحدها
   const [skipped, setSkipped] = useState<readonly number[]>([]);
@@ -98,7 +101,7 @@ export function TalkView(props: TalkViewProps) {
   const map = (
     <>
       <ChanceChart chances={chances} dots={dots} at={at} onPick={talk.pick} />
-      <TalkStrip game={game} stops={stops} current={stop} onSelect={talk.select} />
+      <TalkStrip game={game} stops={stops} current={stop} planAt={planAt} onSelect={talk.select} />
       {current && (
         <ReviewTable
           game={review.moves}
@@ -124,6 +127,7 @@ export function TalkView(props: TalkViewProps) {
         key={`${record.id}-${view}-${stop}`}
         {...props}
         stop={stop}
+        plan={stop === planAt ? plan : null}
         variant={typeof stop === 'number' && view === 'all' ? moveAt(game, stop).n : index}
         asks={view === 'key' && typeof stop === 'number' && talk.isMistakeOfMine(stop) && !skipped.includes(stop)}
         onSkip={() => typeof stop === 'number' && setSkipped([...skipped, stop])}

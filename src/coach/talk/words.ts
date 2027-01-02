@@ -231,6 +231,8 @@ export function ownMistake(finding: MistakeReason): string | null {
       return `غلطت: ${mine(finding.guard)} ما ${by(finding.guard, 'يقدر يحمي', 'تقدر تحمي')} ${mine(finding.first)} و${mine(finding.second)} مع بعض.`;
     case 'check-wins':
       return `غلطت: ${describeMove(finding.san)} كش، وبعدها تاخذ ${mine(finding.lost)}.`;
+    case 'trapped':
+      return `غلطت: ${describeMove(finding.san)}، و${mine(finding.lost)} ما ${by(finding.lost, 'له', 'لها')} مهرب.`;
     case 'missed-mate':
       return `فاتني كش مات في ${movesText(finding.mate)}.`;
     case 'missed-capture':

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { answerOf, SKILLS, type Skill } from '../coach/placement/item';
 import { skillLevel, type GameSkills, type SkillEvidence, type SkillLevel } from '../coach/skills';
 import { loadPlacementBank } from '../data/placementBank';
-import type { GameRecord } from '../data/records';
+import { isCounted, isVoided, type GameRecord } from '../data/records';
 import { LEVELS } from '../engine/maia/levels';
 import { useAnalyses } from './analyses';
 import { useSavedData } from './data';
@@ -12,7 +12,7 @@ const RECENT_GAMES = 20;
 const RECENT_QUESTIONS = 20;
 
 /** المدرب يرجّع نقلاتك في التدريب، فأخطاؤه ليست أخطاءك. */
-const counts = ({ mode, outcome }: GameRecord) => mode !== 'training' && outcome !== null;
+const counts = (game: GameRecord) => game.mode !== 'training' && isCounted(game);
 
 /** مهاراتك الثلاث من آخر اختبار ومبارياتك المحللة وأجوبتك في التدريب. */
 export function useSkills(): Readonly<Record<Skill, SkillLevel>> {
@@ -62,7 +62,7 @@ export function useSkills(): Readonly<Record<Skill, SkillLevel>> {
   }, [lastTest, rating.points]);
 
   const questions = games
-    .filter(({ abandoned }) => !abandoned)
+    .filter((game) => !game.abandoned && !isVoided(game))
     .flatMap(({ training }) => training?.questions ?? [])
     .slice(-RECENT_QUESTIONS)
     .map(({ right, wrongTaps }) => right && wrongTaps === 0);

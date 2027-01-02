@@ -1,0 +1,51 @@
+.train {
+  gap: 16px;
+}
+
+.train-coach,
+.train-quiet,
+.train-note,
+.train > .save-warning,
+.train-actions {
+  margin-inline: var(--page-x);
+}
+
+.train-coach {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.train-quiet {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-block: 1px solid var(--surface-2);
+}
+
+.train-quiet h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.train-quiet p,
+.train-note {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.train-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-height: 700px) {
+  .train {
+    gap: 10px;
+  }
+}

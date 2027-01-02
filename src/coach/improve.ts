@@ -97,7 +97,7 @@ export function improvements(position: Scene, lines: PositionLines): Improvement
 /** أسئلة «وش أسوي؟» بالترتيب. تقف عند أول سؤال له جواب. safe: نقدر نقول «ما فيه تهديد عليك». */
 export type Think =
   /** يهدد بكش مات، أو قطعك المهددة. أي واحدة جواب صحيح */
-  | { step: 1; mates: Mate[]; targets: ScenePiece[] }
+  | { step: 1; mates: Mate[]; targets: ScenePiece[]; deep?: true }
   /** قطعه التي تقدر تاخذها. back: القطعة التي أكلت لك للتو، فهي رد وليست أكلًا مجانيًا */
   | { step: 2; targets: ScenePiece[]; back: boolean; safe: boolean }
   | { step: 3; improvements: Improvement[]; safe: boolean };
@@ -109,11 +109,11 @@ export type Think =
 export function thinkAbout(
   position: Scene,
   wide: PositionLines,
-  { mates, pieces, none: safe }: Danger,
+  { mates, pieces, none: safe, deep }: Danger,
   takenOn: string | null = null,
 ): Think {
   if (mates.length + pieces.length > 0) {
-    return { step: 1, mates, targets: pieces.map(({ piece }) => piece) };
+    return { step: 1, mates, targets: pieces.map(({ piece }) => piece), ...(deep ? { deep } : {}) };
   }
   const [best] = wide;
   const free = wide.flatMap(({ score, pv: [uci] }) => {

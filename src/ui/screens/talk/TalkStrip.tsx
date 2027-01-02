@@ -9,11 +9,13 @@ interface TalkStripProps {
   game: TalkGame;
   stops: readonly Stop[];
   current: Stop;
+  /** نقلة الخصم التي بعدها خطتك */
+  planAt: number | null;
   onSelect: (stop: Stop) => void;
 }
 
 /** أزرار المراجعة بترتيبها: البداية، والنقلات، والختام. يتمرر أفقيًا ويلحق الحالي. */
-export function TalkStrip({ game, stops, current, onSelect }: TalkStripProps) {
+export function TalkStrip({ game, stops, current, planAt, onSelect }: TalkStripProps) {
   const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const box = strip.current;
@@ -21,13 +23,13 @@ export function TalkStrip({ game, stops, current, onSelect }: TalkStripProps) {
     if (box && chip) box.scrollLeft = chip.offsetLeft - (box.clientWidth - chip.offsetWidth) / 2;
   }, [current, stops.length]);
   // في «أهم اللحظات» كلها نقلاتك، فالرقم يكفي
-  const both = new Set(stops.map((stop) => typeof stop === 'number' && moveAt(game, stop).side)).size > 2;
+  const both = new Set(stops.map((stop) => typeof stop === 'number' && stop !== planAt && moveAt(game, stop).side)).size > 2;
 
   return (
     <div className="moments" ref={strip}>
       {stops.map((stop) => {
         const isCurrent = stop === current ? 'true' : undefined;
-        if (typeof stop !== 'number') {
+        if (typeof stop !== 'number' || stop === planAt) {
           return (
             <button
               key={stop}
@@ -36,7 +38,7 @@ export function TalkStrip({ game, stops, current, onSelect }: TalkStripProps) {
               aria-current={isCurrent}
               onClick={() => onSelect(stop)}
             >
-              {stop === 'start' ? 'البداية' : 'الختام'}
+              {stop === 'start' ? 'البداية' : stop === 'end' ? 'الختام' : 'الخطة'}
             </button>
           );
         }

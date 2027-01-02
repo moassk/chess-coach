@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { seededRandom } from '../../src/engine/pick';
 import { legalMoves } from '../../src/engine/rules';
 import { RETURNING_PLAYER } from '../e2e/fixtures';
-import { openScreen, watchErrors } from '../e2e/inspect';
+import { openScreen, setQuiet, watchErrors } from '../e2e/inspect';
 import { freezePage } from './freeze';
 
 test.use({ storageState: RETURNING_PLAYER });
@@ -16,8 +16,10 @@ async function openGame(page: Page) {
   await openScreen(page, '/settings');
   await page.getByRole('switch', { name: 'أكّد النقلة قبل اللعب' }).click();
   await page.getByRole('button', { name: 'رجوع' }).click();
+  await page.getByRole('button', { name: /^تدريب/ }).click();
   await page.getByRole('slider').fill('1600');
-  await page.getByRole('button', { name: /^لعب حر/ }).click();
+  await setQuiet(page, true);
+  await page.getByRole('button', { name: /^مباراة تدريب/ }).click();
   await expect(board(page)).toBeVisible();
 }
 

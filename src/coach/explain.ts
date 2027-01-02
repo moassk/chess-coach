@@ -4,6 +4,7 @@ import type { EngineLine } from '../engine/stockfish/lines';
 import { LIMITS } from './classify';
 import { factsOf, lostMore, missedMore, PIECE, type MoveLines, type Facts } from './facts';
 import type { Finding, MistakeReason, ReasonKind } from './findings';
+import { lostPiece } from './losses';
 import { ignoredThreat, losingTrade, missedGain, strongestReply } from './material';
 import { lostPawn, missedPawn } from './pawns';
 import { reportWords } from './reportWords';
@@ -194,6 +195,15 @@ const TEMPLATES = [
   missedPawn,
 ];
 
+/** سبب يثبته خط المحرك إلى أن يهدأ. */
+export function reasonInLine(facts: Facts): MistakeReason | null {
+  for (const template of TEMPLATES) {
+    const reason = template(facts);
+    if (reason) return reason;
+  }
+  return null;
+}
+
 /**
  * معلومة لكل خطأ: سببه إذا ثبت على الرقعة وفي خط المحرك، وإلا أقوى رد للخصم.
  * null فقط إذا انتهت المباراة بالنقلة نفسها بلا جمود يضيّع تقدمك، أو كانت هي أفضل نقلة.
@@ -201,11 +211,8 @@ const TEMPLATES = [
 export function findMistake(input: MoveLines): Finding | null {
   const facts = factsOf(input);
   if (!facts) return null;
-  for (const template of TEMPLATES) {
-    const reason = template(facts);
-    if (reason) return reason;
-  }
-  return strongestReply(facts);
+  // بعدها قطعة تضيع على الرقعة، ولو عوّض الخط شيئًا بعيدًا
+  return reasonInLine(facts) ?? lostPiece(facts) ?? strongestReply(facts);
 }
 
 /** المعلومة نفسها جملة، بصياغة شاشة التحليل. */

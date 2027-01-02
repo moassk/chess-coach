@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Drill } from '../../src/coach/drills/collect';
-import { addDays, afterAnswer, dayOf, stateOf, withSaneClock, type DrillRecord } from '../../src/coach/drills/schedule';
+import {
+  addDays,
+  afterAnswer,
+  dayOf,
+  scheduleAfter,
+  stateAt,
+  stateOf,
+  withSaneClock,
+  type DrillRecord,
+} from '../../src/coach/drills/schedule';
 import { pickSession, readyDrills, SESSION_SIZE } from '../../src/coach/drills/session';
 import type { ReasonKind } from '../../src/coach/explain';
+import type { PracticeRecord } from '../../src/data/records';
+import { PRACTICED } from '../practice';
 
 const drill = (key: string, loss = 30, kind: ReasonKind | null = null, games = ['م']): Drill => ({
   key,
@@ -83,6 +94,54 @@ describe('متى يرجع', () => {
     // والساعة تقدمت: فقط يحين وقته
     const normal = afterAnswer(undefined, one, true, TODAY);
     expect(withSaneClock(normal, '2028-01-01')).toBe(normal);
+  });
+});
+
+describe('الدوال نفسها للألغاز والافتتاحيات', () => {
+  const [puzzle] = PRACTICED as unknown as [PracticeRecord];
+  const answer = (record: PracticeRecord | undefined, clean: boolean, day: string): PracticeRecord => ({
+    ...puzzle,
+    ...scheduleAfter(record, clean, day),
+    clean,
+  });
+
+  it('المدد نفسها حتى الإتقان، والغلط يبدأ من جديد، وباقي السجل لا يتغير', () => {
+    let record = answer(undefined, true, TODAY);
+    const waits: (string | null)[] = [record.due];
+    while (record.due) {
+      expect(stateAt(record, addDays(record.due, -1))).toBe('waiting');
+      expect(stateAt(record, record.due)).toBe('due');
+      record = answer(record, true, record.due);
+      waits.push(record.due);
+    }
+    expect(waits).toEqual(['2027-01-02', '2027-01-09', '2027-01-30', null]);
+    expect(stateAt(record, '2030-01-01')).toBe('mastered');
+    expect(record).toEqual({ ...puzzle, streak: 4, due: null, last: '2027-01-30' });
+    expect(answer(record, false, '2027-02-01')).toMatchObject({ streak: 0, due: '2027-02-02' });
+    expect(stateAt(undefined, TODAY)).toBe('new');
+  });
+
+  it('صح قبل موعده لا يقدّمه، وتمرين بالخطوات نفسها يعطي المواعيد نفسها', () => {
+    let drilled: DrillRecord | undefined;
+    let practiced: PracticeRecord | undefined;
+    for (const [day, clean] of [
+      ['2026-12-30', true],
+      ['2026-12-31', true],
+      ['2027-01-02', true],
+      ['2027-01-05', false],
+      ['2027-01-06', true],
+    ] as const) {
+      drilled = afterAnswer(drilled, drill('س'), clean, day);
+      practiced = answer(practiced, clean, day);
+      const { streak, due, last } = drilled;
+      expect(practiced).toMatchObject({ streak, due, last });
+    }
+    expect(practiced).toMatchObject({ streak: 1, due: '2027-01-09' });
+  });
+
+  it('الساعة رجعت للخلف: السجل كامل بموعد من اليوم', () => {
+    const future = { ...puzzle, streak: 2, due: '2027-06-08', last: '2027-06-01' };
+    expect(withSaneClock(future, TODAY)).toEqual({ ...future, last: TODAY, due: '2027-01-06' });
   });
 });
 

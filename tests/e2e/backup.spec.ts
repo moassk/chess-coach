@@ -4,7 +4,7 @@ import type { GameRecord } from '../../src/data/records';
 import { manyGames, UNFINISHED } from '../games';
 import { readDatabase } from './database';
 import { expect, savedState, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, RESUME } from './inspect';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const picker = (page: Page) => page.locator('input[type="file"]');
@@ -57,8 +57,9 @@ test.describe('50 مباراة', () => {
 
     // الاختيارات رجعت، وكل شي باقٍ بعد التحديث، ومعه المباراة الناقصة
     await openScreen(page, '/');
+    await expect(page.getByRole('button', { name: RESUME.free })).toBeVisible();
+    await openScreen(page, '/train');
     await expect(page.getByText('1200 يدوي')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^كمّل مباراتك/ })).toBeVisible();
     await openScreen(page, '/settings');
     await expect(page.getByRole('combobox', { name: 'توقفات المدرب' })).toHaveValue('2');
   });
@@ -128,7 +129,7 @@ test('على الجوال: ورقة المشاركة بالملف كاملًا،
   await button(page, 'تنزيل').click();
   await expect(page.getByText('طلعت نسخة فيها ولا مباراة')).toBeVisible();
   const [shared] = await page.evaluate(() => (window as unknown as { shared: string[] }).shared);
-  expect(shared).toMatch(/^chess-coach-[\d-]+\.json\|\{"app":"chess-coach","version":4,/);
+  expect(shared).toMatch(/^chess-coach-[\d-]+\.json\|\{"app":"chess-coach","version":5,/);
 });
 
 test('زر «اختيار» يفتح منتقي الملفات', async ({ page }) => {

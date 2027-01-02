@@ -97,6 +97,16 @@ export const USER_C = record(1, {
   moves: USER_MOVES.userC,
   outcome: { winner: null, reason: 'stalemate' },
 });
+/** استسلام قبل نقلتك الرابعة: ملغاة. n رقمها، وown كم نقلة لعبتها أنت. */
+export const voided = (n: number, change: Partial<GameRecord> = {}, own = 3): GameRecord => {
+  const { playerColor = 'w' } = change;
+  return record(n, {
+    playerColor,
+    moves: SAMPLE.slice(0, playerColor === 'w' ? own * 2 - 1 : own * 2),
+    outcome: { winner: otherColor(playerColor), reason: 'resignation' },
+    ...change,
+  });
+};
 /** لم تنتهِ بعد، والدور للأبيض. */
 export const UNFINISHED = record(99, { moves: SAMPLE.slice(0, 20), outcome: null });
 
@@ -117,7 +127,7 @@ export const GAME_LINES = {
 export const longGame = (count: number) =>
   record(98, { strength: 1000, moves: LONG_GAME.slice(0, count * 2), outcome: null });
 
-/** مباريات مختلفة الطول واللون والمدرب والقوة والنهاية. كلها صحيحة. */
+/** مباريات مختلفة الطول واللون والمدرب والقوة والنهاية. كلها صحيحة، ولا واحدة ملغاة: أقصرها 4 نقلات لك. */
 export function manyGames(count: number): GameRecord[] {
   return Array.from({ length: count }, (_, i) => {
     const playerColor: Color = i % 2 === 0 ? 'w' : 'b';
@@ -125,7 +135,7 @@ export function manyGames(count: number): GameRecord[] {
     const base = { playerColor, coachId, strength: 600 + (i % 11) * 100 };
     if (i % 10 === 0) return record(i, base);
     if (i % 10 === 5) return record(i, { ...base, moves: DRAWN.moves, outcome: DRAWN.outcome });
-    const moves = SAMPLE.slice(0, 5 + i);
+    const moves = SAMPLE.slice(0, 7 + i);
     return record(i, {
       ...base,
       moves,

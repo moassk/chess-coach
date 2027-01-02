@@ -8,7 +8,7 @@ import { SITE } from './urls';
 const SCREENS_WITH_BOARD = [
   '01-training',
   '02-what-to-do',
-  '03-free-play',
+  '03-quiet-training',
   '03-rated',
   '04-won',
   '04-rated',
@@ -135,8 +135,8 @@ for (const screen of WITH_BOARD) {
 
 test.describe('الشاشات الأخرى', () => {
   test.use({ viewport: { width: 2560, height: 1310 } });
-  test('الرئيسية والإعدادات والمدربين كما هي', async ({ page }) => {
-    for (const path of ['/', '/settings', '/coaches']) {
+  test('الرئيسية وخاناتها والإعدادات والمدربين كما هي', async ({ page }) => {
+    for (const path of ['/', '/train', '/puzzles', '/rated', '/openings', '/settings', '/coaches']) {
       await openScreen(page, path);
       expect((await box(page, 'main')).width).toBe(480);
       expect((await box(page, 'button')).height).toBeLessThanOrEqual(72);

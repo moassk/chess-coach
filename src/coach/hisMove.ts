@@ -115,6 +115,8 @@ export function confirmedThreats(
 /** كل ما يهددك به الخصم الآن. */
 export interface Danger {
   mates: Mate[];
+  /** mates تبدأ كش مات في نقلتين، لا في نقلة */
+  deep?: true;
   /** يؤكدها المحرك */
   pieces: Threatened[];
   /**

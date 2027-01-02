@@ -9,32 +9,33 @@ import '../training.css';
 import './drills.css';
 
 export const DRILLS_TITLE = 'درّبني على غلطاتي';
+/** تبويب «غلطاتي»: منه تبدأ الجلسة، وإليه ترجع */
+export const DRILLS_HOME = '/puzzles?tab=mistakes';
 
 interface FrameProps {
   count?: string | undefined;
   coachId: CoachId;
   text: string;
   children: ReactNode;
+  title?: string | undefined;
+  /** زر الخروج. بدونه: يقفل جلسة «غلطاتي» ويرجع لتبويبها */
+  onLeave?: (() => void) | undefined;
 }
 
 /** أعلى التمرين: العنوان والعدد، والمدرب وكلامه في مكان سطرين. الباقي للشاشة. */
-export function DrillFrame({ count, coachId, text, children }: FrameProps) {
+export function DrillFrame({ count, coachId, text, children, title = DRILLS_TITLE, onLeave }: FrameProps) {
   const close = useCloseSession();
+  const leave = () => {
+    navigate(DRILLS_HOME);
+    close();
+  };
   const coach = COACHES[coachId];
   return (
     <main className="fit">
       <div className="fit-body play play--training drill">
         <TopBar
-          title={DRILLS_TITLE}
-          start={
-            <CloseButton
-              label="خروج"
-              onClick={() => {
-                navigate('/');
-                close();
-              }}
-            />
-          }
+          title={title}
+          start={<CloseButton label="خروج" onClick={onLeave ?? leave} />}
           end={count ? <span className="drill-count">{count}</span> : undefined}
         />
         <section className="coach-talk">

@@ -14,7 +14,7 @@ import {
 } from '../training';
 import { readDatabase } from './database';
 import { expect, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, RESUME, startGame, watchErrors } from './inspect';
 import { screenPath } from './urls';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -263,7 +263,7 @@ test.describe('المباراة', () => {
 
     await button(page, 'خروج').click();
     await button(page, 'أكمّلها بعدين').click();
-    const resume = page.getByRole('button', { name: /^كمّل التدريب/ });
+    const resume = page.getByRole('button', { name: RESUME.training });
     await expect(resume).toContainText('ضد أبو صالح، 5 نقلات');
     await resume.click();
     // خرج والسؤال مفتوح، فيرجع مفتوحًا
@@ -360,10 +360,11 @@ test.describe('مباراة لكل وضع', () => {
   });
   test('كل زر يكمل مباراته، والتدريب هو الأساسي', async ({ page }) => {
     await openScreen(page, '/');
-    const training = page.getByRole('button', { name: /^كمّل التدريب/ });
+    await page.getByRole('button', { name: /^تدريب/ }).click();
+    const training = page.getByRole('button', { name: RESUME.training });
     await expect(training).toHaveClass(/choice--primary/);
     await expect(page.locator('.choice--primary')).toHaveCount(1);
-    await page.getByRole('button', { name: /^كمّل مباراتك/ }).click();
+    await page.getByRole('button', { name: RESUME.free }).click();
     const free = await fenOf(page);
     await expect(page.locator('.speech')).toHaveCount(0);
     // الرجوع بزر المتصفح لا يخلط المباراتين
@@ -373,7 +374,8 @@ test.describe('مباراة لكل وضع', () => {
     expect(await fenOf(page)).not.toBe(free);
     await button(page, 'خروج').click();
     await button(page, 'أكمّلها بعدين').click();
-    await page.getByRole('button', { name: /^كمّل مباراتك/ }).click();
+    await page.getByRole('button', { name: /^تدريب/ }).click();
+    await page.getByRole('button', { name: RESUME.free }).click();
     await expect.poll(() => fenOf(page)).toBe(free);
   });
 });
@@ -381,7 +383,7 @@ test.describe('مباراة لكل وضع', () => {
 test.describe('أول مباراة', () => {
   test('ترحيب، و«ليش؟» قبل أول نقلة، و«خروج» بلا سؤال', async ({ page }) => {
     await openScreen(page, '/');
-    await page.getByRole('button', { name: /^تدريب/ }).click();
+    await startGame(page, 'training');
     await expect(says(page)).toHaveText('ابدأ أنت. خذ وقتك في كل نقلة.');
     await expect(button(page, 'تراجع')).toBeDisabled();
     await button(page, 'ليش؟').click();
@@ -408,7 +410,7 @@ test.describe('مكان الكلام', () => {
   });
 });
 
-test.describe('اللعب الحر ساكت', () => {
+test.describe('التدريب الهادي ساكت', () => {
   // المباراة ب للمستخدم إلى قبل 11.Ne4، وهي نقلة يوقفها المدرب في التدريب
   const [analysis] = analysesOf([USER_B]);
   const game: GameRecord = { ...USER_B, moves: USER_B.moves.slice(0, 20), outcome: null };

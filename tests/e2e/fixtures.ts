@@ -5,6 +5,7 @@ import {
   type Choices,
   type GameRecord,
   type PlacementRecord,
+  type PracticeRecord,
   type Settings,
 } from '../../src/data/records';
 import type { DrillRecord } from '../../src/coach/drills/schedule';
@@ -136,21 +137,27 @@ export const deepenedPositions = (page: Page) =>
   page.evaluate(() => (window as unknown as { deepened: string[] }).deepened);
 
 /** قد يكون حُفظ قبل إضافة إعداد جديد */
-type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Settings> };
+export type SavedChoices = Partial<Omit<Choices, 'settings'>> & { settings?: Partial<Settings> };
 
 /**
  * ما على الجهاز قبل فتح الصفحة، بصيغة Playwright لقاعدة IndexedDB.
- * version: 1 قاعدة قبل الخطوة 4، بلا مخزن التحليلات. 2 قبل الخطوة 7، بلا مخزن الاختبارات. 3 قبل 7د، بلا التمارين.
+ * version: 1 قاعدة قبل الخطوة 4، بلا مخزن التحليلات. 2 قبل الخطوة 7، بلا مخزن الاختبارات. 3 قبل 7د، بلا التمارين. 4 قبل 7هـ، بلا practice.
  */
 export function savedState(
   choices: SavedChoices | null,
   games: GameRecord[] = [],
   analyses: AnalysisRecord[] = [],
   {
-    version = 4,
+    version = 5,
     placements = [],
     drills = [],
-  }: { version?: 1 | 2 | 3 | 4; placements?: PlacementRecord[]; drills?: DrillRecord[] } = {},
+    practice = [],
+  }: {
+    version?: 1 | 2 | 3 | 4 | 5;
+    placements?: PlacementRecord[];
+    drills?: DrillRecord[];
+    practice?: readonly PracticeRecord[];
+  } = {},
 ) {
   const stores: object[] = [
     {
@@ -178,6 +185,10 @@ export function savedState(
   if (version >= 4) {
     const records = drills.map((value) => ({ value }));
     stores.push({ name: 'drills', autoIncrement: false, keyPath: 'key', indexes: [], records });
+  }
+  if (version >= 5) {
+    const records = practice.map((value) => ({ value }));
+    stores.push({ name: 'practice', autoIncrement: false, keyPath: 'key', indexes: [], records });
   }
   const indexedDB = [{ name: 'chess-coach', version, stores }];
   const origins = [SITE, DEV_SITE].map((site) => ({

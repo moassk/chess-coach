@@ -1,0 +1,19 @@
+.coach-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.coach-line-text {
+  flex: 1;
+}
+
+.coach-line-name {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.coach-line-note {
+  font-size: 14px;
+  color: var(--text-muted);
+}

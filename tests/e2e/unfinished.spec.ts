@@ -20,7 +20,7 @@ const older: GameRecord = {
   moves: UNFINISHED.moves.slice(0, 6),
 };
 const CASES = [
-  ['حر، بالأبيض', 'free', USER_B, 'w', /^لعب حر/],
+  ['هادي، بالأبيض', 'free', USER_B, 'w', /^تدريب/],
   ['تدريب، بالأسود', 'training', USER_A, 'b', /^تدريب/],
 ] as const;
 

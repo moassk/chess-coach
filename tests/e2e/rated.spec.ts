@@ -3,7 +3,7 @@ import type { GameRecord } from '../../src/data/records';
 import { analysesOf, manyGames, WON } from '../games';
 import { readDatabase } from './database';
 import { analyzedPositions, expect, maiaRequests, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, startGame, watchErrors } from './inspect';
 
 const button = (page: Page, name: string | RegExp) =>
   page.getByRole('button', { name, exact: typeof name === 'string' });
@@ -29,13 +29,13 @@ test.describe('أول مصنفة', () => {
   test('المدرب ساكت، والاستسلام بتأكيد، والنتيجة تحرك النقاط', async ({ page }, info) => {
     const errors = watchErrors(page);
     await setOpponent(page, {
-      replies: ['e7e5'],
-      analysis: ['e2e4', 'e7e5', 'g1f3'].map((uci) => [{ score: { cp: 0 }, pv: [uci] }]),
+      replies: ['e7e5', 'b8c6', 'f8c5', 'g8f6'],
+      analysis: 'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 d2d3 g8f6 e1g1'.split(' ').map((uci) => [{ score: { cp: 0 }, pv: [uci] }]),
     });
     await openScreen(page, '/');
     await expect(points(page)).toHaveText('700؟');
     await expect(page.getByText('باقي 10 مباريات ويثبت رقمك')).toBeVisible();
-    await button(page, /^مصنفة/).click();
+    await startGame(page, 'rated');
     await expect(page.locator('.opponent')).toContainText('700');
     await expect(page.locator('.player-row')).toContainText('700؟');
 
@@ -50,6 +50,11 @@ test.describe('أول مصنفة', () => {
     }
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
 
+    // قبل النقلة الرابعة تُلغى ولا تُحسب: voided.spec.ts
+    for (const uci of ['g1f3', 'f1c4', 'd2d3']) {
+      await tapMove(page, uci);
+      await myTurn(page);
+    }
     const resign = button(page, 'استسلام');
     await resign.click();
     const sure = button(page, 'متأكد؟');
@@ -141,7 +146,7 @@ test.describe('بعد 10 مصنفات', () => {
     const now = Number(await points(page).textContent());
     expect(now).toBeGreaterThan(400);
     await expect(page.getByText('ويثبت رقمك')).toHaveCount(0);
-    await button(page, /^مصنفة/).click();
+    await startGame(page, 'rated');
     const strength = Math.max(600, Math.round(now / 100) * 100);
     await expect(page.locator('.opponent')).toContainText(String(strength));
     await expect(page.locator('.player-row .play-name-points')).toHaveText(String(now));

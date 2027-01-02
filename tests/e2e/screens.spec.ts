@@ -1,5 +1,5 @@
 import { expect, savedState, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, setQuiet, watchErrors } from './inspect';
 import { openCase, SCREENS, stateOf } from './screens';
 
 for (const screen of SCREENS) {
@@ -47,8 +47,9 @@ test('الخط العربي محلي ومحمّل بأوزانه الأربعة'
   expect(loaded).toEqual([true, true, true, true]);
 });
 
-test('وعد التحليل في اللعب الحر وأول دخول والرئيسية', async ({ page }) => {
-  await openScreen(page, '/');
+test('وعد التحليل في التدريب الهادي و«تدريب»', async ({ page }) => {
+  await openScreen(page, '/train');
+  await setQuiet(page, true);
   await expect(page.getByText('المدرب ساكت، والتحليل بعد المباراة')).toBeVisible();
   await openScreen(page, '/play/free');
   await expect(
@@ -68,7 +69,7 @@ test.describe('أول دخول', () => {
 
 /** إلى أن تُبنى: المزامنة خطوة 5، والهدف 8. */
 test('الشاشات ما توعد بشي لم يُبنَ', async ({ page }) => {
-  for (const path of ['/', '/play/free', '/settings']) {
+  for (const path of ['/', '/train', '/rated', '/puzzles?tab=mistakes', '/play/free', '/settings']) {
     await openScreen(page, path);
     await expect(page.getByText(/المزامنة|هدفك/)).toHaveCount(0);
   }

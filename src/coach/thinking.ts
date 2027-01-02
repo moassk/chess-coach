@@ -3,6 +3,8 @@ import type { PositionLines } from '../engine/stockfish/lines';
 import { THINK_WORDS, THREAT_WORDS, type Speech } from './abuSaleh';
 import { LIMITS } from './classify';
 import type { Improvement, Think } from './improve';
+import type { Goal } from './plan/goal';
+import { PLAN_WORDS } from './plan/words';
 import type { Threatened } from './threats';
 import { winChance } from './winChance';
 
@@ -35,6 +37,8 @@ export interface ThinkInput {
   think: Think;
   threats: readonly Threatened[];
   wide: PositionLines;
+  /** خطتك القائمة، إذا كانت ما زالت تنفع في هذا الموقف */
+  plan?: Goal | null;
 }
 
 const QUESTIONS = [
@@ -60,15 +64,19 @@ export class ThinkSession {
 
   constructor(input: ThinkInput) {
     this.#input = input;
-    const { think, position } = input;
+    const { think, position, plan } = input;
+    const ask =
+      plan && think.step === 3
+        ? { text: PLAN_WORDS.remind(plan, think.safe, think.improvements.length > 0) }
+        : THINK_WORDS.ask(think);
     this.#step = think.step;
     if (position.isCheck) {
       this.#step = 1;
       this.#state = this.#end(THINK_WORDS.inCheck(), 'كش');
     } else if (think.step === 3 && think.improvements.length === 0) {
-      this.#state = this.#end(THINK_WORDS.ask(think), 'ما لقيت');
+      this.#state = this.#end(ask, 'ما لقيت');
     } else {
-      this.#state = this.#ask(THINK_WORDS.ask(think));
+      this.#state = this.#ask(ask);
     }
   }
 
@@ -178,7 +186,7 @@ export class ThinkSession {
     if (!mate) return this.#state;
     this.#result = { right: right !== null, wrongTaps: this.#wrongTaps };
     if (right) return this.#end(THINK_WORDS.rightMate(), 'نعم', [right]);
-    return this.#end(THINK_WORDS.mate(mate), 'نعم', [mate.attacker.square, mate.to]);
+    return this.#end(THINK_WORDS.mate(mate, think.step === 1 && think.deep === true), 'نعم', [mate.attacker.square, mate.to]);
   }
 
   #endThreat({ piece, attacker }: Threatened, right: boolean): ThinkState {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { CoachId } from '../../../coach/coaches';
 import type { Drill } from '../../../coach/drills/collect';
 import { DEEPER_LIMIT, DEEPER_WAIT_MS, isDoubtful, judgeAnswer, judgeDeeper } from '../../../coach/drills/judge';
 import {
@@ -16,7 +17,7 @@ import {
 import type { ShowStep } from '../../../coach/talk/showMe';
 import { uciSquares } from '../../../coach/moves';
 import type { GameRecord } from '../../../data/records';
-import { Game } from '../../../engine/game';
+import { Game, type Color } from '../../../engine/game';
 import type { PositionLines, SearchLimit } from '../../../engine/stockfish/lines';
 import type { BoardProps } from '../../board/Board';
 import { usePlayerMove, type PlayerMove } from '../../play/usePlayerMove';
@@ -26,11 +27,11 @@ import type { DrillEnd } from '../../drills';
 /** كم يبقى العقاب ظاهرًا قبل أن ترجع القطعة: يكفي لقراءة جملته. */
 export const PUNISH_MS = 2600;
 /** بعدها نحكم بما هو محفوظ. الموقف الواحد جزء من الثانية */
-const ENGINE_WAIT_MS = 6000;
-const MOST_TRIES = 2;
+export const ENGINE_WAIT_MS = 6000;
+export const MOST_TRIES = 2;
 
 /** جواب المحرك، أو null إذا تعطل أو تأخر عن هذا. */
-const within = <T,>(answer: Promise<T | null>, ms: number): Promise<T | null> =>
+export const within = <T,>(answer: Promise<T | null>, ms: number): Promise<T | null> =>
   Promise.race([answer.catch(() => null), new Promise<null>((resolve) => setTimeout(() => resolve(null), ms))]);
 
 type Phase = 'ask' | 'thinking' | 'punish' | 'right' | 'answer';
@@ -56,21 +57,24 @@ interface DrillInput {
   played: readonly string[];
   variant: number;
   confirmFirst: boolean;
+  coachId: CoachId;
   probe: (fen: string, limit?: SearchLimit) => Promise<PositionLines | null>;
   settle: (clean: boolean) => void;
   onEnd: (end: DrillEnd) => void;
   /** انتهى في هذه الجلسة ورجعت له */
   ended: DrillEnd | undefined;
+  /** السؤال. في «متدرجة» سؤال اللغز نفسه، فلا يُعرف أنه من مباراتك */
+  ask?: ((turn: Color) => string) | undefined;
 }
 
 /** تمرين واحد: محاولتان، وتلميحان، ثم فائدة الجواب أو الجواب نفسه. */
 export function useDrill(input: DrillInput): DrillState {
-  const { drill, game, lines, played, variant, probe, settle, onEnd, ended } = input;
+  const { drill, game, lines, played, variant, probe, settle, onEnd, ended, ask = askDrill } = input;
   const ply = drill.sources[0]?.ply ?? 0;
   const { moves, start, base, best } = useMemo(() => {
     const moves = game.moves.slice(0, ply);
     const before = lines[ply] ?? [];
-    const base = { moves, previous: lines[ply - 1], before, coachId: game.coachId };
+    const base = { moves, previous: lines[ply - 1], before, coachId: input.coachId };
     return { moves, start: new Game(moves), base, best: before[0]?.pv[0] ?? '' };
   }, [game.id, ply, lines]);
 
@@ -174,7 +178,7 @@ export function useDrill(input: DrillInput): DrillState {
     if (phase === 'thinking') return THINKING;
     if (phase === 'answer') return solution?.say.text ?? '';
     if (right) return right.say.text;
-    return said ?? askDrill(position.turn);
+    return said ?? ask(position.turn);
   };
 
   const board = (): BoardProps => {

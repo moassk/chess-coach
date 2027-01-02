@@ -34,8 +34,11 @@ export async function drawAndBrowse(
 ): Promise<boolean> {
   const live = fenAt(moves, moves.length);
   const squares = parseFen(live);
-  const from = (isMine: boolean) =>
-    squares.filter(({ piece }) => piece && (piece.white === (player === 'w')) === isMine)[turn % 3]?.name;
+  // ملك وحده في آخر المباراة: لا قطعة ثانية، فيرسم منه
+  const from = (isMine: boolean) => {
+    const pieces = squares.filter(({ piece }) => piece && (piece.white === (player === 'w')) === isMine);
+    return (pieces[turn % 3] ?? pieces[0])?.name;
+  };
   const empty = squares.filter(({ piece }) => !piece)[turn % 9]?.name ?? '';
   const [mine, his] = [from(true), from(false)];
   /** ينتظر الشرط، أو يصل السؤال */

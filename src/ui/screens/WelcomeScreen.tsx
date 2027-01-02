@@ -16,7 +16,7 @@ export function WelcomeScreen() {
       <div className="page-end choices">
         <ChoiceButton
           primary
-          title="العب حر الآن"
+          title="العب الآن"
           note="بدون اختبار، وبعدها تحليل كامل"
           onClick={() => {
             navigate('/play/free');

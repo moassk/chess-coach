@@ -32,6 +32,16 @@
   color: var(--piece-black);
 }
 
+.square--loose {
+  background: var(--board-loose);
+  color: var(--piece-black);
+}
+
+.square--falling {
+  background: var(--board-falling);
+  color: var(--piece-black);
+}
+
 .square--selected {
   background: var(--board-selected);
   color: var(--piece-black);

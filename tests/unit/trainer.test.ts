@@ -70,14 +70,18 @@ describe('مباريات المستخدم الثلاث', () => {
     expect(match.view.moves).toHaveLength(ply + 2);
   });
 
-  it('ج، 44.Kg3: الجمود يرجع ولا تنتهي المباراة، وإذا كررها تنتهي', async () => {
-    const { trainer, match, play, punished } = before(USER_C, 86);
+  it('ج، 44.Kg3: جمود وعنده كش مات. ترجع ولا تنتهي المباراة، وإذا كررها يخيّره', async () => {
+    const { trainer, match, play, pass, punished } = before(USER_C, 86);
     await play('f2g3');
     expect(match.view).toMatchObject({ stopped: true, outcome: null });
-    expect(trainer.view.speech.text).toBe('ما بقى لي ولا نقلة وأنا مو في كش. هذي جمود وتعادل.');
+    // كش المات قبل الجمود
+    expect(trainer.view.speech.text).toBe('لحظة، عندك أقوى بكثير. شوف كل كش عندك.');
     await punished();
     expect(match.view.moves).toHaveLength(86);
     await play('f2g3');
+    expect(trainer.view.choosing).toBe(true);
+    trainer.keepMove();
+    await pass(1500);
     expect(match.view.outcome).toEqual({ winner: null, reason: 'stalemate' });
   });
 
@@ -105,7 +109,9 @@ describe('مباريات المستخدم الثلاث', () => {
     const losses = ({ stops }: typeof a) => stops.filter(({ kind }) => kind === 'loss').map(({ n }) => n);
     expect(losses(a)).toContain(16);
     expect(losses(b)).toContain(11);
-    expect(losses(c)).toContain(44);
+    // فاته كش مات في 30 و33 و34، وهي كل الحد. والجمود بلا حد، فيوقفه في 44
+    expect(c.alarmed).toEqual([...[30, 33, 34].map((n) => ({ kind: 'missed-mate', n })), { kind: 'stalemate', n: 44 }]);
+    expect(losses(c)).not.toContain(44);
     expect(c.alerts).toContain(30);
   }, 180_000);
 });

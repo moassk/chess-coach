@@ -13,7 +13,8 @@ const STALLED_LOAD_MS = 20_000;
 export class MaiaOpponent implements Opponent {
   #maia: Maia | null = null;
   #ready: Promise<Maia> | null = null;
-  #onProgress: (ratio: number) => void = () => undefined;
+  /** من ينتظر التحميل: المباراة و«كمّل الفوز» قد تنتظرانه معًا. يبقون بعد الفشل إلى أن تنجح محاولة */
+  readonly #waiting = new Set<(ratio: number) => void>();
   readonly #random: () => number;
 
   constructor(random: () => number = Math.random) {
@@ -21,8 +22,9 @@ export class MaiaOpponent implements Opponent {
   }
 
   async prepare(onProgress: (ratio: number) => void): Promise<void> {
-    this.#onProgress = onProgress;
+    this.#waiting.add(onProgress);
     await this.#engine();
+    this.#waiting.delete(onProgress);
   }
 
   async choose({ fen, strength, playerPoints }: MoveRequest): Promise<string> {
@@ -66,9 +68,11 @@ export class MaiaOpponent implements Opponent {
     try {
       const loading = maia.load((ratio) => {
         timer.restart();
-        this.#onProgress(ratio);
+        for (const show of this.#waiting) show(ratio);
       });
       await Promise.race([loading, timer.expired]);
+      // من فشل تجهيزه ثم نجحت محاولة بعده
+      this.#waiting.clear();
       return maia;
     } finally {
       timer.stop();

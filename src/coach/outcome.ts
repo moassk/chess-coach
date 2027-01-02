@@ -16,6 +16,16 @@ export function outcomeText({ winner, reason }: Outcome, player: Color): string 
   return won ? 'فزت بكش مات' : 'خسرت بكش مات';
 }
 
+/** مباراة استسلمت فيها قبل نقلتك الرابعة: isVoided. */
+export const VOIDED = {
+  name: 'ملغاة',
+  note: 'استسلمت قبل نقلتك الرابعة، فما تنحسب.',
+  /** كلام مدرب التدريب بدل «نراجعها في التحليل» */
+  speech: 'ألغيناها، فما نراجعها.',
+  /** الزر الذي يلغيها يقول ذلك قبل الضغط */
+  action: 'تُلغى ولا تُحسب',
+} as const;
+
 /** «39 نقلة». النقلة هي دور الأبيض ودور الأسود معًا. */
 export function moveCountText(halfMoves: number): string {
   const count = Math.ceil(halfMoves / 2);

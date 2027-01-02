@@ -3,7 +3,7 @@ import type { GameRecord } from '../../src/data/records';
 import { readDatabase } from './database';
 import { longGame } from '../games';
 import { expect, maiaRequests, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, RESUME, startGame, watchErrors } from './inspect';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const square = (page: Page, name: string) => page.locator(`[data-square="${name}"]`);
@@ -42,7 +42,7 @@ test.describe('أول تشغيل', () => {
     await expect(page.getByRole('button', { name: /اعرف مستواي/ })).toBeEnabled();
     // إغلاقها بدون اختيار لا يُحسب دخولًا
     await page.reload();
-    await page.getByRole('button', { name: /العب حر الآن/ }).click();
+    await page.getByRole('button', { name: /^العب الآن/ }).click();
     await expect(board(page)).toBeVisible();
 
     await button(page, 'خروج').click();
@@ -69,7 +69,7 @@ test.describe('أول مرة من رابط مباشر', () => {
     for (const path of ['/', '/welcome']) {
       await openScreen(page, path);
       await expect(home(page)).toBeVisible();
-      await expect(page.getByRole('button', { name: /^كمّل مباراتك/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: RESUME.free })).toBeVisible();
     }
   });
 });
@@ -112,7 +112,7 @@ test.describe('المباراة', () => {
 
     // الخروج بدون سؤال، لأنها محفوظة
     await button(page, 'خروج').click();
-    const resume = page.getByRole('button', { name: /^كمّل مباراتك/ });
+    const resume = page.getByRole('button', { name: RESUME.free });
     await expect(resume).toContainText('ضد أبو صالح، نقلتين');
     await page.screenshot({ path: `screenshots/${info.project.name}/save-resume.png` });
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
@@ -148,8 +148,7 @@ test.describe('المباراة', () => {
     // ردود الخصم الوهمي تبدأ من جديد مع كل صفحة
     await setOpponent(page, { replies: ['d2d4'] });
     await openScreen(page, '/');
-    await expect(page.getByRole('button', { name: /^لعب حر/ })).toBeVisible();
-    await page.getByRole('button', { name: /^لعب حر/ }).click();
+    await startGame(page, 'free');
     await expect(page.locator('.square-file').first()).toHaveText('h');
     // مباراتان منفصلتان بعد أول نقلة
     await expect.poll(async () => (await readDatabase(page)).length).toBe(2);
@@ -161,8 +160,8 @@ test.describe('مباراة ناقصة محفوظة', () => {
 
   test('ترجع بمدربها وقوتها ولونها، لا بالاختيارات الحالية', async ({ page }) => {
     await openScreen(page, '/');
-    await expect(page.getByRole('button', { name: /^كمّل مباراتك/ })).toContainText('ضد نورة');
-    await page.getByRole('button', { name: /^كمّل مباراتك/ }).click();
+    await expect(page.getByRole('button', { name: RESUME.free })).toContainText('ضد نورة');
+    await page.getByRole('button', { name: RESUME.free }).click();
     await expect(page.locator('.opponent')).toContainText('نورة');
     await expect(page.locator('.opponent')).toContainText('1100');
     await expect(page.locator('.square-file').first()).toHaveText('h');
@@ -202,8 +201,8 @@ test('الاختيارات تبقى بعد التحديث: المدرب والق
   await openScreen(page, '/settings');
   await expect(page.getByRole('switch', { name: 'الأرقام والحروف' })).not.toBeChecked();
   await expect(page.getByRole('combobox', { name: 'توقفات المدرب' })).toHaveValue('2');
-  await openScreen(page, '/');
-  await expect(page.getByText('نورة')).toBeVisible();
+  await openScreen(page, '/train');
+  await expect(page.locator('.coach-line')).toContainText('نورة');
   await expect(page.getByText('1200 يدوي')).toBeVisible();
 });
 
@@ -300,7 +299,7 @@ test.describe('فشل الحفظ', () => {
     });
     await openScreen(page, '/');
     await expect(page.getByRole('heading', { name: /العب شطرنج/ })).toBeVisible();
-    await page.getByRole('button', { name: /العب حر الآن/ }).click();
+    await page.getByRole('button', { name: /^العب الآن/ }).click();
     await button(page, 'خروج').click();
     await expect(page.getByText('ما قدرنا نحفظ على جهازك')).toBeVisible();
     await button(page, 'الإعدادات').click();

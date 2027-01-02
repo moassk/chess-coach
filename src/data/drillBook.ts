@@ -3,7 +3,7 @@ import type { GameMistake } from '../coach/drills/mistakes';
 import { dayOf, withSaneClock, type Day } from '../coach/drills/schedule';
 import type { Analyses } from './analyses';
 import type { DataSnapshot, LocalData } from './localData';
-import type { GameRecord } from './records';
+import { isCounted, type GameRecord } from './records';
 
 export interface DrillShelf {
   /** كل التمارين من المباريات المحللة، الأكبر خسارة أولًا */
@@ -53,8 +53,8 @@ export class DrillBook {
     });
     // التحليل ينشر مع كل موقف. يهمنا اكتماله
     analyses.subscribe(() => {
-      const isNew = ({ id, outcome }: GameRecord) =>
-        outcome !== null && !this.#mistakes.has(id) && analyses.state(id).status === 'ready';
+      const isNew = (game: GameRecord) =>
+        isCounted(game) && !this.#mistakes.has(game.id) && analyses.state(game.id).status === 'ready';
       if (games.some(isNew)) changed();
     });
   }
@@ -95,7 +95,7 @@ export class DrillBook {
 
   async #read(): Promise<void> {
     this.#stale = false;
-    const finished = this.#data.snapshot.games.filter(({ outcome }) => outcome !== null);
+    const finished = this.#data.snapshot.games.filter(isCounted);
     const games: MistakesOfGame[] = [];
     const waiting: GameRecord[] = [];
     for (const game of finished) {

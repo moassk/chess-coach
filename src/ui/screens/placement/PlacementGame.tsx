@@ -88,6 +88,7 @@ function ShortGame({ record, session }: { record: PlacementRecord; session: Plac
             playerColor={match.playerColor}
             onRetry={() => match.retry()}
             onSeeResult={() => undefined}
+            onNewGame={() => undefined}
             idle={idle}
           />
         )

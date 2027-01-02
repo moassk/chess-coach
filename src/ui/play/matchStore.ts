@@ -1,9 +1,10 @@
 import type { CoachId } from '../../coach/coaches';
 import { autoStrength } from '../../coach/strength';
+import { TRAINING_WORDS } from '../../coach/abuSaleh';
 import { EMPTY_LOG, Trainer } from '../../coach/trainer';
 import type { Analyses } from '../../data/analyses';
 import type { LocalData } from '../../data/localData';
-import type { GameRecord, PlayMode } from '../../data/records';
+import { isVoided, type GameRecord, type PlayMode } from '../../data/records';
 import { Match, type Opponent } from '../../engine/match';
 import { MoveClock } from '../../engine/moveClock';
 
@@ -12,7 +13,7 @@ export interface MatchSession {
   mode: PlayMode;
   match: Match;
   coachId: CoachId;
-  /** في التدريب فقط. الحر والمصنفة بلا مدرب أصلًا، فلا يقدر يتكلم */
+  /** في التدريب فقط. الهادي والمصنفة بلا مدرب أصلًا، فلا يقدر يتكلم */
   trainer: Trainer | null;
 }
 
@@ -21,6 +22,8 @@ interface NewMatch {
   coachId: CoachId;
   /** قوة المدرب المختارة. المصنفة لا تأخذها: خصمها أقرب 100 لنقاطك دائمًا */
   strength: number;
+  /** تكمل من آخر خط افتتاحية: نقلاته ولونك فيه. في التدريب */
+  from?: Required<Pick<GameRecord, 'opening' | 'moves' | 'playerColor'>>;
 }
 
 type GameStart = Omit<GameRecord, 'savedAt' | 'outcome'>;
@@ -75,7 +78,7 @@ export class MatchStore {
    * مصنفة ناقصة تُكمل أولًا، فلا يهرب أحد من خسارة بمباراة جديدة. والناقصة في غيرها تنتهي بلا نتيجة،
    * والشاشة تسأل قبلها.
    */
-  startNew({ mode, coachId, strength }: NewMatch): void {
+  startNew({ mode, coachId, strength, from }: NewMatch): void {
     this.leave();
     const { unfinished, rating } = this.#data.snapshot;
     if (mode === 'rated' && unfinished.rated) return this.#start(unfinished.rated);
@@ -88,7 +91,8 @@ export class MatchStore {
       strength: mode === 'rated' ? autoStrength(rating.points) : strength,
       playerColor: this.#data.nextColor(mode),
       moves: [],
-    });
+      ...from,
+    }, from !== undefined);
   }
 
   /** يغلق المباراة المفتوحة، وتبقى محفوظة. */
@@ -101,9 +105,10 @@ export class MatchStore {
     this.#set(null);
   }
 
-  #start(game: GameStart): void {
-    const { id, startedAt, mode, coachId, strength, playerColor, moves } = game;
-    const trainer = mode === 'training' ? this.#trainerFor(game) : null;
+  /** isFresh: بدأت الآن من آخر خط افتتاحية، ولم تكن محفوظة */
+  #start(game: GameStart, isFresh = false): void {
+    const { id, startedAt, mode, coachId, strength, playerColor, moves, opening } = game;
+    const trainer = mode === 'training' ? this.#trainerFor(game, isFresh) : null;
     const match = new Match({
       playerColor,
       strength,
@@ -132,11 +137,16 @@ export class MatchStore {
 
     let saved = { moves, outcome: match.view.outcome, log: trainer?.log };
     let analyzed = moves;
+    const analyze = (played: readonly string[], over: boolean) => {
+      // استسلام مبكر: ملغاة، فلا تُحلل
+      if (isVoided({ moves: played, outcome: match.view.outcome, playerColor })) return this.#analyses.leave(id);
+      this.#analyze(id, played, over);
+    };
     const save = () => {
       const { moves: played, outcome, position, stopped } = match.view;
       if (played !== analyzed || outcome !== saved.outcome) {
         analyzed = played;
-        this.#analyze(id, played, outcome !== null);
+        analyze(played, outcome !== null);
       }
       // جمود ينتظر قرار المدرب: لو حُفظ الآن وأُغلق التطبيق لصارت مباراة منتهية بلا نتيجة
       if (position.outcome && !outcome && !stopped) return;
@@ -149,7 +159,8 @@ export class MatchStore {
       const savedAt = new Date().toISOString();
       const base = { id, startedAt, savedAt, mode, coachId, strength, playerColor };
       const training = log ? { training: log } : {};
-      this.#data.saveGame({ ...base, moves: kept, outcome, ...training, times: timesOf(kept) });
+      const from = opening === undefined ? {} : { opening };
+      this.#data.saveGame({ ...base, moves: kept, outcome, ...training, times: timesOf(kept), ...from });
     };
     match.subscribe(save);
     // مباراة محفوظة ناقصة: نلحق ما فات من تحليلها
@@ -174,7 +185,7 @@ export class MatchStore {
     return clock;
   }
 
-  #trainerFor({ playerColor, training }: GameStart): Trainer {
+  #trainerFor({ playerColor, training }: GameStart, isFresh: boolean): Trainer {
     const settings = () => this.#data.snapshot.choices.settings;
     return new Trainer({
       playerColor,
@@ -182,6 +193,7 @@ export class MatchStore {
       limit: () => settings().coachStops,
       style: () => settings().coachStyle,
       log: training ?? EMPTY_LOG,
+      ...(isFresh ? { opening: TRAINING_WORDS.fromOpening } : {}),
     });
   }
 

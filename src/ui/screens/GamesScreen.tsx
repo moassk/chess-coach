@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { COACHES } from '../../coach/coaches';
-import { moveCountText, outcomeText } from '../../coach/outcome';
-import type { GameRecord } from '../../data/records';
+import { moveCountText, outcomeText, VOIDED } from '../../coach/outcome';
+import { isCounted, isVoided, type GameRecord } from '../../data/records';
 import { useAnalyses } from '../analyses';
 import { CloseButton, TopBar } from '../components/TopBar';
 import { useSavedData } from '../data';
@@ -36,7 +36,7 @@ function useAccuracies(games: readonly GameRecord[]): ReadonlyMap<string, number
 export function GamesScreen() {
   const { games } = useSavedData();
   const listed = games.filter(({ outcome, abandoned }) => outcome !== null || abandoned).reverse();
-  const accuracies = useAccuracies(listed.filter(({ outcome }) => outcome !== null));
+  const accuracies = useAccuracies(listed.filter(isCounted));
   return (
     <main className="page games">
       <TopBar
@@ -55,10 +55,12 @@ export function GamesScreen() {
             </span>
           );
           // بلا نتيجة ولا تحليل، فلا شيء يفتحه الضغط
-          if (!outcome) {
+          if (!outcome || isVoided(game)) {
             return (
               <li key={id} className="games-row">
-                <span className="games-title games-title--left">تركتها بعد {moveCountText(game.moves.length)}</span>
+                <span className="games-title games-title--left">
+                  {outcome ? VOIDED.name : `تركتها بعد ${moveCountText(game.moves.length)}`}
+                </span>
                 {note}
               </li>
             );

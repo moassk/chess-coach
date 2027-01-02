@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { moveCountText, outcomeText } from '../../coach/outcome';
+import { moveCountText, outcomeText, VOIDED } from '../../coach/outcome';
 import { MODES } from '../../data/modes';
-import type { PlayMode } from '../../data/records';
+import { isVoided, type PlayMode } from '../../data/records';
 import { PROMOTION_PIECES, type Color } from '../../engine/game';
 import type { MatchView } from '../../engine/match';
 import { Piece } from '../board/Piece';
@@ -20,6 +20,8 @@ interface PlaySlotProps {
   playerColor: Color;
   onRetry: () => void;
   onSeeResult: () => void;
+  /** المباراة الملغاة لا نتيجة لها ولا مراجعة: بدلها مباراة جديدة في الوضع نفسه */
+  onNewGame: () => void;
   /** إذا لا يوجد شيء ينتظر اللاعب */
   idle: ReactNode;
 }
@@ -56,7 +58,16 @@ export function PromotionChoices({ move, color }: { move: PlayerMove; color: Col
  * أو ما يخص الوضع (idle). لا يظهر شيء منها فوق الرقعة، والرقعة لا تتحرك بينها.
  */
 export function PlaySlot(props: PlaySlotProps) {
-  const { mode, view, move, playerColor, onRetry, onSeeResult, idle } = props;
+  const { mode, view, move, playerColor, onRetry, onSeeResult, onNewGame, idle } = props;
+  if (isVoided({ ...view, playerColor })) {
+    return (
+      <Notice title={VOIDED.name} note={VOIDED.note}>
+        <Button look="primary" onClick={onNewGame}>
+          لعبة جديدة
+        </Button>
+      </Notice>
+    );
+  }
   if (view.outcome) {
     return (
       <Notice
@@ -104,7 +115,7 @@ export function PlaySlot(props: PlaySlotProps) {
   return idle;
 }
 
-/** الحر والمصنفة: تنبيه الحفظ، أو جملة الوضع. */
+/** الهادي والمصنفة: تنبيه الحفظ، أو جملة الوضع. */
 export function QuietSlot({ mode }: { mode: 'free' | 'rated' }) {
   const { saveFailed } = useSavedData();
   if (!saveFailed) return <p className="page-end quiet-note">{MODES[mode].note}</p>;

@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import type { PlayMode } from '../../src/data/records';
 import { SITE } from './urls';
 
 /** نصوص أصغر من 14 مسموحة: أرقام الرقعة، ورموز التصنيف، وأرقام الخطوات كما في الصورة. */
@@ -146,4 +147,41 @@ export async function openScreen(page: Page, path: string, site = SITE): Promise
   await page.goto(`${site}${path}`);
   await page.locator('main').waitFor();
   await fontsReady(page);
+}
+
+/** كم تزيد الصفحة عن الشاشة، أو ما داخل .fit عنها: تتمرر وحدها على الجوال. صفر أو أقل: بلا تمرير. */
+export const overflow = (page: Page): Promise<number> =>
+  page.evaluate(() => {
+    const fit = document.querySelector('.fit');
+    const inside = fit ? fit.scrollHeight - fit.clientHeight : 0;
+    return Math.max(document.documentElement.scrollHeight - innerHeight, inside);
+  });
+
+/** مفتاح «المدرب ساكت» في /train. */
+export const quietSwitch = (page: Page) => page.getByRole('switch', { name: 'المدرب ساكت' });
+
+/** نص زر الإكمال لكل وضع، في الرئيسية وفي شاشة الخانة. «كمّل التدريب» ليس الهادي. */
+export const RESUME: Record<PlayMode, RegExp> = {
+  training: /^كمّل التدريب(?! الهادي)/,
+  free: /^كمّل التدريب الهادي/,
+  rated: /^كمّل مصنفتك/,
+};
+
+/** من الرئيسية إلى مباراة جديدة، بالأزرار التي يضغطها اللاعب. */
+export async function startGame(page: Page, mode: PlayMode): Promise<void> {
+  if (mode === 'rated') {
+    await page.getByRole('button', { name: /^مصنّف/ }).click();
+    await page.getByRole('button', { name: /^ابدأ المصنفة/ }).click();
+    return;
+  }
+  await page.getByRole('button', { name: /^تدريب/ }).click();
+  await setQuiet(page, mode === 'free');
+  await page.getByRole('button', { name: /^مباراة تدريب/ }).click();
+}
+
+export async function setQuiet(page: Page, on: boolean): Promise<void> {
+  const quiet = quietSwitch(page);
+  await expect(quiet).toBeVisible();
+  if ((await quiet.getAttribute('aria-checked')) !== String(on)) await quiet.click();
+  await expect(quiet).toBeChecked({ checked: on });
 }

@@ -19,10 +19,16 @@ export function BackupRows() {
   const [restored, setRestored] = useState({ text: 'اختر ملف محفوظ', failed: false });
 
   const download = async () => {
-    const { games, placements, drills, choices } = data.snapshot;
+    const { games, placements, drills, practice, choices } = data.snapshot;
     const now = new Date();
     const text = writeBackup(
-      { games: [...games], placements: [...placements], drills: [...drills.values()], choices },
+      {
+        games: [...games],
+        placements: [...placements],
+        drills: [...drills.values()],
+        practice: [...practice.values()],
+        choices,
+      },
       now,
     );
     if ((await saveFile(backupName(now), text)) === 'saved') {

@@ -1,4 +1,4 @@
-import type { GameRecord } from '../data/records';
+import { isCounted, type GameRecord } from '../data/records';
 import { useSavedData } from './data';
 import { navigate, useQuery } from './router';
 
@@ -13,11 +13,11 @@ export interface FinishedGame {
 /** رابط شاشة لمباراة معيّنة. */
 export const gamePath = (path: string, id: string): string => `${path}?game=${id}`;
 
-/** المباراة التي في الرابط، وبدونها أو إذا حُذفت: آخر مباراة منتهية. */
+/** المباراة التي في الرابط، وبدونها أو إذا حُذفت أو كانت ملغاة: آخر مباراة منتهية. */
 export function useFinishedGame(): FinishedGame {
   const { games, lastFinished } = useSavedData();
   const id = useQuery().get('game');
-  const chosen = games.find((game) => game.id === id && game.outcome !== null);
+  const chosen = games.find((game) => game.id === id && isCounted(game));
   return {
     game: chosen ?? lastFinished,
     exit: () => navigate(chosen ? '/games' : '/'),

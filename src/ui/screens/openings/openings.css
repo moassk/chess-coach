@@ -1,0 +1,59 @@
+/* تعلّم الافتتاحيات */
+.openings {
+  gap: 16px;
+}
+
+.openings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px var(--page-x) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opening {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 16px;
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+}
+
+.opening-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.opening-name small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.opening-idea {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.opening-state {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--progress);
+}
+
+.opening--due .opening-state {
+  color: var(--accent);
+}
+
+.openings > .save-warning {
+  margin-inline: var(--page-x);
+}

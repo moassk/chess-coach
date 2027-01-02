@@ -2,6 +2,7 @@ import type { Chattiness } from '../../coach/comment';
 import { REPOSITORY_URL } from '../../data/project';
 import { Button } from '../components/Button';
 import { Select, type Option } from '../components/Select';
+import { Switch } from '../components/Switch';
 import { CloseButton, TopBar } from '../components/TopBar';
 import { useLocalData, useSavedData } from '../data';
 import { useMatchStore } from '../play/MatchProvider';
@@ -34,18 +35,7 @@ interface SwitchRowProps {
 function SwitchRow({ title, note, on, onChange }: SwitchRowProps) {
   return (
     <Row title={title} note={note}>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={title}
-        className="switch"
-        onClick={() => onChange(!on)}
-      >
-        <span className="switch-track">
-          <span className="switch-knob" />
-        </span>
-      </button>
+      <Switch label={title} on={on} onChange={onChange} />
     </Row>
   );
 }

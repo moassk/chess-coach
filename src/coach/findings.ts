@@ -30,6 +30,8 @@ export type MistakeReason = { focus: string[] } & (
   | { kind: 'overloaded'; guard: ScenePiece; first: ScenePiece; second: ScenePiece }
   /** لازم ترد على الكش، وبعدها يأخذ lost */
   | { kind: 'check-wins'; san: string; lost: ScenePiece }
+  /** attacker في مكانها بعد رده san، وlost تروح مهما رددت */
+  | { kind: 'trapped'; san: string; attacker: ScenePiece; lost: ScenePiece }
   | { kind: 'missed-capture'; target: ScenePiece; taker: ScenePiece }
   /** piece في مكانها بعد النقلة التي فاتت */
   | { kind: 'missed-fork'; piece: ScenePiece; targets: [ScenePiece, ScenePiece] }
@@ -98,6 +100,8 @@ export interface Threat {
 /** يهدد بكش مات في نقلة لو مرّرت دورك. كل نقلة منها جواب صحيح. */
 export interface MateThreat {
   kind: 'mate-threat';
+  /** في نقلتين: threats هي النقلات التي تبدأه. mates.ts وحده يرجعها */
+  deep?: true;
   threats: Mate[];
   focus: string[];
 }

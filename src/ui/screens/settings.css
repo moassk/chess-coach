@@ -56,40 +56,6 @@
   pointer-events: none;
 }
 
-.switch {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 60px;
-  height: var(--touch-min);
-  background: transparent;
-}
-
-.switch-track {
-  display: flex;
-  width: 60px;
-  height: 32px;
-  padding: 4px;
-  border-radius: 16px;
-  background: var(--surface-2);
-}
-
-.switch-knob {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--text-muted);
-}
-
-.switch[aria-checked='true'] .switch-track {
-  justify-content: flex-end;
-  background: var(--accent);
-}
-
-.switch[aria-checked='true'] .switch-knob {
-  background: var(--text-on-light);
-}
-
 .settings-end {
   display: grid;
   gap: 8px;

@@ -1,12 +1,14 @@
 import { withActiveLimit } from '../engine/activeTimer';
 import type { DrillRecord } from '../coach/drills/schedule';
-import type { AnalysisRecord, Choices, GameRecord, PlacementRecord } from './records';
+import type { AnalysisRecord, Choices, GameRecord, PlacementRecord, PracticeRecord } from './records';
 
 export interface SavedData {
   games: GameRecord[];
   placements: PlacementRecord[];
   /** متى يرجع كل تمرين تدرّبت عليه */
   drills: DrillRecord[];
+  /** الألغاز و«كمّل الفوز» والافتتاحيات */
+  practice: PracticeRecord[];
   /** null في أول تشغيل */
   choices: Partial<Choices> | null;
 }
@@ -19,6 +21,9 @@ export interface Changes {
   drills: readonly DrillRecord[];
   /** مفاتيح تمارين تُحذف: مبارياتها حُذفت كلها */
   forgotten: readonly string[];
+  practice: readonly PracticeRecord[];
+  /** مفاتيح تدريب تُحذف */
+  forgottenPractice: readonly string[];
   /** null إذا ما تغيّرت */
   choices: Choices | null;
 }
@@ -37,13 +42,14 @@ export interface AnalysisDatabase {
 }
 
 const NAME = 'chess-coach';
-/** 1: المباريات والاختيارات. 2: التحليلات. 3: اختبارات المستوى. 4: تمارين غلطاتك */
-const VERSION = 4;
+/** 1: المباريات والاختيارات. 2: التحليلات. 3: اختبارات المستوى. 4: تمارين غلطاتك. 5: التدريب خارج المباريات */
+const VERSION = 5;
 const GAMES = 'games';
 const CHOICES = 'choices';
 const ANALYSES = 'analyses';
 const PLACEMENTS = 'placements';
 const DRILLS = 'drills';
+const PRACTICE = 'practice';
 const CHOICES_KEY = 'device';
 /** iOS قد يعلّق القاعدة بدون خطأ، فنعتبرها فشلت */
 const REPLY_LIMIT_MS = 4_000;
@@ -65,30 +71,34 @@ export class BrowserDatabase implements Database, AnalysisDatabase {
   #connection: Promise<IDBDatabase> | null = null;
 
   async readAll(): Promise<SavedData> {
-    return this.#run('readonly', [GAMES, PLACEMENTS, DRILLS, CHOICES], async (transaction) => {
-      const [games, placements, drills, choices] = await Promise.all([
+    return this.#run('readonly', [GAMES, PLACEMENTS, DRILLS, PRACTICE, CHOICES], async (transaction) => {
+      const [games, placements, drills, practice, choices] = await Promise.all([
         asPromise(transaction.objectStore(GAMES).getAll() as IDBRequest<GameRecord[]>),
         asPromise(transaction.objectStore(PLACEMENTS).getAll() as IDBRequest<PlacementRecord[]>),
         asPromise(transaction.objectStore(DRILLS).getAll() as IDBRequest<DrillRecord[]>),
+        asPromise(transaction.objectStore(PRACTICE).getAll() as IDBRequest<PracticeRecord[]>),
         asPromise(
           transaction.objectStore(CHOICES).get(CHOICES_KEY) as IDBRequest<Choices | undefined>,
         ),
       ]);
-      return { games, placements, drills, choices: choices ?? null };
+      return { games, placements, drills, practice, choices: choices ?? null };
     });
   }
 
-  async write({ clear, games, placements, drills, forgotten, choices }: Changes): Promise<void> {
-    const stores = [GAMES, PLACEMENTS, DRILLS, CHOICES, ...(clear ? [ANALYSES] : [])];
+  async write(changes: Changes): Promise<void> {
+    const { clear, games, placements, drills, forgotten, practice, forgottenPractice, choices } = changes;
+    const stores = [GAMES, PLACEMENTS, DRILLS, PRACTICE, CHOICES, ...(clear ? [ANALYSES] : [])];
     await this.#run('readwrite', stores, (transaction) => {
       const gameStore = transaction.objectStore(GAMES);
       const placementStore = transaction.objectStore(PLACEMENTS);
       const drillStore = transaction.objectStore(DRILLS);
+      const practiceStore = transaction.objectStore(PRACTICE);
       const choiceStore = transaction.objectStore(CHOICES);
       if (clear) {
         gameStore.clear();
         placementStore.clear();
         drillStore.clear();
+        practiceStore.clear();
         choiceStore.clear();
         transaction.objectStore(ANALYSES).clear();
       }
@@ -96,6 +106,8 @@ export class BrowserDatabase implements Database, AnalysisDatabase {
       for (const placement of placements) placementStore.put(placement);
       for (const drill of drills) drillStore.put(drill);
       for (const key of forgotten) drillStore.delete(key);
+      for (const record of practice) practiceStore.put(record);
+      for (const key of forgottenPractice) practiceStore.delete(key);
       if (choices) choiceStore.put(choices, CHOICES_KEY);
       // يثبّتها الآن بدون انتظار الصفحة، فإغلاقها بعد لحظة لا يلغيها
       transaction.commit?.();
@@ -154,6 +166,7 @@ export class BrowserDatabase implements Database, AnalysisDatabase {
         if (oldVersion < 2) request.result.createObjectStore(ANALYSES, { keyPath: 'id' });
         if (oldVersion < 3) request.result.createObjectStore(PLACEMENTS, { keyPath: 'id' });
         if (oldVersion < 4) request.result.createObjectStore(DRILLS, { keyPath: 'key' });
+        if (oldVersion < 5) request.result.createObjectStore(PRACTICE, { keyPath: 'key' });
       };
       request.onsuccess = () => {
         const connection = request.result;

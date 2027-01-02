@@ -7,7 +7,7 @@ import { useLocalData, useSavedData } from './data';
 export function useAppState() {
   const data = useLocalData();
   const { choices, rating } = useSavedData();
-  const { coachId, strengths, settings } = choices;
+  const { coachId, strengths, settings, coachQuiet } = choices;
   const auto = autoStrength(rating.points);
 
   return {
@@ -22,6 +22,9 @@ export function useAppState() {
       const { [id]: _old, ...others } = strengths;
       data.changeChoices({ strengths: value === auto ? others : { ...others, [id]: value } });
     },
+    /** «المدرب ساكت» لمباراة التدريب الجديدة */
+    coachQuiet,
+    setCoachQuiet: (quiet: boolean) => data.changeChoices({ coachQuiet: quiet }),
     settings,
     changeSettings: (change: Partial<Settings>) =>
       data.changeChoices({ settings: { ...settings, ...change } }),

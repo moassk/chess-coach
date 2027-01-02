@@ -4,7 +4,7 @@ import { ANALYSIS_ENGINE } from '../../src/engine/stockfish/lines';
 import { analysesOf, DRAWN, linesOf, manyGames, UNFINISHED, WON } from '../games';
 import { readDatabase } from './database';
 import { analyzedPositions, expect, savedState, setOpponent, test } from './fixtures';
-import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, watchErrors } from './inspect';
+import { inspectLayout, NO_PROBLEMS, openScreen, reloadScreen, RESUME, watchErrors } from './inspect';
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const myTurn = (page: Page) => expect(page.getByText('دورك')).toBeVisible();
@@ -109,7 +109,7 @@ test.describe('مباراة منتهية بدون تحليل محفوظ', () => 
     await openScreen(page, '/result');
     await expect(page.getByText('ما قدرنا نحلّل المباراة')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'فزت بكش مات' })).toBeVisible();
-    await expect(page.getByText('39 نقلة، لعب حر')).toBeVisible();
+    await expect(page.getByText('39 نقلة، تدريب هادي')).toBeVisible();
     expect(await inspectLayout(page)).toEqual(NO_PROBLEMS);
     await page.screenshot({ path: `screenshots/${info.project.name}/analysis-failed.png` });
     await button(page, 'حاول مرة ثانية').click();
@@ -152,20 +152,22 @@ test.describe('ترقية قاعدة قبل الخطوة 4', () => {
 
   test('50 مباراة وواحدة ناقصة تبقى كلها كما هي، والتحليل ينحفظ', async ({ page }) => {
     await openScreen(page, '/');
-    await expect(page.getByRole('button', { name: /^كمّل مباراتك/ })).toBeVisible();
-    await expect(page.getByText('نورة')).toBeVisible();
+    await expect(page.getByRole('button', { name: RESUME.free })).toBeVisible();
+    await openScreen(page, '/train');
+    await expect(page.locator('.coach-line')).toContainText('نورة');
+    await openScreen(page, '/');
     const byId = (all: GameRecord[]) => [...all].sort((a, b) => a.id.localeCompare(b.id));
     expect(byId(await readDatabase(page))).toEqual(byId(games));
     expect(await readAnalyses(page)).toEqual([]);
 
-    await page.getByRole('button', { name: /^كمّل مباراتك/ }).click();
+    await page.getByRole('button', { name: RESUME.free }).click();
     await expect(page.locator('.moves-table tbody tr')).toHaveCount(UNFINISHED.moves.length / 2);
     await myTurn(page);
     const version = await page.evaluate(async () => {
       const databases = await indexedDB.databases();
       return databases.find(({ name }) => name === 'chess-coach')?.version;
     });
-    expect(version).toBe(4);
+    expect(version).toBe(5);
   });
 });
 
@@ -189,6 +191,7 @@ test.describe('النسخة الاحتياطية', () => {
       'drills',
       'games',
       'placements',
+      'practice',
       'savedAt',
       'version',
     ]);

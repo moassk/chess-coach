@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { MaiaOpponent } from '../../engine/maia/opponent';
+import type { Opponent } from '../../engine/match';
 import { PriorityOpponent } from '../../engine/priority';
 import { useAnalyses } from '../analyses';
 import { useLocalData } from '../data';
@@ -12,11 +13,12 @@ interface Stores {
   store: MatchStore;
   test: PlacementSession | null;
   tests: PlacementStore;
+  opponent: Opponent;
 }
 
 const MatchContext = createContext<Stores | null>(null);
 
-/** المباراة المفتوحة واختبار المستوى المفتوح. محرك Maia واحد للاثنين. */
+/** المباراة المفتوحة واختبار المستوى المفتوح. محرك Maia واحد لهما ولـ«كمّل الفوز». */
 export function MatchProvider({ children }: { children: ReactNode }) {
   const data = useLocalData();
   const analyses = useAnalyses();
@@ -27,6 +29,7 @@ export function MatchProvider({ children }: { children: ReactNode }) {
     // رده قبل أي تحليل
     const opponent = new PriorityOpponent(maia, analyses.hold);
     return {
+      opponent,
       store: new MatchStore(data, analyses, opponent, setSession),
       tests: new PlacementStore(data, maia, opponent, setTest, (id) => setQuery({ result: id })),
     };
@@ -44,6 +47,9 @@ export function useMatchStore() {
   const { session, store } = useStores();
   return { session, store };
 }
+
+/** الخصم المشترك. لا يُغلق مع شاشة: مباراة ناقصة قد تنتظره. */
+export const useOpponent = () => useStores().opponent;
 
 /** اختبار «اعرف مستواي» المفتوح. */
 export function usePlacement() {

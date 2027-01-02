@@ -1,7 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { COACHES, TRAINING_COACH } from '../../coach/coaches';
+import { VOIDED } from '../../coach/outcome';
 import type { Trainer, TrainerView } from '../../coach/trainer';
 import { MODES } from '../../data/modes';
+import { isVoided, wouldBeVoided } from '../../data/records';
 import type { BoardProps } from '../board/Board';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
@@ -45,6 +47,8 @@ export function TrainingScreen() {
         navigate('/');
         store.leave();
       }}
+      // open لا startNew: ناقصة أقدم في الوضع نفسه تُكمل، ولا تُنهى بلا سؤال
+      onNewGame={() => store.open({ mode: 'training', coachId: TRAINING_COACH, strength })}
     />
   );
 }
@@ -71,9 +75,10 @@ interface LiveTrainingProps {
   session: MatchSession;
   trainer: Trainer;
   onExit: () => void;
+  onNewGame: () => void;
 }
 
-function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrainingProps) {
+function LiveTraining({ session: { match, coachId }, trainer, onExit, onNewGame }: LiveTrainingProps) {
   const view = useSyncExternalStore(match.subscribe, () => match.view);
   const coach = useSyncExternalStore(trainer.subscribe, () => trainer.view);
   const { settings } = useAppState();
@@ -81,15 +86,18 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
   const move = usePlayerMove(match, view, settings.confirmMove);
   const [leaving, setLeaving] = useState(false);
   const { position, outcome } = view;
-  const { speech, asking, showing, think } = coach;
-  const more = speech.more ?? (saveFailed ? SAVE_FAILED_NOTE : undefined);
+  const { speech, asking, showing, choosing, think } = coach;
+  const isOff = isVoided({ moves: view.moves, outcome, playerColor: match.playerColor });
+  // الخطة تبقى في السطر الصغير، إلا إذا احتاجه المدرب لحظة
+  const plan = outcome ? undefined : (coach.plan ?? undefined);
+  const more = speech.more ?? (saveFailed ? SAVE_FAILED_NOTE : plan);
 
   const { table, isBrowsing, boardOver } = useTable({
     moves: view.moves,
     playerColor: match.playerColor,
     move,
     // كل سؤال جديد، والعقاب، و«وش أسوي؟»: على الجوال خطواته مكان زر «أسهم» نفسه
-    needsYou: asking || think ? `سؤال ${think?.current ?? ''}` : showing ? 'عقاب' : null,
+    needsYou: asking || think ? `سؤال ${think?.current ?? ''}` : showing || choosing ? 'توقف' : null,
   });
 
   // سؤال المدرب يصل بعد رده بلحظة، وقد تكون اخترت قطعة. الضغطة صارت جوابًا، لا نقلة
@@ -97,13 +105,23 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
     if (asking) move.reset();
   }, [asking]);
 
+  const isVoid = wouldBeVoided({ moves: view.moves, playerColor: match.playerColor });
   const canContinue = !outcome && match.canUndo;
   const question = leaving && canContinue && (
     <div className="page-end play-slot play-slot--leave">
       <Button look="primary" onClick={onExit}>
         أكمّلها بعدين
       </Button>
-      <Button onClick={() => match.resign()}>أنهيها</Button>
+      <Button onClick={() => match.resign()}>{isVoid ? VOIDED.action : 'أنهيها'}</Button>
+    </div>
+  );
+  // كش مات فاتك مرتين: نقلتك واقفة وتختار
+  const choice = choosing && (
+    <div className="page-end play-slot play-slot--leave">
+      <Button look="primary" onClick={() => void trainer.showMate()}>
+        ورّني
+      </Button>
+      <Button onClick={() => trainer.keepMove()}>كمّل بنقلتي</Button>
     </div>
   );
   // وأنت تتفرج: كلامه عن الموقف الحالي، لا عن الذي على الرقعة
@@ -134,7 +152,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
     <main className="fit">
       <div className={`fit-body play play--training ${think ? 'play--think' : ''}`}>
         <TopBar
-          title={MODES.training.title}
+          title={MODES.training.name}
           start={
             <CloseButton
               label="خروج"
@@ -148,7 +166,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
           <Avatar coach={COACHES[coachId]} size="medium" />
           <CoachName coach={COACHES[coachId]} strength={match.strength} />
           <div className="speech" aria-live="polite">
-            <p className="speech-text">{speech.text}</p>
+            <p className="speech-text">{isOff ? VOIDED.speech : speech.text}</p>
             <p className="speech-more">{more ?? NO_TEXT}</p>
           </div>
         </section>
@@ -168,7 +186,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
             onPick={table.browse.goTo}
           />
         )}
-        {question || (
+        {question || choice || (
           <PlaySlot
             mode="training"
             view={view}
@@ -176,6 +194,7 @@ function LiveTraining({ session: { match, coachId }, trainer, onExit }: LiveTrai
             playerColor={match.playerColor}
             onRetry={() => match.retry()}
             onSeeResult={() => navigate('/result')}
+            onNewGame={onNewGame}
             idle={actions}
           />
         )}

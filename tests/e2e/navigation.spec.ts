@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { openScreen } from './inspect';
+import { openScreen, quietSwitch, setQuiet, startGame } from './inspect';
 import { DEV_SITE, screenPath, SITE } from './urls';
 
 const press = (page: Page, name: string | RegExp) =>
@@ -11,8 +11,8 @@ const expectPath = (page: Page, path: string) =>
 
 test('كل شاشة لعب لها عنوانها، و«خروج» يرجع للرئيسية', async ({ page }) => {
   for (const [path, title, site] of [
-    ['/play/free', 'لعب حر', SITE],
-    ['/play/training', 'تدريب: حماية القطع', SITE],
+    ['/play/free', 'تدريب هادي', SITE],
+    ['/play/training', 'تدريب', SITE],
     ['/play/rated', 'مصنفة', SITE],
     ['/test', 'اختبار المستوى', SITE],
   ] as const) {
@@ -25,25 +25,28 @@ test('كل شاشة لعب لها عنوانها، و«خروج» يرجع لل�
   }
 });
 
-test('الرئيسية: التدريب هو الأساسي، والأوضاع الثلاثة تعمل، والمدربين والإعدادات', async ({
+test('الرئيسية: التدريب هو الأساسي، والخانات الثلاث وأوضاعها تعمل، والمدربين والإعدادات', async ({
   page,
 }) => {
   await openScreen(page, '/');
   const training = page.getByRole('button', { name: /^تدريب/ });
   await expect(training).toHaveClass(/choice--primary/);
   await expect(page.locator('.choice--primary')).toHaveCount(1);
-  await training.click();
-  await expectPath(page, '/play/training');
+  for (const mode of ['training', 'free', 'rated'] as const) {
+    await startGame(page, mode);
+    await expectPath(page, `/play/${mode}`);
+    await press(page, 'خروج');
+    await expectPath(page, '/');
+  }
+  await press(page, /^ألغاز/);
+  await expectPath(page, '/puzzles');
   await press(page, 'خروج');
-  await press(page, /^لعب حر/);
-  await expectPath(page, '/play/free');
-  await press(page, 'خروج');
-  await press(page, /^مصنفة/);
-  await expectPath(page, '/play/rated');
-  await press(page, 'خروج');
+  await press(page, /^تدريب/);
   await press(page, 'غيّر');
   await expectPath(page, '/coaches');
   await press(page, 'رجوع');
+  await expectPath(page, '/train');
+  await press(page, 'خروج');
   await press(page, 'الإعدادات');
   await expectPath(page, '/settings');
   await press(page, 'رجوع');
@@ -87,14 +90,16 @@ test('نسخ المباراة يشتغل حتى بدون Clipboard API، مثل 
 });
 
 test('شريط القوة: يدوي، ثم تلقائي، ونفس الرقم في كل الشاشات', async ({ page }) => {
-  await openScreen(page, '/');
+  await openScreen(page, '/train');
   const slider = page.getByRole('slider', { name: 'قوته' });
   await slider.fill('900');
   await expect(page.getByText('900 يدوي')).toBeVisible();
 
-  await press(page, /^لعب حر/);
+  await setQuiet(page, true);
+  await press(page, /^مباراة تدريب/);
   await expect(page.locator('.opponent')).toContainText('900');
   await press(page, 'خروج');
+  await press(page, /^تدريب/);
   await press(page, 'غيّر');
   await expect(page.getByText('900 يدوي')).toBeVisible();
   await expect(page.getByText('700 تلقائي')).toBeVisible();
@@ -103,14 +108,16 @@ test('شريط القوة: يدوي، ثم تلقائي، ونفس الرقم ف
   await expect(page.getByText('700 تلقائي')).toHaveCount(2);
 });
 
-test('اختيار نورة يظهر في الرئيسية واللعب الحر', async ({ page }) => {
-  await openScreen(page, '/coaches');
+test('اختيار نورة يظهر في «تدريب» والتدريب الهادي', async ({ page }) => {
+  await openScreen(page, '/train');
+  await press(page, 'غيّر');
   await press(page, 'اخترها');
   await expect(page.getByText('مدربتك الحين')).toBeVisible();
   await expect(page.getByRole('button', { name: 'اختره', exact: true })).toBeVisible();
   await press(page, 'رجوع');
   await expect(page.getByRole('slider', { name: 'قوتها' })).toBeVisible();
-  await press(page, /^لعب حر/);
+  await quietSwitch(page).click();
+  await press(page, /^مباراة تدريب/);
   await expect(page.locator('.opponent')).toContainText('نورة');
 });
 
@@ -131,7 +138,7 @@ test('الإعدادات: المفاتيح وعدد التوقفات، والأ�
   await expect(words).toHaveValue('calm');
 
   await press(page, 'رجوع');
-  await press(page, /^لعب حر/);
+  await startGame(page, 'free');
   await expect(page.locator('.square-rank, .square-file')).toHaveCount(0);
   await expect(page.locator('.square')).toHaveCount(64);
 });

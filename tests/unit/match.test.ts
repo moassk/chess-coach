@@ -273,6 +273,29 @@ describe('خصم Maia', () => {
     expect(workers.created()).toBe(1);
   });
 
+  it('شاشتان تنتظران التحميل نفسه: التقدم يصل للاثنتين، فلا تعلق نسبة قديمة', async () => {
+    let send: (data: MaiaReply) => void = () => undefined;
+    class SlowWorker {
+      onmessage: ((event: { data: MaiaReply }) => void) | null = null;
+      postMessage() {
+        send = (data) => this.onmessage?.({ data });
+      }
+      terminate() {}
+    }
+    vi.stubGlobal('Worker', SlowWorker);
+    const opponent = new MaiaOpponent();
+    const match: number[] = [];
+    const win: number[] = [];
+    const first = opponent.prepare((ratio) => match.push(ratio));
+    send({ type: 'progress', ratio: 0.3 });
+    const second = opponent.prepare((ratio) => win.push(ratio));
+    send({ type: 'progress', ratio: 1 });
+    send({ type: 'ready', report: { fromCache: false, saved: true, downloadMs: 1, setupMs: 0 } });
+    await Promise.all([first, second]);
+    expect(match).toEqual([0.3, 1]);
+    expect(win).toEqual([1]);
+  });
+
   it.each(['silent', 'load-fails'] as const)('محرك %s: يُعاد تشغيله وتكمل', async (behaviour) => {
     const workers = stubWorkers([behaviour, 'works']);
     const choice = new MaiaOpponent().choose(REQUEST);

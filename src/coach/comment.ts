@@ -33,6 +33,7 @@ const CALM: ReadonlySet<CoachFinding['kind']> = new Set([
   'pinned',
   'overloaded',
   'check-wins',
+  'trapped',
   'missed-mate',
   'missed-capture',
   'missed-fork',
@@ -61,9 +62,24 @@ const WHEN_DECIDED: ReadonlySet<CoachFinding['kind']> = new Set([
   'pinned',
   'overloaded',
   'check-wins',
+  'trapped',
   'missed-mate',
   'still-there',
 ]);
+
+/** لا تنتظر ردًا منك ولا تنبّهك: كلام الخطة يأخذ مكانها. */
+const LIGHT: ReadonlySet<CoachFinding['kind']> = new Set([
+  'castled',
+  'developed',
+  'saved',
+  'better-exists',
+  'escaped',
+  'he-castled',
+  'he-developed',
+  'quiet',
+  'unclear',
+]);
+export const isLight = (comment: CoachFinding | null): boolean => comment === null || LIGHT.has(comment.kind);
 
 /** دور واحد: نقلتك، ثم رده. الدور لك الآن. */
 export interface Round {

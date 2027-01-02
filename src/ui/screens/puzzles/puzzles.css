@@ -1,0 +1,38 @@
+.puzzles {
+  gap: 12px;
+}
+
+.puzzles > .save-warning {
+  margin-inline: var(--page-x);
+}
+
+.puzzles-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-inline: var(--page-x);
+  padding: 4px;
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.puzzles-tabs button {
+  min-height: var(--touch-min);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.puzzles-tabs button[aria-selected='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.puzzles-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px var(--page-x) 0;
+}
