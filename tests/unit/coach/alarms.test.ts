@@ -6,7 +6,7 @@ import { Scene } from '../../../src/engine/scene';
 import type { PositionLines } from '../../../src/engine/stockfish/lines';
 import type { UciEngine } from '../../../src/engine/stockfish/uci';
 import { flip, flipMove } from '../../coach/flip';
-import { DEEP_THREATS, MISSED, STALEMATE_BLACK } from '../../coach/mateScripts';
+import { DEEP_THREATS, MATE_OR_STALEMATE, MISSED, STALEMATE_BLACK } from '../../coach/mateScripts';
 import { asMaps, training, type Setup } from '../../coach/training';
 import { loadStockfish } from '../../engine/stockfish';
 import { USER_C } from '../../games';
@@ -271,23 +271,38 @@ describe('في مباراة التدريب', () => {
     expect(match.view.outcome).toEqual({ winner: null, reason: 'stalemate' });
   });
 
-  it('جمود وعندك كش مات: كش المات أولًا، و«كمّل بنقلتي» تنهي المباراة ولا تعلق', async () => {
-    const moves = [...USER_C.moves.slice(0, 86), 'a7a8', 'f5f4'];
-    const lines: PositionLines = [{ score: { mate: 1 }, pv: ['b6f6'] }];
-    const { match, trainer, play, punished, pass } = training({
-      moves,
-      playerColor: 'w',
-      replies: [],
-      script: { positions: new Map([[moves.join(' '), lines]]), probes: new Map() },
+  describe.each(MATE_OR_STALEMATE)('فاتك كش مات ثم نقلة جمود، بـ$playerColor', ({ moves, playerColor, mate, stale, other, script }) => {
+    const WARNING = 'انتبه، ملكي ما بقى له نقلة، وهذا تعادل.';
+    const alerts = [{ kind: 'missed-mate', n: Math.floor(moves.length / 2) + 1 }];
+    const setup = () => training({ moves, playerColor, replies: [...script.replies], script: asMaps(script) });
+
+    it.each([other, stale])('بعد %s: يقول إنها جمود ويخيّرك، بتنبيه واحد، و«كمّل بنقلتي» تنهي المباراة', async (first) => {
+      const { match, trainer, play, punished, pass } = setup();
+      await play(first);
+      expect(trainer.view.speech.text).toBe(LAHZA);
+      await punished();
+      await play(stale);
+      expect(trainer.view).toMatchObject({ choosing: true, speech: { text: WARNING, more: 'وعندك كش مات.' } });
+      expect(match.view).toMatchObject({ stopped: true, outcome: null });
+      expect(trainer.log).toMatchObject({ stops: [], alerts });
+      trainer.keepMove();
+      await pass(1500);
+      expect(match.view.outcome).toEqual({ winner: null, reason: 'stalemate' });
+      expect(trainer.log.alerts).toEqual(alerts);
     });
-    await play('b6b1');
-    expect(trainer.view.speech.text).toBe(LAHZA);
-    await punished();
-    await play('b6b1');
-    expect(trainer.view.choosing).toBe(true);
-    trainer.keepMove();
-    await pass(1500);
-    expect(match.view.outcome).toEqual({ winner: null, reason: 'stalemate' });
-    expect(trainer.log.alerts).toEqual([{ kind: 'missed-mate', n: 45 }]);
+
+    it('«ورّني» يعرض كش المات ويرجّعك، وتلعبه', async () => {
+      const { match, trainer, play, punished, pass } = setup();
+      await play(other);
+      await punished();
+      await play(stale);
+      const showing = trainer.showMate();
+      await pass(SHOW_STEP_MS + 10);
+      await showing;
+      expect(match.view.moves).toEqual(moves);
+      expect(trainer.log.alerts).toEqual(alerts);
+      await play(mate);
+      expect(match.view.outcome).toEqual({ winner: playerColor, reason: 'checkmate' });
+    });
   });
 });

@@ -8,9 +8,9 @@ import { winChance } from './winChance';
 /** في المباراة كلها، لكش المات الفائت وتهديده في نقلتين معًا. لا تنقص من توقفات الإعدادات، والجمود خارجها. */
 export const ALARM_LIMIT = 3;
 
-/** يوقف نقلتك قبل رده. choose: محاولة ثانية بلا كش مات، فيخيّرك. */
+/** يوقف نقلتك قبل رده. choose: محاولة ثانية بلا كش مات، فيخيّرك. stalemate: وهي جمود، فيقولها أولًا. */
 export type Alarm =
-  | { kind: 'missed-mate'; found: ShortMate; choose: boolean; alerts: readonly TrainingAlert[] }
+  | { kind: 'missed-mate'; found: ShortMate; choose: boolean; stalemate: boolean; alerts: readonly TrainingAlert[] }
   | { kind: 'stalemate'; alerts: readonly TrainingAlert[] };
 
 export interface Attempt {
@@ -55,13 +55,14 @@ export class Alarms {
     if (!best) return null;
     const { fen } = before;
     const found = shortMate(before, lines);
+    const isAhead = winChance(best.score) - winChance({ cp: 0 }) >= LIMITS.weak;
+    const isStalemate = isAhead && before.after(uci)?.isStalemate === true;
     if (found && !keepsMate(before, uci, found.mate)) {
       const choose = this.#missed.has(fen);
       const alerts = choose ? this.#alerts : this.#with('missed-mate', n);
-      if (alerts) return { kind: 'missed-mate', found, choose, alerts };
+      if (alerts) return { kind: 'missed-mate', found, choose, stalemate: choose && isStalemate, alerts };
     }
-    const isAhead = winChance(best.score) - winChance({ cp: 0 }) >= LIMITS.weak;
-    if (!isAhead || !before.after(uci)?.isStalemate) return null;
+    if (!isStalemate) return null;
     const known = this.#stalemates.get(fen);
     // كررتها بعد التنبيه: تُلعب
     if (known === null || known === uci) return null;

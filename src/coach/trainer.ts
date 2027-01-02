@@ -429,7 +429,8 @@ export class Trainer {
     this.#alarms.commit(alarm, attempt);
     this.#log = { ...this.#log, alerts: this.#alarms.alerts };
     if (alarm.kind === 'missed-mate' && alarm.choose) {
-      return this.#update({ ...QUIET, speech: ALARM_WORDS.choose(alarm.found), choosing: true });
+      const speech = alarm.stalemate ? ALARM_WORDS.chooseStalemate() : ALARM_WORDS.choose(alarm.found);
+      return this.#update({ ...QUIET, speech, choosing: true });
     }
     const speech = alarm.kind === 'missed-mate' ? ALARM_WORDS.mate(alarm.found) : ALARM_WORDS.stalemate();
     this.#update({ ...QUIET, speech, showing: true });

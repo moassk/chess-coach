@@ -99,6 +99,7 @@ function alarmSpeeches(): Speech[] {
       }),
     ),
     ALARM_WORDS.stalemate(),
+    ALARM_WORDS.chooseStalemate(),
   ];
 }
 

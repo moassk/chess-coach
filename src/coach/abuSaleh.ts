@@ -315,6 +315,7 @@ const DEEP_MATE_WORDS = {
   right: (): Speech => ({ text: 'صح عليك. من هنا أبدأ كش مات في نقلتين.', more: STOP_IT }),
 };
 
+const STALEMATE_WARNING = 'انتبه، ملكي ما بقى له نقلة، وهذا تعادل.';
 /** كش مات عندك وما لعبته: يرجّع نقلتك مرة، وبعدها يخيّرك. جمود وأنت متقدم: يرجّعها. */
 export const ALARM_WORDS = {
   // نقلتان تبدآن بنقلة هادية: «شوف كل كش» تضلّلك
@@ -331,7 +332,9 @@ export const ALARM_WORDS = {
   shown: ({ mate }: ShortMate, san: string): Speech => ({
     text: `${describeMove(san)}، ${mate === 1 ? 'كش مات' : THEN_MATE}. العبها أنت.`,
   }),
-  stalemate: (): Speech => ({ text: 'انتبه، ملكي ما بقى له نقلة، وهذا تعادل.', more: TRY_ANOTHER }),
+  stalemate: (): Speech => ({ text: STALEMATE_WARNING, more: TRY_ANOTHER }),
+  /** محاولة ثانية وعندك كش مات، وهي جمود: معها «ورّني» و«كمّل بنقلتي» */
+  chooseStalemate: (): Speech => ({ text: STALEMATE_WARNING, more: 'وعندك كش مات.' }),
 };
 
 /** كلام السؤال المفتوح، على قطعة أو على ملكك. */

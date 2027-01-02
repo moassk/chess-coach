@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { ANSWER_AFTER_MS } from '../../../src/coach/trainer';
 import type { GameRecord } from '../../../src/data/records';
 import { Game } from '../../../src/engine/game';
-import { DEEP_ON_BOARD, MISSED, STALEMATE_BLACK } from '../../coach/mateScripts';
+import { DEEP_ON_BOARD, MATE_OR_STALEMATE, MISSED, STALEMATE_BLACK } from '../../coach/mateScripts';
 import { trainingGame } from '../../training';
 import { readDatabase } from '../database';
 import { expect, savedState, setOpponent, test } from '../fixtures';
@@ -100,6 +100,37 @@ test.describe('جمود', () => {
     expect(game).toMatchObject({ outcome: null, training: { stops: [], alerts: [{ kind: 'stalemate', n: 10 }] } });
   });
 });
+
+for (const { moves, playerColor, mate, stale, other, script } of MATE_OR_STALEMATE) {
+  test.describe(`فاتك كش مات ثم نقلة جمود، بـ${playerColor === 'w' ? 'الأبيض' : 'الأسود'}`, () => {
+    test.use({ storageState: stateOf(moves, playerColor) });
+    test('يقول إنها جمود، ومعها «ورّني» و«كمّل بنقلتي»، وتنبيه واحد', async ({ page }, info) => {
+      const errors = watchErrors(page);
+      await setOpponent(page, script);
+      await openScreen(page, '/play/training');
+      const board = await boardBox(page);
+      await tapMove(page, other);
+      await expect(says(page)).toHaveText('لحظة، عندك أقوى بكثير. شوف كل كش عندك.');
+      await expect.poll(() => fenOf(page)).toBe(fenAfter(moves));
+      await dragMove(page, stale);
+      await expect(says(page)).toHaveText('انتبه، ملكي ما بقى له نقلة، وهذا تعادل.');
+      await expect(page.locator('.speech-more:visible, .player-row-note:visible')).toHaveText('وعندك كش مات.');
+      await expect(button(page, 'كمّل بنقلتي')).toBeVisible();
+      expect(await boardBox(page)).toEqual(board);
+      await fine(page);
+      await page.screenshot({ path: `screenshots/${info.project.name}/24-mate-or-stalemate-${playerColor}.png` });
+      await button(page, 'ورّني').click();
+      await expect.poll(() => fenOf(page)).toBe(fenAfter([...moves, mate]));
+      await expect.poll(() => fenOf(page)).toBe(fenAfter(moves));
+      await tapMove(page, stale);
+      await button(page, 'كمّل بنقلتي').click();
+      await expect(button(page, 'شوف النتيجة')).toBeVisible();
+      expect(await saved(page)).toMatchObject({ outcome: { winner: null, reason: 'stalemate' }, training: { stops: [], alerts: [{ kind: 'missed-mate' }] } });
+      expect((await saved(page))?.training?.alerts).toHaveLength(1);
+      expect(errors).toEqual([]);
+    });
+  });
+}
 
 for (const { moves, reply, played, starts, playerColor, script } of DEEP_ON_BOARD) {
   test.describe(`يهدد بكش مات في نقلتين، وأنت ${playerColor === 'w' ? 'أبيض' : 'أسود'}`, () => {

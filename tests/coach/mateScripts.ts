@@ -1,5 +1,6 @@
 import deepThreats from './deepThreats.json' with { type: 'json' };
 import type { PositionLines } from '../../src/engine/stockfish/lines';
+import { USER_C } from '../games';
 import type { TrainingScript } from '../training';
 
 /** مباريات بكش مات وجمود، بجواب محرك مكتوب. الأبيض والأسود. */
@@ -73,6 +74,21 @@ export const STALEMATE_BLACK = {
     replies: [],
   } satisfies TrainingScript,
 };
+
+/** عندك كش مات في نقلة، ومعه نقلة جمود. الأبيض آخر مباراة المستخدم ج وبعدها نقلتان، والأسود بعد LOYD. */
+const WHITE_BOTH = [...USER_C.moves.slice(0, 86), 'a7a8', 'f5f4'];
+const BLACK_BOTH = `${LOYD} b8c6 g3f2 f8b4 f2g3`.split(' ');
+export const MATE_OR_STALEMATE = [
+  { playerColor: 'w' as const, moves: WHITE_BOTH, mate: 'b6f6', stale: 'b6b1', other: 'h2h3', reply: 'f4f5' },
+  { playerColor: 'b' as const, moves: BLACK_BOTH, mate: 'b4e1', stale: 'c1e3', other: 'a7a6', reply: 'e2e3' },
+].map((one) => ({
+  ...one,
+  script: {
+    positions: { [one.moves.join(' ')]: mate(1, one.mate), [`${one.moves.join(' ')} ${one.stale}`]: [] },
+    probes: {},
+    replies: [one.reply],
+  } satisfies TrainingScript,
+}));
 
 /**
  * يهدد بكش مات في نقلتين. fen بعد نقلته، والدور لك. من مباريات آلية، والمحرك الحقيقي يجيب عنها في الاختبار.
